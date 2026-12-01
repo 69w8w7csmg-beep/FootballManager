@@ -81,7 +81,7 @@ public partial class MainWindow : Window
     private void OpenAiScout_Click(object sender, RoutedEventArgs e)
     {
         if (string.IsNullOrWhiteSpace(_sessionToken)) return;
-        new AiScoutWindow(_serviceClient, _session) { Owner = this }.ShowDialog();
+        new FootballWorkspaceWindow(_sessionToken, "scout") { Owner = this }.ShowDialog();
     }
 
     /// <summary>פותחת את חלון הצ'אט. השרת יבדוק את התפקיד בכל בקשה.</summary>

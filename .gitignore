@@ -8,3 +8,6 @@
 **/work/
 **/פרטי-כניסה-פרטיים.txt
 **/credentials*.txt
+**/*.log
+/qa/
+/database-before-upgrade.accdb

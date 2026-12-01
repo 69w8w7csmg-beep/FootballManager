@@ -5,15 +5,52 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Caching.Memory;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace FootballManager.WCF.Services;
 
-public sealed class FootballFeed(HttpClient http, IMemoryCache cache)
+public sealed class FootballFeed(HttpClient http, IMemoryCache cache, IConfiguration configuration)
 {
+    private static readonly SemaphoreSlim Gate = new(1);
+    private readonly string _cacheDirectory = configuration["FootballFeed:CacheDirectory"] ??
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FootballManager", "FootballFeed");
+    /// <summary>תומכת גם בשם המשתנה שבו נשמר המפתח בגרסאות הקודמות.</summary>
+    internal static string? ApiKey => (Environment.GetEnvironmentVariable("FOOTBALLMANAGER_API_FOOTBALL_KEY")
+        ?? Environment.GetEnvironmentVariable("FOOTBALLMANAGER_FOOTBALL_API_KEY"))?.Trim();
     /// <summary>מקבלת נתיב פנימי שנבחר בשרת. מחזירה מערך נתונים ציבוריים מהספק.</summary>
     public async Task<JsonElement> GetAsync(string path, TimeSpan lifetime, CancellationToken cancellationToken)
     {
-        var key = Environment.GetEnvironmentVariable("FOOTBALLMANAGER_API_FOOTBALL_KEY")?.Trim();
+        // המטמון מכיל תשובות ספק אמיתיות בלבד. אין החלפה בנתוני ההדגמה של Access.
+        var file = Path.Combine(_cacheDirectory, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path))) + ".json");
+        await Gate.WaitAsync(cancellationToken);
+        try
+        {
+            try
+            {
+                if (File.Exists(file) && DateTime.UtcNow - File.GetLastWriteTimeUtc(file) < lifetime)
+                {
+                    using var saved = JsonDocument.Parse(await File.ReadAllTextAsync(file, cancellationToken));
+                    if (saved.RootElement.ValueKind == JsonValueKind.Array) return saved.RootElement.Clone();
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { /* מטמון פגום אינו נתון תקין; פונים לספק. */ }
+            var data = await FetchAsync(path, lifetime, cancellationToken);
+            try
+            {
+                Directory.CreateDirectory(_cacheDirectory);
+                await File.WriteAllTextAsync(file + ".tmp", data.GetRawText(), cancellationToken);
+                File.Move(file + ".tmp", file, true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* הנתונים עצמם זמינים גם אם לא ניתן לשמור מטמון. */ }
+            return data;
+        }
+        finally { Gate.Release(); }
+    }
+
+    private async Task<JsonElement> FetchAsync(string path, TimeSpan lifetime, CancellationToken cancellationToken)
+    {
+        var key = ApiKey;
         if (string.IsNullOrEmpty(key))
             throw new FootballFeedException(503, "יש להגדיר מפתח API-Football בשרת.");
 

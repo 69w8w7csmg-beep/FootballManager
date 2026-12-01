@@ -5,6 +5,9 @@
 $ErrorActionPreference = 'Stop'
 if ([string]::IsNullOrWhiteSpace($env:FOOTBALLMANAGER_API_FOOTBALL_KEY)) {
     $env:FOOTBALLMANAGER_API_FOOTBALL_KEY = [Environment]::GetEnvironmentVariable('FOOTBALLMANAGER_API_FOOTBALL_KEY', 'User')
+    if ([string]::IsNullOrWhiteSpace($env:FOOTBALLMANAGER_API_FOOTBALL_KEY)) {
+        $env:FOOTBALLMANAGER_API_FOOTBALL_KEY = [Environment]::GetEnvironmentVariable('FOOTBALLMANAGER_FOOTBALL_API_KEY', 'User')
+    }
 }
 if ([string]::IsNullOrWhiteSpace($env:FOOTBALLMANAGER_GEMINI_API_KEY) -and
     [string]::IsNullOrWhiteSpace($env:LocalAi__Endpoint)) {

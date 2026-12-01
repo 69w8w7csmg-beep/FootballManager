@@ -47,7 +47,7 @@ public sealed partial class FootballManagerService : IFootballManagerService
         LoginSessionStore sessions,
         PlayerAnalysisProvider playerAnalysis,
         GeminiChatProvider geminiChat,
-        AiChatHistoryStore chatHistory)
+        AiChatHistoryStore chatHistory, FootballFeed feed, FootballProfiles profiles, LineupPlans plans, IConfiguration configuration)
     {
         _database = database;
         _users = users;
@@ -60,6 +60,7 @@ public sealed partial class FootballManagerService : IFootballManagerService
         _playerAnalysis = playerAnalysis;
         _geminiChat = geminiChat;
         _chatHistory = chatHistory;
+        _feed = feed; _profiles = profiles; _plans = plans; _configuration = configuration;
     }
 
     /// <summary>בודק אם השרת רץ ומסד Access מוכן לשימוש. זמין גם לאורח.</summary>
@@ -96,12 +97,13 @@ public sealed partial class FootballManagerService : IFootballManagerService
         }
 
         // סיסמה נשמרת כגיבוב, ולא כטקסט המקורי שנשלח מהמסך.
-        var account = new UserRecord { Username = username, Role = "Player" };
+        if (request?.Role is not ("Player" or "Manager")) return Failure("הרשמה ציבורית מותרת לשחקן או למאמן בלבד.");
+        var account = new UserRecord { Username = username, Role = request.Role };
         var passwordHash = _passwordHasher.HashPassword(account, request!.Password);
         try
         {
-            return _users.TryCreatePublicAccount(username, passwordHash)
-                ? Success("חשבון שחקן נוצר. אפשר להתחבר.")
+            return _users.TryCreateManagedAccount(username, account.Role, passwordHash)
+                ? Success("החשבון נוצר. אפשר להתחבר ללא אישור אדמין.")
                 : Failure("שם המשתמש כבר קיים.");
         }
         catch

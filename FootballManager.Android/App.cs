@@ -11,5 +11,5 @@ public sealed class App(MainPage page) : Application
     /// <summary>עוטף את תצוגת Android בחלון MAUI.</summary>
     /// <param name="activationState">מידע ההפעלה שמספקת הפלטפורמה.</param>
     /// <returns>חלון FootballManager.</returns>
-    protected override Window CreateWindow(IActivationState? activationState) => new(page);
+    protected override Window CreateWindow(IActivationState? activationState) => new(new FootballWorkspacePage(new Services.WcfClient(new HttpClient { Timeout = TimeSpan.FromMinutes(2) }), page));
 }

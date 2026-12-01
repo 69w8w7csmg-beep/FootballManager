@@ -11,6 +11,10 @@ namespace FootballManager.WCF.Contracts;
 [ServiceContract(Name = "IFootballManagerService", Namespace = "urn:footballmanager:services")]
 public interface IFootballManagerService
 {
+    /// <summary>קורא נתוני אמת ומפעיל פעולות אישיות דרך אותו חוזה בכל הלקוחות.</summary>
+    [OperationContract(Name = "FootballHub")]
+    Task<FootballHubResponseDto> FootballHubAsync(string sessionToken, FootballHubRequestDto request);
+
     /// <summary>קורא את ההעברות למאמן. בלי אסימון פעיל השרת מחזיר 401, ולתפקיד אחר 403.</summary>
     /// <param name="sessionToken">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
     /// <returns>תוצאת שליפה ורשימת העברות כאשר הבקשה הצליחה.</returns>

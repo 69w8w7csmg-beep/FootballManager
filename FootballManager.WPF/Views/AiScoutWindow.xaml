@@ -33,10 +33,10 @@
         <TextBlock Grid.Row="1" Text="בחירת שחקן" Foreground="#C5D0DE" Margin="0,0,0,6" />
         <!-- הבחירה קובעת את מזהה השחקן שהסקאוט שולח לשרת. -->
         <ComboBox x:Name="PlayersComboBox" Grid.Row="2" ItemsSource="{Binding Players}" SelectedItem="{Binding SelectedPlayer, UpdateSourceTrigger=PropertyChanged}"
-                  Background="#152438" Foreground="#F3F6FA" BorderBrush="#30445C" Padding="10,8" Margin="0,0,0,12">
+                  Background="White" Foreground="Black" BorderBrush="#30445C" Padding="10,8" Margin="0,0,0,12">
             <ComboBox.ItemTemplate>
                 <DataTemplate>
-                    <TextBlock Foreground="#F3F6FA">
+                    <TextBlock Foreground="Black">
                         <Run Text="{Binding FirstName}" />
                         <Run Text=" " />
                         <Run Text="{Binding LastName}" />

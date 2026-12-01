@@ -7,11 +7,15 @@
     <UseWPF>true</UseWPF>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
     <PackageReference Include="System.ServiceModel.Http" Version="8.1.2" />
     <ProjectReference Include="..\FootballManager.Contracts\FootballManager.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Images\football-pitch.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="..\FootballManager.Web\workspace.*" Link="Workspace\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
 

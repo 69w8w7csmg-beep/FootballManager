@@ -17,7 +17,7 @@ var builder = WebApplication.CreateBuilder(args);
 // השירות מקומי לצורכי הפרויקט ומאזין לכתובת שהלקוח WPF משתמש בה.
 builder.WebHost.ConfigureKestrel(options =>
 {
-    options.ListenLocalhost(5152);
+    options.ListenLocalhost(builder.Configuration.GetValue("Server:Port", 5152));
 });
 
 var database = new AccessDatabase(builder.Configuration, builder.Environment);
@@ -65,6 +65,7 @@ builder.Services.AddHttpClient<GeminiChatProvider>(client => client.Timeout = Ti
     .RedactLoggedHeaders(["x-goog-api-key", "Authorization"]);
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<LineupPlans>();
+builder.Services.AddSingleton<FootballProfiles>();
 builder.Services.AddHttpClient<FootballFeed>(client =>
 {
     client.BaseAddress = new Uri("https://v3.football.api-sports.io/");
@@ -82,14 +83,23 @@ builder.Services.AddTransient<FootballManagerService>();
 
 var app = builder.Build();
 
-app.UseDefaultFiles();
+var defaults = new DefaultFilesOptions();
+defaults.DefaultFileNames.Clear();
+defaults.DefaultFileNames.Add("workspace.html");
+app.UseDefaultFiles(defaults);
 app.UseStaticFiles();
+var presentation = Path.GetFullPath(Path.Combine(app.Environment.ContentRootPath, "..", "FootballManager.Web"));
+if (Directory.Exists(presentation)) app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(presentation)
+});
+app.MapGet("/", () => Results.Redirect("/workspace.html"));
 
 app.UseServiceModel(serviceBuilder =>
 {
     serviceBuilder.AddService<FootballManagerService>();
     serviceBuilder.AddServiceEndpoint<FootballManagerService, IFootballManagerService>(
-        new BasicHttpBinding(BasicHttpSecurityMode.None),
+        new BasicHttpBinding(BasicHttpSecurityMode.None) { MaxReceivedMessageSize = 1024 * 1024, SendTimeout = TimeSpan.FromMinutes(2) },
         "/FootballManagerService");
 
     var metadata = app.Services.GetRequiredService<ServiceMetadataBehavior>();
@@ -99,6 +109,7 @@ app.UseServiceModel(serviceBuilder =>
 
 app.MapFootballManagerWebApi();
 app.MapFootballFeed();
+app.MapFootballWorkspace();
 
 app.Run();
 

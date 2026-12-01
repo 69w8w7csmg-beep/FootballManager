@@ -12,5 +12,8 @@
     <PackageReference Include="System.Data.OleDb" Version="9.0.0" />
     <ProjectReference Include="..\FootballManager.Contracts\FootballManager.Contracts.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Content Include="..\FootballManager.Web\**\*" Link="wwwroot\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
 

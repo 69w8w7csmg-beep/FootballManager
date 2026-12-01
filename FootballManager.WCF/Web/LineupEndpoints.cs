@@ -53,7 +53,7 @@ public static class LineupEndpoints
     }
 
     /// <summary>מוודאת שהקבוצה שייכת למשחק, ושכל שחקן נבחר פעם אחת מתוך הסגל.</summary>
-    private static async Task<PlanData> CheckPlanAsync(FootballFeed feed, int match, int team, LineupPlan plan, CancellationToken token)
+    internal static async Task<PlanData> CheckPlanAsync(FootballFeed feed, int match, int team, LineupPlan plan, CancellationToken token)
     {
         if (!Formations.Contains(plan.Formation) || plan.Starters?.Length != 11 || plan.Bench is null || plan.Bench.Length > 12)
             throw new FootballFeedException(400, "בחר מערך, 11 פותחים ועד 12 מחליפים.");
@@ -144,6 +144,6 @@ public static class LineupEndpoints
     private static bool IsKeeper(string position) => position.Equals("Goalkeeper", StringComparison.OrdinalIgnoreCase) || position == "G";
     private static bool IsAttacker(string position) => position.Equals("Attacker", StringComparison.OrdinalIgnoreCase) || position == "F";
     private static IResult Error(int status, string message) => Results.Json(new { message }, statusCode: status);
-    private sealed record SquadPlayer(int Id, string Name, string Position);
-    private sealed record PlanData(Dictionary<int, SquadPlayer> Players, int Opponent, int League, int Season);
+    internal sealed record SquadPlayer(int Id, string Name, string Position);
+    internal sealed record PlanData(Dictionary<int, SquadPlayer> Players, int Opponent, int League, int Season);
 }

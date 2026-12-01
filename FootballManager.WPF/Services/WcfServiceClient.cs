@@ -10,6 +10,10 @@ namespace FootballManager.WPF.Services;
 /// <summary>מתאם בצד WPF שמפעיל פעולות בחוזה WCF ומחזיר DTOs ומשימות אסינכרוניות ל־ViewModels ולחלונות. הוא אינו מחזיק חיבור ל־Access.</summary>
 public sealed class WcfServiceClient
 {
+    /// <summary>מבצע בקשה לסביבת נתוני האמת; הערוץ נסגר גם במקרה של כשל.</summary>
+    public Task<FootballHubResponseDto> FootballHubAsync(string token, FootballHubRequestDto request) =>
+        Task.Run(() => Invoke(service => service.FootballHubAsync(token, request).GetAwaiter().GetResult()));
+
     private const string ServiceAddress = "http://localhost:5152/FootballManagerService";
 
     /// <summary>קורא את ההעברות למאמן. בלי אסימון פעיל השרת מחזיר 401, ולתפקיד אחר 403.</summary>
@@ -291,7 +295,7 @@ public sealed class WcfServiceClient
     {
         var binding = new BasicHttpBinding(BasicHttpSecurityMode.None)
         {
-            MaxReceivedMessageSize = 1024 * 1024
+            MaxReceivedMessageSize = 16 * 1024 * 1024, SendTimeout = TimeSpan.FromMinutes(2), ReceiveTimeout = TimeSpan.FromMinutes(2)
         };
         var address = new EndpointAddress(ServiceAddress);
         var factory = new ChannelFactory<IFootballManagerService>(binding, address);

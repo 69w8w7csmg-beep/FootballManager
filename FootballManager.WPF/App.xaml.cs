@@ -13,6 +13,9 @@ namespace FootballManager.WPF
     /// </summary>
     public partial class App : Application
     {
+    /// <summary>פותחת את סביבת נתוני האמת כברירת המחדל של לקוח Windows.</summary>
+    private void OpenWorkspace(object sender, StartupEventArgs e) => new Views.FootballWorkspaceWindow().Show();
+
     }
 
 }
