@@ -1,6 +1,4 @@
 <Solution>
-  <Project Path="FootballManager.Contracts/FootballManager.Contracts.csproj" />
-  <Project Path="FootballManager.WCF/FootballManager.WCF.csproj" />
   <Project Path="FootballManager.WPF/FootballManager.WPF.csproj" />
-  <Project Path="FootballManager.Android/FootballManager.Android.csproj" />
+  <Project Path="FootballManager.Contracts/FootballManager.Contracts.csproj" />
 </Solution>

@@ -6,11 +6,22 @@ using System.Net;
 using System.Runtime.Serialization;
 using System.Text;
 using System.Xml.Linq;
+using FootballManager.Contracts;
 
 namespace FootballManager.AndroidClient.Services;
 
 public sealed class WcfClient(HttpClient http)
 {
+    /// <summary>ממירה חסימת HTTP של החוזה לתשובה שהמסך יכול להציג בלי לאבד את ההבחנה בין 401 ל־403.</summary>
+    public async Task<FootballHubResponseDto> FootballHubAsync(string token, FootballHubRequestDto request)
+    {
+        try { return await CallAsync<FootballHubResponseDto>("FootballHub", ("sessionToken", token), ("request", request)); }
+        catch (WcfRequestException error) when (error.Status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        {
+            return new FootballHubResponseDto { Status = (int)error.Status, Message = error.Status == HttpStatusCode.Unauthorized
+                ? "נדרשת התחברות פעילה." : "אין לחשבון הרשאה לפעולה זו." };
+        }
+    }
     // הכתובת המקומית מתאימה ל־AllowedHosts של השרת ומועברת מהמכשיר דרך adb reverse.
     private static readonly Uri Address = new("http://localhost:5152/FootballManagerService");
     private static readonly XNamespace Soap = "http://schemas.xmlsoap.org/soap/envelope/";

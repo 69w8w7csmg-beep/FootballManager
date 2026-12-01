@@ -18,8 +18,6 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
     <ProjectReference Include="..\FootballManager.Contracts\FootballManager.Contracts.csproj" />
-    <AndroidResource Include="Platforms/Android/Resources/xml/network_security_config.xml" />
-    <AndroidResource Include="Platforms/Android/Resources/values/styles.xml" />
   </ItemGroup>
   <ItemGroup>
     <MauiAsset Include="..\FootballManager.Web\workspace.*" LogicalName="%(Filename)%(Extension)" />

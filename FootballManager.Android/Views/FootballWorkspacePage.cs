@@ -19,7 +19,7 @@ public sealed class FootballWorkspacePage : ContentPage
         _service = service; _legacy = legacy;
         Title = "FootballManager";
         var layout = new Grid { RowDefinitions = [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star)] };
-        var old = new Button { Text = "ניהול ויכולות קודמות", BackgroundColor = Colors.White, TextColor = Colors.DarkGreen };
+        var old = new Button { Text = "ניהול ויכולות קודמות", BackgroundColor = Color.FromArgb("#0B1421"), TextColor = Color.FromArgb("#F4C928") };
         old.Clicked += async (_, _) => await Navigation.PushModalAsync(_legacy);
         layout.Add(old, 0, 0); layout.Add(_view, 0, 1); Content = layout;
         _view.Navigating += Receive;
@@ -62,14 +62,15 @@ public sealed class FootballWorkspacePage : ContentPage
                 var message = document.RootElement;
                 id = message.GetProperty("id").GetInt32();
                 var request = new FootballHubRequestDto { Action = message.GetProperty("action").GetString() ?? "", PayloadJson = message.GetProperty("payloadJson").GetString() ?? "{}" };
-                response = await _service.CallAsync<FootballHubResponseDto>("FootballHub", ("sessionToken", _token), ("request", request));
+                response = await _service.FootballHubAsync(_token, request);
                 if (response.SessionToken.Length > 0) _token = response.SessionToken;
                 if (request.Action == "logout") _token = "";
                 response.SessionToken = "";
             }
             catch (Exception)
             { response = new FootballHubResponseDto { Status = 503, Message = "לא ניתן להגיע לשרת. בדוק את חיבור הטלפון לשרת." }; }
-            await _view.EvaluateJavaScriptAsync("window.fmBridgeReceive(" + JsonSerializer.Serialize(new { id, response }, Json) + ")");
+            try { await _view.EvaluateJavaScriptAsync("window.fmBridgeReceive(" + JsonSerializer.Serialize(new { id, response }, Json) + ")"); }
+            catch (Exception) { /* המסך עשוי להיסגר בזמן שהבקשה מסתיימת. */ }
         }
         else if (args.Url is not ("about:blank" or "https://footballmanager.local/"))
         { args.Cancel = true; }

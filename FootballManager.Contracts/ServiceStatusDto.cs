@@ -20,7 +20,7 @@ public sealed class ServiceStatusDto
     public string Message { get; set; } = string.Empty;
 }
 
-/// <summary>בקשת הרשמה שמעבירה שם משתמש וסיסמה מהלקוח אל השירות. השרת מאמת ומגבה את הסיסמה לפני שמירת חשבון Player.</summary>
+/// <summary>בקשת הרשמה שמעבירה שם משתמש וסיסמה מהלקוח אל השירות. השרת מאמת ומגבה את הסיסמה לפני שמירת חשבון Player או Manager.</summary>
 [DataContract(Namespace = "urn:footballmanager:contracts")]
 public sealed class RegisterRequestDto
 {

@@ -77,7 +77,7 @@ public sealed partial class FootballManagerService : IFootballManagerService
         };
     }
 
-    /// <summary>נקראת מחוזה WCF בעת הרשמה. היא מנקה ובודקת את שם המשתמש והסיסמה, יוצרת חשבון Player בלבד, מגבבת את הסיסמה ב־PasswordHasher ושומרת דרך AccessUserRepository. שם כפול ושגיאת מסד מוחזרים כתשובה בלי ליצור חשבון.</summary>
+    /// <summary>נקראת מחוזה WCF בעת הרשמה. היא מנקה ובודקת את שם המשתמש והסיסמה, יוצרת חשבון Player או Manager לפי בחירה מותרת, מגבבת את הסיסמה ב־PasswordHasher ושומרת דרך AccessUserRepository. שם כפול ושגיאת מסד מוחזרים כתשובה בלי ליצור חשבון.</summary>
     /// <param name="request">בקשת HTTP או DTO לפי הפעולה.</param>
     /// <returns>תוצאת הצלחה והודעה להצגה.</returns>
     public OperationResultDto Register(RegisterRequestDto request)

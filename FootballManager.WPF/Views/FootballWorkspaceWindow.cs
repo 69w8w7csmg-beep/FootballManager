@@ -26,8 +26,8 @@ public sealed class FootballWorkspaceWindow : Window
         Title = "FootballManager · כדורגל אמיתי";
         Width = 1280; Height = 860; MinWidth = 800; MinHeight = 600;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        var layout = new DockPanel();
-        var legacy = new Button { Content = "ניהול ויכולות קודמות", Padding = new Thickness(14, 7, 14, 7), HorizontalAlignment = HorizontalAlignment.Right };
+        var layout = new DockPanel { Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(11,20,33)) };
+        var legacy = new Button { Content = "ניהול ויכולות קודמות", Padding = new Thickness(14, 7, 14, 7), HorizontalAlignment = HorizontalAlignment.Right, Background = System.Windows.Media.Brushes.Transparent, Foreground = System.Windows.Media.Brushes.White, BorderThickness = new Thickness(0) };
         legacy.Click += (_, _) => new MainWindow().Show();
         DockPanel.SetDock(legacy, Dock.Top); layout.Children.Add(legacy); layout.Children.Add(_view); Content = layout;
         Loaded += Initialize;

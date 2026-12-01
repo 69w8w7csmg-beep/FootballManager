@@ -49,6 +49,9 @@ Check((await Call("plan.save",new{match=10,formation="4-3-3",starters=new[]{1,1,
 var plan=new{match=10,formation="4-3-3",starters=Enumerable.Range(1,11).ToArray(),bench=new[]{12}};
 Check((await Call("plan.save",plan,manager.SessionToken)).Status==200,"Valid lineup persists");
 Check((await Call("plan.load",new{match=10},manager.SessionToken)).DataJson.Contains("4-3-3"),"Saved lineup reloads");
+var otherManager=await Call("register",new{username="OtherManager",password,role="Manager",baseProfile.displayName,baseProfile.league,baseProfile.season,baseProfile.team});
+var otherPlan=await Call("plan.load",new{match=10,owner=1},otherManager.SessionToken);
+using(var data=JsonDocument.Parse(otherPlan.DataJson))Check(data.RootElement.GetProperty("plan").ValueKind==JsonValueKind.Null,"Another manager cannot read the first manager's lineup");
 Check((await Call("plan.load",new{match=10},a.SessionToken)).Status==403,"Player cannot read manager lineup");
 Check((await Call("plan.load",new{match=11},manager.SessionToken)).Status==403,"Coach cannot plan a fixture without their selected club");
 Check((await Call("scout",new{league=383,season=2024,team=1,player=5000},a.SessionToken)).Status==404,"Missing player data does not produce invented AI analysis");
@@ -61,9 +64,11 @@ if(args.Contains("--live"))
 {
     var wpf=new WcfServiceClient();var response=await wpf.FootballHubAsync("",new(){Action="catalog"});
     Check(response.Status==200&&response.DataJson.Contains("383"),"WPF SOAP adapter reaches live server");
+    Check((await wpf.FootballHubAsync("",new(){Action="session"})).Status==401,"WPF receives HTTP 401 for a private anonymous request");
     var android=new FootballManager.AndroidClient.Services.WcfClient(new HttpClient());
     var mobile=await android.CallAsync<FootballHubResponseDto>("FootballHub",("sessionToken",""),("request",new FootballHubRequestDto{Action="catalog"}));
     Check(mobile.Status==200&&mobile.DataJson.Contains("383"),"MAUI SOAP adapter reaches same live contract");
+    Check((await android.FootballHubAsync("",new(){Action="session"})).Status==401,"MAUI receives HTTP 401 for a private anonymous request");
 }
 Console.WriteLine($"ALL {checkedCases.Count} CHECKS PASSED. Isolated test artifacts: {root}");
 

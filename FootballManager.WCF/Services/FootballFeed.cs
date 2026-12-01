@@ -13,11 +13,18 @@ namespace FootballManager.WCF.Services;
 public sealed class FootballFeed(HttpClient http, IMemoryCache cache, IConfiguration configuration)
 {
     private static readonly SemaphoreSlim Gate = new(1);
+    private static readonly Queue<DateTime> RequestTimes = new();
     private readonly string _cacheDirectory = configuration["FootballFeed:CacheDirectory"] ??
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FootballManager", "FootballFeed");
     /// <summary>תומכת גם בשם המשתנה שבו נשמר המפתח בגרסאות הקודמות.</summary>
-    internal static string? ApiKey => (Environment.GetEnvironmentVariable("FOOTBALLMANAGER_API_FOOTBALL_KEY")
-        ?? Environment.GetEnvironmentVariable("FOOTBALLMANAGER_FOOTBALL_API_KEY"))?.Trim();
+    internal static string? ApiKey
+    {
+        get
+        {
+            var key = Environment.GetEnvironmentVariable("FOOTBALLMANAGER_API_FOOTBALL_KEY");
+            return (string.IsNullOrWhiteSpace(key) ? Environment.GetEnvironmentVariable("FOOTBALLMANAGER_FOOTBALL_API_KEY") : key)?.Trim();
+        }
+    }
     /// <summary>מקבלת נתיב פנימי שנבחר בשרת. מחזירה מערך נתונים ציבוריים מהספק.</summary>
     public async Task<JsonElement> GetAsync(string path, TimeSpan lifetime, CancellationToken cancellationToken)
     {
@@ -57,6 +64,18 @@ public sealed class FootballFeed(HttpClient http, IMemoryCache cache, IConfigura
         var cacheKey = "football-feed:" + path;
         if (cache.TryGetValue<JsonElement>(cacheKey, out var cached)) return cached;
 
+        // במנוי החינמי יש גם הגבלת קצב. התור משותף לכל קריאות הספק בתהליך;
+        // עמודי סגל והכנת מאמן לא שולחים עשר בקשות בבת אחת.
+        var limit = Math.Clamp(configuration.GetValue("FootballFeed:RequestsPerMinute", 9), 1, 60);
+        while (RequestTimes.Count > 0 && DateTime.UtcNow - RequestTimes.Peek() >= TimeSpan.FromSeconds(61)) RequestTimes.Dequeue();
+        if (RequestTimes.Count >= limit)
+        {
+            var delay = RequestTimes.Peek().AddSeconds(61) - DateTime.UtcNow;
+            if (delay > TimeSpan.Zero) await Task.Delay(delay, cancellationToken);
+            while (RequestTimes.Count > 0 && DateTime.UtcNow - RequestTimes.Peek() >= TimeSpan.FromSeconds(61)) RequestTimes.Dequeue();
+        }
+        RequestTimes.Enqueue(DateTime.UtcNow);
+
         using var request = new HttpRequestMessage(HttpMethod.Get, path);
         // המפתח נשלח בכותרת HTTPS רק לספק. הוא אינו חלק מהתשובה לדפדפן.
         request.Headers.Add("x-apisports-key", key);
@@ -80,6 +99,9 @@ public sealed class FootballFeed(HttpClient http, IMemoryCache cache, IConfigura
                  (errors.ValueKind == JsonValueKind.Object && errors.EnumerateObject().Any())))
             {
                 // הספק עשוי להחזיר שגיאה גם עם HTTP 200, למשל עונה שאינה זמינה במנוי.
+                if (errors.ValueKind == JsonValueKind.Object && errors.EnumerateObject().Any(e =>
+                    e.Name.Contains("rate", StringComparison.OrdinalIgnoreCase) || e.Name.Contains("requests", StringComparison.OrdinalIgnoreCase)))
+                    throw new FootballFeedException(429, "מכסת הבקשות או קצב הבקשות של ספק הנתונים הושגו. נסה שוב בהמשך.");
                 throw new FootballFeedException(502, "הספק לא אישר את הבקשה. בדוק בלוח החשבון את העונה, הכיסוי ומכסת הבקשות.");
             }
             if (!root.TryGetProperty("response", out var items) || items.ValueKind != JsonValueKind.Array)

@@ -12,7 +12,8 @@ public sealed class WcfServiceClient
 {
     /// <summary>מבצע בקשה לסביבת נתוני האמת; הערוץ נסגר גם במקרה של כשל.</summary>
     public Task<FootballHubResponseDto> FootballHubAsync(string token, FootballHubRequestDto request) =>
-        Task.Run(() => Invoke(service => service.FootballHubAsync(token, request).GetAwaiter().GetResult()));
+        InvokeRoleProtectedAsync(service => service.FootballHubAsync(token, request).GetAwaiter().GetResult(),
+            message => new FootballHubResponseDto { Status = message.StartsWith("401") ? 401 : 403, Message = message });
 
     private const string ServiceAddress = "http://localhost:5152/FootballManagerService";
 
