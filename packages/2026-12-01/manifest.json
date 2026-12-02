@@ -1,0 +1,35 @@
+{
+  "sourceCommit": "eac7bf061d6b96dd1c6b41154f4ec890a1bd4096",
+  "files": [
+    {
+      "file": "01-Server-Source.zip",
+      "entries": 60,
+      "sha256": "4c74eed2b07fe7de44d35488b202ac6c76ce4f629b8021f308a16ec0cbc184a5"
+    },
+    {
+      "file": "02-WPF-Source.zip",
+      "entries": 46,
+      "sha256": "7b1c639aa3ec4689755a39b9d625d78c5ddb8e025b385da3990fef7c39133039"
+    },
+    {
+      "file": "03-MAUI-Source.zip",
+      "entries": 27,
+      "sha256": "637dca770d01ff9e7b89b307e9475c565189309aca84100ffb653bb2efdbf7bb"
+    },
+    {
+      "file": "04-Shared-Source.zip",
+      "entries": 11,
+      "sha256": "967caae353e3bdde3ff6332b11592d5e242348fee31e53257ee7f4248db0d4e8"
+    },
+    {
+      "file": "05-Website-Source.zip",
+      "entries": 17,
+      "sha256": "e7bd4fc6805c5362afa2d80f04280aa9cab7dc0160d568b0cf6741926369cf3b"
+    },
+    {
+      "file": "FootballManager-Full-Source.zip",
+      "entries": 118,
+      "sha256": "66d55d0e1e8c886dd557fa6ddeada344a8f8eb061d4effdb3f8b0bb39b6238bf"
+    }
+  ]
+}
