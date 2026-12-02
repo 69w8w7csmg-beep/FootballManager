@@ -1,0 +1,555 @@
+{
+  "commit": "358b854cff8be094fe899640f6bbf8d0d0f194bb",
+  "files": [
+    {
+      "path": "FootballManager.Contracts/AiChatDtos.cs",
+      "sha256": "830cd3b37c2988e5be878e0ffa8ecfeb1e680efdcbb6de8ecbf08376bd570ef5",
+      "characters": 1118
+    },
+    {
+      "path": "FootballManager.Contracts/CycleFourDtos.cs",
+      "sha256": "fe6ca4de0ca592e221b9b8e3f3185229e6648dc55b7540e3e0ac9dd79a3739a5",
+      "characters": 2943
+    },
+    {
+      "path": "FootballManager.Contracts/FootballContentDtos.cs",
+      "sha256": "7ce84243db279de5653ef36c689ff9b57b869f547c6ae4019fd7f21fc7b5d0a5",
+      "characters": 3594
+    },
+    {
+      "path": "FootballManager.Contracts/FootballHubDtos.cs",
+      "sha256": "c53455705babea42ed04e426b6f3b6e4c1465c50d800f216106015259f42cbee",
+      "characters": 925
+    },
+    {
+      "path": "FootballManager.Contracts/FootballManager.Contracts.csproj",
+      "sha256": "389f866386143ffed329eeb35de9aa054645f556a8830436b1ec9887ea8937d0",
+      "characters": 204
+    },
+    {
+      "path": "FootballManager.Contracts/MatchDto.cs",
+      "sha256": "98ef3a88f1fbfc82fe8436f8ed7b1e5fbbcf38196d529887db4d1cda9b0e5d96",
+      "characters": 1502
+    },
+    {
+      "path": "FootballManager.Contracts/ServiceStatusDto.cs",
+      "sha256": "050d2cd5712579fd4c04a19f3b93e4a9b45198c0e944e400f180bf53d0dfd818",
+      "characters": 4329
+    },
+    {
+      "path": "FootballManager.WCF/Contracts/IFootballManagerService.cs",
+      "sha256": "8d6d018bc4ca761dd2f05f199accea28b7a77c51094d4865a20324a8230e0d99",
+      "characters": 15585
+    },
+    {
+      "path": "FootballManager.WCF/Data/AccessDatabase.cs",
+      "sha256": "c62d7478df2b6b46714436254b4dee6650a25de8d019224b04567a12d875abf0",
+      "characters": 13676
+    },
+    {
+      "path": "FootballManager.WCF/Data/AccessFootballRepository.cs",
+      "sha256": "358ab747836f46aa4dbf2d84d80531e2aa9296c220a2b6f5bb2016ffc7def6c7",
+      "characters": 22446
+    },
+    {
+      "path": "FootballManager.WCF/Data/AccessMatchRepository.cs",
+      "sha256": "13bfc09d948ad2f04e117716e74c78086380d12a996c01e712eef84ddd6fb018",
+      "characters": 4878
+    },
+    {
+      "path": "FootballManager.WCF/Data/AccessPlayerStatisticRepository.cs",
+      "sha256": "729bbcb0adfef282c583a5de2744a3c3dc6e8f037456df264f732b408abf2a96",
+      "characters": 4852
+    },
+    {
+      "path": "FootballManager.WCF/Data/AccessTransferRepository.cs",
+      "sha256": "6e33c3d150cd92fc491892ebb77e53fcc7e8f598cb79bfb1724400341342397d",
+      "characters": 4478
+    },
+    {
+      "path": "FootballManager.WCF/Data/AccessUserRepository.cs",
+      "sha256": "241dd0589ba1065d4534b1b595834f8b68e6db814cd02394e103e15c7bcc3bb2",
+      "characters": 16671
+    },
+    {
+      "path": "FootballManager.WCF/FootballManager.WCF.csproj",
+      "sha256": "84b5dfa17cde243d8dc2fd6cd7821acfb5b7a46d1dc544a77a619b5d41f5144c",
+      "characters": 870
+    },
+    {
+      "path": "FootballManager.WCF/Program.cs",
+      "sha256": "a22a729668cdcc8f6fb381cae28eaa26f818e4893bb53a855aed221260e4ca23",
+      "characters": 10522
+    },
+    {
+      "path": "FootballManager.WCF/Properties/launchSettings.json",
+      "sha256": "11e69a9ea611de8919628020c02ae3012d0b4622813aaf2da689ea45375bf07b",
+      "characters": 357
+    },
+    {
+      "path": "FootballManager.WCF/Services/AccountRules.cs",
+      "sha256": "a9ada7e711bb94db5c74cec1f7b730c72572ce9690c745c521d3caa061404bad",
+      "characters": 1866
+    },
+    {
+      "path": "FootballManager.WCF/Services/AiChatHistoryStore.cs",
+      "sha256": "535c7eecd6fcee5ae27fd6b36d763716c0d4a010eaed0504d74537e601aa5c27",
+      "characters": 1004
+    },
+    {
+      "path": "FootballManager.WCF/Services/FootballFeed.cs",
+      "sha256": "f52d121aa27b72de5dfc63718b174f2b272893c28ae651a52c7aa462dc455953",
+      "characters": 7013
+    },
+    {
+      "path": "FootballManager.WCF/Services/FootballManagerService.AiChat.cs",
+      "sha256": "49e1ed773cd0622f577b18f20cfdaf33449a63714edde7d9d2276705c9d0b88c",
+      "characters": 5239
+    },
+    {
+      "path": "FootballManager.WCF/Services/FootballManagerService.AiScout.cs",
+      "sha256": "00f54bfc0d365f24e67731d5edb3dff4774c85ab176e47863460c0c685465627",
+      "characters": 3671
+    },
+    {
+      "path": "FootballManager.WCF/Services/FootballManagerService.CycleFour.cs",
+      "sha256": "a1c3f5dc8763bf95b9973e2e78c99b60d8deeb1b3b71f6cd3bf27e341b68dbdd",
+      "characters": 9565
+    },
+    {
+      "path": "FootballManager.WCF/Services/FootballManagerService.FootballHub.cs",
+      "sha256": "0bb4553008c5473c7851ac4b3aa4ec11d7fbd4d93ae15385b6e7e45f3e852be8",
+      "characters": 16779
+    },
+    {
+      "path": "FootballManager.WCF/Services/FootballManagerService.Matches.cs",
+      "sha256": "7c92a532bb8985664e14a19a8aae8106d1d3aa55044bda8cf12164634ec7a5ff",
+      "characters": 5173
+    },
+    {
+      "path": "FootballManager.WCF/Services/FootballManagerService.cs",
+      "sha256": "62daa6f1693af4d10e1e76b8825378bf3897292588f99621e5656b3388e60a7b",
+      "characters": 31597
+    },
+    {
+      "path": "FootballManager.WCF/Services/FootballProfiles.cs",
+      "sha256": "5d08dde7ee375ca91504437c0594d971095f8e4719bb0ff5e0b171bbbc164ef8",
+      "characters": 2258
+    },
+    {
+      "path": "FootballManager.WCF/Services/GeminiChatProvider.cs",
+      "sha256": "67f37746e21c28c49234c52e0eed65cdbebe103522f047c7e45474162ad081d7",
+      "characters": 10231
+    },
+    {
+      "path": "FootballManager.WCF/Services/GeminiPlayerAnalysisProvider.cs",
+      "sha256": "83fd4a991406fc5cbb7f92ab33950561929227bb79a0d523a8f5202cf9497876",
+      "characters": 1550
+    },
+    {
+      "path": "FootballManager.WCF/Services/LineupPlans.cs",
+      "sha256": "9ac86fb7799059a52d5a310092d7f0f6029c196d443bcf86915b70a1b8d6ee75",
+      "characters": 2543
+    },
+    {
+      "path": "FootballManager.WCF/Services/LoginSessionStore.cs",
+      "sha256": "8cda50f7ae02d52c6da22e8c98d644df0e64ed0bfbd40796dda3d883477bed28",
+      "characters": 2546
+    },
+    {
+      "path": "FootballManager.WCF/Services/PlayerAnalysisProvider.cs",
+      "sha256": "80991a456cb0b9cbddf178406e57e37743aa95dec0778e9646a549a85610561c",
+      "characters": 6804
+    },
+    {
+      "path": "FootballManager.WCF/Web/FootballFeedEndpoints.cs",
+      "sha256": "8edb86f6cc68e6dd75fdb6c8c109f945ecaf6c81f3e512965acb16f9644cbc02",
+      "characters": 4242
+    },
+    {
+      "path": "FootballManager.WCF/Web/FootballManagerWebApi.cs",
+      "sha256": "78d99cba6c10722a4ecdc0ff0fa93cb6f0f59b4f49995e3dbc26adefedfbcda4",
+      "characters": 11333
+    },
+    {
+      "path": "FootballManager.WCF/Web/FootballWorkspaceEndpoints.cs",
+      "sha256": "89c70d628df8e82df30aa3aa17b80b1e8b1169b2e4a7d5c3376db06d83c8b079",
+      "characters": 1275
+    },
+    {
+      "path": "FootballManager.WCF/Web/LineupEndpoints.cs",
+      "sha256": "294ed64e00dcb11e8b161a4a2c0f2d0b484cabd9a4b116fc35219e8566cca2e3",
+      "characters": 9555
+    },
+    {
+      "path": "FootballManager.WCF/appsettings.Development.json",
+      "sha256": "73f95f9e0ceb205fc1c4dc50c07697fcfa29d7087868c2aef1d504cb38c771ec",
+      "characters": 119
+    },
+    {
+      "path": "FootballManager.WCF/appsettings.json",
+      "sha256": "ce38f0fea278d9d7caa660fdfdcf469f7cb801b6ef5a6cc97ceb43f3e47ff58e",
+      "characters": 326
+    },
+    {
+      "path": "FootballManager.WPF/App.xaml",
+      "sha256": "24918a9063703357f2ce0dc817e71df36356f28ccd6977e7e7b0fa5feac02d6b",
+      "characters": 520
+    },
+    {
+      "path": "FootballManager.WPF/App.xaml.cs",
+      "sha256": "8845ec245713acf23660368eb833132c4e74ac4b35101c87577932ee1e07217e",
+      "characters": 612
+    },
+    {
+      "path": "FootballManager.WPF/AssemblyInfo.cs",
+      "sha256": "67ba683ef9692d431a6d67f68357d5effdba09798023e2b82ce0895dd99fcce8",
+      "characters": 451
+    },
+    {
+      "path": "FootballManager.WPF/FootballManager.WPF.csproj",
+      "sha256": "6e54fd282b850290a67b1a2c08e20c924ad22ae87ea57cd3c545f80884e63784",
+      "characters": 809
+    },
+    {
+      "path": "FootballManager.WPF/Models/GuestMatch.cs",
+      "sha256": "95671e45417a5fdf6285a7e6304f468484a60533616383e046ba2d3efe8a44a4",
+      "characters": 1957
+    },
+    {
+      "path": "FootballManager.WPF/Resources/FootballManagerTheme.xaml",
+      "sha256": "20a9357eda02bbbe994629de272a9170aefdd8dbbee52d4304a17dfca3622650",
+      "characters": 814
+    },
+    {
+      "path": "FootballManager.WPF/Services/IFootballManagerService.cs",
+      "sha256": "582feafadbb5e4e520c6940fce1903e427720d3f07b9785a9332c17cae254afe",
+      "characters": 15536
+    },
+    {
+      "path": "FootballManager.WPF/Services/MatchHttpStatus.cs",
+      "sha256": "86a7da668b067ad3eadb671d9a770ff0fbafc5eb9cf5dea0fd9ced24d4d53dd3",
+      "characters": 2933
+    },
+    {
+      "path": "FootballManager.WPF/Services/ServiceHttpStatus.cs",
+      "sha256": "b6b693dc0b5bac1c7e398327b0d012f135369716825981d677fbd0e16c437651",
+      "characters": 3557
+    },
+    {
+      "path": "FootballManager.WPF/Services/WcfServiceClient.cs",
+      "sha256": "39ede4632cb5aecd46b33b8b3ce80a06dd3311ff516d0ae20a5be7ac208c03f9",
+      "characters": 22324
+    },
+    {
+      "path": "FootballManager.WPF/ViewModels/AccountSessionViewModel.cs",
+      "sha256": "b6b4fbef50bcfc2eead753c189ef11c0c585ac8c97b3e2f140236a3ac766d2ca",
+      "characters": 1304
+    },
+    {
+      "path": "FootballManager.WPF/ViewModels/AiScoutViewModel.cs",
+      "sha256": "b4048409dfbecbf5eddb1ac2d84cda8093772cb314d55286bf8ab0595419b7ee",
+      "characters": 4005
+    },
+    {
+      "path": "FootballManager.WPF/ViewModels/AuthenticationViewModel.cs",
+      "sha256": "264adbb2a393fcceae9a06d68651cb9a41e4eafc670946d2ea7241d63229f0a5",
+      "characters": 5348
+    },
+    {
+      "path": "FootballManager.WPF/ViewModels/Cycle4ContentViewModel.cs",
+      "sha256": "9c1b7eeffd177cce3c5f0b0945e593207c84ec78dccc25c76a6636677dbb30fc",
+      "characters": 19025
+    },
+    {
+      "path": "FootballManager.WPF/ViewModels/FavoritesViewModel.cs",
+      "sha256": "d6da668313b0b68fa2f47e81e3a48fcb9b77c9387447b43c1f26f3b96d732c24",
+      "characters": 2631
+    },
+    {
+      "path": "FootballManager.WPF/ViewModels/GuestMatchesViewModel.cs",
+      "sha256": "f0314f359ca38262f2d321db457a7e92f5be62e611685b62b9907a77311b76a5",
+      "characters": 1049
+    },
+    {
+      "path": "FootballManager.WPF/ViewModels/MatchesViewModel.cs",
+      "sha256": "beb023d27d8ae9f8354f3def00624feb8fad3e0b0ed48612eb3c4d91486ed887",
+      "characters": 12239
+    },
+    {
+      "path": "FootballManager.WPF/ViewModels/ViewModelBase.cs",
+      "sha256": "2ec5448a564ddfaa3ffb05f807f0d16d603d1537e80b0aba795e9f3ea8aecc92",
+      "characters": 716
+    },
+    {
+      "path": "FootballManager.WPF/Views/AiChatWindow.xaml",
+      "sha256": "4952f92f0c76930d853e15d2f69b3edce8e5480f4db609a6fdf586612bf5ff08",
+      "characters": 2684
+    },
+    {
+      "path": "FootballManager.WPF/Views/AiChatWindow.xaml.cs",
+      "sha256": "bc73c4c4a09c5537ad00138c8d5fa001fef91eb5c34874bdbcdb5ddf7b8f3643",
+      "characters": 3203
+    },
+    {
+      "path": "FootballManager.WPF/Views/AiScoutWindow.xaml",
+      "sha256": "2cba8799329d6a92f66d713d1f5b13efeaab8adfc9451057bc0322fc4b3d3c50",
+      "characters": 3258
+    },
+    {
+      "path": "FootballManager.WPF/Views/AiScoutWindow.xaml.cs",
+      "sha256": "4e8d45ce9ca8d4509b9ef4baa7a3c61fd20a8c11aea36897491ba5cafcfe66ad",
+      "characters": 1845
+    },
+    {
+      "path": "FootballManager.WPF/Views/Cycle4Window.xaml",
+      "sha256": "1af948fa7c2ef30209eb7fa4571f2927929fa8f47f2a03234ec3b3bb2788264b",
+      "characters": 17490
+    },
+    {
+      "path": "FootballManager.WPF/Views/Cycle4Window.xaml.cs",
+      "sha256": "28d93b8b1baca6fa6efd0c40ce0b2dd660750428eac0564d5f6541c16f7e56cf",
+      "characters": 2255
+    },
+    {
+      "path": "FootballManager.WPF/Views/FootballWorkspaceWindow.cs",
+      "sha256": "dfa7a83d754472b257559f67d0a18e204ffc292a453c3b8ae9f2bbc0e0a323fe",
+      "characters": 4630
+    },
+    {
+      "path": "FootballManager.WPF/Views/MainWindow.xaml",
+      "sha256": "9e5242fde8877fbc91c998ffcabfc12432b56da7cc79d2b913e0bf6ff3daca50",
+      "characters": 61429
+    },
+    {
+      "path": "FootballManager.WPF/Views/MainWindow.xaml.cs",
+      "sha256": "fb2ed67e1b23fc4a72b9b6951969a23e5f26d43902f2c345d703a3ab49ae0601",
+      "characters": 62326
+    },
+    {
+      "path": "FootballManager.WPF/Views/MatchesWindow.xaml",
+      "sha256": "36d9b380b5f7056c2d96425028d4bd8995a5ae1fd7baef34155cbe052f0e67c4",
+      "characters": 10973
+    },
+    {
+      "path": "FootballManager.WPF/Views/MatchesWindow.xaml.cs",
+      "sha256": "98a84653d931fadd959f465f4aa8d8b53405ef419cbc4e016c2791b9b3b79e8e",
+      "characters": 1761
+    },
+    {
+      "path": "FootballManager.Web/content.css",
+      "sha256": "9be7e4a27f25cc87abaae3ec63145f93c0173a3b75324dae8e05d70131e48870",
+      "characters": 1548
+    },
+    {
+      "path": "FootballManager.Web/content.html",
+      "sha256": "edaae40a7cf2b225b6665ed5487339946f872aa60c600466d5450df903ee9c59",
+      "characters": 952
+    },
+    {
+      "path": "FootballManager.Web/content.js",
+      "sha256": "e72087dea6f836472146564b08e72f89a3f5d4afe054f3ba9fcf3664118201c5",
+      "characters": 7853
+    },
+    {
+      "path": "FootballManager.Web/football.css",
+      "sha256": "57b10f3a05b017bf9f1ef8e8bf4dbd54e56bed98d57d1a8b1337db60da2fd4f8",
+      "characters": 1258
+    },
+    {
+      "path": "FootballManager.Web/football.html",
+      "sha256": "28644907515e588f01846aa3b59d42c004e2792148dbb15ceb92b197bfcb391f",
+      "characters": 3988
+    },
+    {
+      "path": "FootballManager.Web/football.js",
+      "sha256": "fa858060b0432c99b65a2c0b630784f2d2b75f53ce2396c06702093ae616c0e9",
+      "characters": 7521
+    },
+    {
+      "path": "FootballManager.Web/index.html",
+      "sha256": "94865b9e32ea4750bece183ed628e6121d8b7f352fda6c14036c190a1163dff9",
+      "characters": 13021
+    },
+    {
+      "path": "FootballManager.Web/lineup-planner.js",
+      "sha256": "e00737cca8a59ca89de5e187ed7d399e7b3177a8d4d2473d279a0aba7257ee3a",
+      "characters": 8553
+    },
+    {
+      "path": "FootballManager.Web/player-performance.js",
+      "sha256": "cf877523f95e9462e21305929b32e1f959760e919a6798d3203ec8390f873679",
+      "characters": 6677
+    },
+    {
+      "path": "FootballManager.Web/site.css",
+      "sha256": "fb245a7a0f75b6bedbdf09177e303e100c606a87db11f1a615722a57eaa86728",
+      "characters": 12883
+    },
+    {
+      "path": "FootballManager.Web/site.js",
+      "sha256": "312a861a0138f3200da56f0ce893ddb21d9b2c32789885ed571b70cac75df797",
+      "characters": 22007
+    },
+    {
+      "path": "FootballManager.Web/workspace.css",
+      "sha256": "02d74a33668fc1914f48b57e2aa27913902cbd5797a0e494b4a22a5a3388f47b",
+      "characters": 6472
+    },
+    {
+      "path": "FootballManager.Web/workspace.html",
+      "sha256": "e207891ff309349f96442c03382ce7e099984cab67c638171bf6b9130469daa6",
+      "characters": 6286
+    },
+    {
+      "path": "FootballManager.Web/workspace.js",
+      "sha256": "5aded505744c36c6aa0b1cca6ad99c717622e7354292c3deebbc0f37ba243f41",
+      "characters": 23380
+    },
+    {
+      "path": "FootballManager.Android/App.cs",
+      "sha256": "785322730e0890cfe1dae6e8c8081cc9ecea1f800eccfdf959fc78c1493adffe",
+      "characters": 709
+    },
+    {
+      "path": "FootballManager.Android/FootballManager.Android.csproj",
+      "sha256": "3353f4405a05bb9662c10885894f1815febc8b003babce47456317b0dfd6a40e",
+      "characters": 1138
+    },
+    {
+      "path": "FootballManager.Android/MauiProgram.cs",
+      "sha256": "a1d9e4bf4d2bf6ad0333f73a762b8f10fd1b0991d561b919a03ad8d35a952c53",
+      "characters": 897
+    },
+    {
+      "path": "FootballManager.Android/Platforms/Android/AndroidManifest.xml",
+      "sha256": "52f79b36cc80945396f9313fe545cb6f7cde97edfa569c2bf274bed4f89a4a00",
+      "characters": 552
+    },
+    {
+      "path": "FootballManager.Android/Platforms/Android/MainActivity.cs",
+      "sha256": "8fa6a77fa7c187b5d76acf4bb35218d665c14fc6f3b0e42036a8fde42d912650",
+      "characters": 598
+    },
+    {
+      "path": "FootballManager.Android/Platforms/Android/MainApplication.cs",
+      "sha256": "4493fc95450df90f1d0bf7b67d3cbb370eee54273d75db24780fe895828efcf7",
+      "characters": 613
+    },
+    {
+      "path": "FootballManager.Android/Platforms/Android/Resources/values/styles.xml",
+      "sha256": "a6ab4fd5ece077512e3fcffa8a6ddf28c43e9876c00cd724470a486793baef69",
+      "characters": 615
+    },
+    {
+      "path": "FootballManager.Android/Platforms/Android/Resources/xml/network_security_config.xml",
+      "sha256": "0811feef33aedd265e5e780e6657ee64cf2bfab7ca0acf5a3c08dca3b1302be7",
+      "characters": 454
+    },
+    {
+      "path": "FootballManager.Android/Services/WcfClient.cs",
+      "sha256": "1f56f00721b108037d11b028e827491247f46303f705981d261c2a7f38bed017",
+      "characters": 4892
+    },
+    {
+      "path": "FootballManager.Android/Views/FootballWorkspacePage.cs",
+      "sha256": "b9d205aff05cd9bcaea4ffaebefbf545039f2e1c9726a6170c34b1f90347d365",
+      "characters": 4040
+    },
+    {
+      "path": "FootballManager.Android/Views/MainPage.Content.cs",
+      "sha256": "83bc71d3dc944a67feede9ab6dd4135533326d4fbabaf5ae539c83a6ac415311",
+      "characters": 15263
+    },
+    {
+      "path": "FootballManager.Android/Views/MainPage.cs",
+      "sha256": "c3238cd1b520b33399e30accc834c8d19fe8c9520844dd8317c5d387a77375a0",
+      "characters": 12176
+    },
+    {
+      "path": "tests/FootballManager.Smoke/FootballManager.Smoke.csproj",
+      "sha256": "dce4d3d98e267f4abd12786e3e80b42d31372ac6bcc86b74e5e94a7f99e43e7b",
+      "characters": 532
+    },
+    {
+      "path": "tests/FootballManager.Smoke/Program.cs",
+      "sha256": "e599f699b480699084601d5378d0549121a9f1f50a8a5e172b47fc64db24b860",
+      "characters": 7736
+    },
+    {
+      "path": "tests/Live-Football.ps1",
+      "sha256": "6e661004ff99d860359a483dc604ac4ce6522a25dfbc8b2d856c65f63005d04f",
+      "characters": 4197
+    },
+    {
+      "path": "FootballManager.All.sln",
+      "sha256": "b6986d5976ecc21195c8098360ec6f5b175bc9f0c4d6aa0843183c09b8ff1fe2",
+      "characters": 5153
+    },
+    {
+      "path": "FootballManager.MAUI.sln",
+      "sha256": "914863d66f2d691bdf0c8cd6da101649fb7e16d85650e86edf67e122dcc8b476",
+      "characters": 2895
+    },
+    {
+      "path": "FootballManager.Server.sln",
+      "sha256": "60b4753cde14497ac49f995ec34afb49ff067c43544d9248053c20c71dd171ee",
+      "characters": 2883
+    },
+    {
+      "path": "FootballManager.Shared.sln",
+      "sha256": "7a78e4c8043ba3bf98578ab2f509432fc50552397f217a5efb65d5bd0062ed35",
+      "characters": 1754
+    },
+    {
+      "path": "FootballManager.WPF.sln",
+      "sha256": "9752786cd1b50c431c77ac18bd6f20e444e0a6905e251b08afb1166b150cb219",
+      "characters": 2883
+    },
+    {
+      "path": "FootballManager.WPF.slnx",
+      "sha256": "5cf2ca2e51155baa6bfc1e325afc11c02d4882f4fe8f097e6117f24309abf38e",
+      "characters": 171
+    },
+    {
+      "path": "Run-FootballManager.cmd",
+      "sha256": "01abc40f685b11c044bc70ff2864991315cc567a4d59f9e2452d542525c31371",
+      "characters": 101
+    },
+    {
+      "path": "Run-Ready.ps1",
+      "sha256": "ae87a619e6fead3cfd204eadbf0f2174d68841b51a8762ae26028249184b1c70",
+      "characters": 1207
+    },
+    {
+      "path": "Start-All.ps1",
+      "sha256": "c258bd698d9c6c7a7f084423f6e803c9762a5e3235b6945b3e9ba9d77d5b2994",
+      "characters": 841
+    },
+    {
+      "path": "Start-LocalAi.ps1",
+      "sha256": "49dc0618f1e2717891478b738ce42de7d8814665109514a1b71f2894a13ce46b",
+      "characters": 2940
+    },
+    {
+      "path": "Start-MAUI.ps1",
+      "sha256": "20249bb4d4a3873200dc8f32579c455db1d242bbd5959d57d1f0087f4630ef2c",
+      "characters": 917
+    },
+    {
+      "path": "Start-Server.ps1",
+      "sha256": "ff9a4ec05574f7fdd57a0674d5a21980bcece8a8793846144d5c3ed20a231713",
+      "characters": 1210
+    },
+    {
+      "path": "Start-WPF.ps1",
+      "sha256": "72fb17b4d21e6775cd6b2f26bcd3d73725cea7bb3faed1c9d5dadd0aca61f3d4",
+      "characters": 126
+    },
+    {
+      "path": "global.json",
+      "sha256": "22ce41816e97e0b1cd43c07fcba52033bf032eb318bd14fa4be7abe8150ff4c5",
+      "characters": 83
+    }
+  ]
+}
