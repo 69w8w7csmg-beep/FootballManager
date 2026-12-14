@@ -1,13 +1,18 @@
 {
-  "commit": "abcaa2b4ef010dc0d6de67eefd600a15cbddc83a",
+  "commit": "80752c72070156be483f0b69a1b1db7274b50b95",
+  "learningEdition": 2,
   "lessons": 68,
+  "simpleExplanations": 68,
   "foundationLessons": 28,
+  "bookChapters": 8,
+  "bookReadingGuides": 10,
+  "examTopics": 33,
   "questions": 136,
-  "terms": 189,
+  "terms": 190,
   "files": 111,
   "symbols": 1679,
   "validatedLessonRefs": 145,
-  "bytes": 2113858,
+  "bytes": 2284794,
   "unmappedFiles": [],
   "sourceFiles": [
     {
