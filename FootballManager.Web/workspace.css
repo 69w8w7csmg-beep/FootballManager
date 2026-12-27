@@ -2,3 +2,6 @@
 
 /* צבעי הממשק המקוריים של WPF. רשימות בחירה נשארות בהירות לקריאות. */
 input,select,option{color-scheme:light;background:#fff!important;color:#111!important}.top{background:#0B1421}.brand{color:#F4C928}.brand span{color:#F3F6FA}.eyebrow{color:#91A2B7;letter-spacing:0}nav button{background:#111F30}.badge{color:#F4C928}.hero{margin-top:8px}.card img,.scoreboard img,.lineup-heading img{background:#f6f8fa;border-radius:6px;padding:3px}.hero img{background:transparent;padding:0}.top #account-state{color:#91A2B7}.answer{color:#F3F6FA}.stat strong{color:#F4C928}
+
+/* בלוח התוצאה קבוצת הבית מוצגת בצד ימין, ולכן גם השערים שלה מוצגים בצד ימין. */
+.scoreboard .score{direction:rtl;white-space:nowrap}

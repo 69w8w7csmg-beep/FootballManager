@@ -463,10 +463,11 @@
                                     <Button Content="חפש" DockPanel.Dock="Left" Style="{StaticResource PrimaryButtonStyle}" Click="SearchPlayers_Click" />
                                     <ComboBox x:Name="PlayerPositionFilter" DockPanel.Dock="Left" Width="150" Margin="0,0,8,0" SelectedIndex="0">
                                         <ComboBoxItem Content="כל העמדות" Tag="" />
-                                        <ComboBoxItem Content="שוער" Tag="שוער" />
-                                        <ComboBoxItem Content="הגנה" Tag="הגנה" />
-                                        <ComboBoxItem Content="קישור" Tag="קישור" />
-                                        <ComboBoxItem Content="התקפה" Tag="התקפה" />
+                                        <!-- Content מוצג למשתמש. Tag נשלח לשרת וחייב להיות זהה לערך של Position במסד. -->
+                                        <ComboBoxItem Content="שוער" Tag="Goalkeeper" />
+                                        <ComboBoxItem Content="הגנה" Tag="Defender" />
+                                        <ComboBoxItem Content="קישור" Tag="Midfielder" />
+                                        <ComboBoxItem Content="התקפה" Tag="Forward" />
                                     </ComboBox>
                                     <TextBox x:Name="PlayerSearchTextBox" Style="{StaticResource DarkTextBoxStyle}" Width="260" MaxLength="60" ToolTip="חיפוש לפי שם" />
                                 </DockPanel>
