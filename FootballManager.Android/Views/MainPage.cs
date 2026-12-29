@@ -1,7 +1,9 @@
-// מטרה: מציג את חשבון המשתמש ואת תפריט Android בשלב 9.
-// מי משתמש: App ומי שנכנס ליישום מ־Android.
-// פעולות: ShowMenu, ShowAccount, LoginAsync, RegisterAsync, LogoutAsync.
-// תלויות: WcfClient, DTO של החשבון והמסכים ב־MainPage.Content.
+// מה הקובץ עושה: מסך הניהול באפליקציה, חלק ראשון: תפריט, כניסה, הרשמה והפקדים המשותפים.
+// התיקייה: Views = המסכים של האפליקציה.
+// מי משתמש בו: FootballWorkspacePage, דרך הכפתור „ניהול ויכולות קודמות”.
+// החלק השני נמצא ב־MainPage.Content.cs. שני הקבצים הם אותה מחלקה (partial).
+// הניווט: יש מסך אחד. בכל מעבר מנקים אותו ובונים את הפקדים מחדש.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Net;
 using System.Runtime.Serialization;
 using System.Xml;
@@ -10,22 +12,35 @@ using FootballManager.Contracts;
 
 namespace FootballManager.AndroidClient.Views;
 
+/// <summary>המסך עצמו. הפקדים נוצרים בקוד C#, בלי XAML.</summary>
 public sealed partial class MainPage : ContentPage
 {
+    // צבע הרקע.
     private static readonly Color Ink = Color.FromArgb("#0C1724");
+    // צבע של כרטיסים ושדות.
     private static readonly Color Panel = Color.FromArgb("#1C2C40");
+    // הצהוב של הכפתורים החשובים.
     private static readonly Color Amber = Color.FromArgb("#F4C842");
+    // צבע הטקסט.
     private static readonly Color Light = Color.FromArgb("#F0F5FA");
+    // החיבור לשרת.
     private readonly WcfClient _service;
+    // האזור שבו מסודרים הפקדים זה מתחת לזה.
     private readonly VerticalStackLayout _screen = new() { Spacing = 12, Padding = new Thickness(22, 16) };
+    // טקסט: מי מחובר.
     private readonly Label _account = new() { TextColor = Light };
+    // טקסט: הודעות למשתמש.
     private readonly Label _notice = new() { TextColor = Light, FontSize = 15, Margin = new Thickness(0, 5) };
+    // האסימון של המשתמש המחובר.
     private string _token = "";
+    // התפקיד. Guest = אורח.
     private string _role = "Guest";
+    // שם המשתמש.
     private string _username = "";
+    // האם מחכים עכשיו לשרת. מונע לחיצה כפולה.
     private bool _busy;
 
-    /// <summary>בונה מעטפת מסך ואת התפריט הראשוני לאורח.</summary>
+    /// <summary>מגדיר כיוון מימין לשמאל ומציג את התפריט.</summary>
     /// <param name="service">מתאם חוזה WCF של Android.</param>
     public MainPage(WcfClient service)
     {
@@ -36,7 +51,7 @@ public sealed partial class MainPage : ContentPage
         ShowMenu();
     }
 
-    /// <summary>מרענן את כותרת המסך ואת שם החשבון, ומנקה הודעה ממסך קודם.</summary>
+    /// <summary>מתחילה מסך חדש: מנקה, ומציגה לוגו, שם משתמש, כפתור חזרה וכותרת.</summary>
     /// <param name="title">טקסט הכותרת או הכפתור.</param>
     /// <param name="showBack">האם להציג כפתור חזרה לתפריט הראשי.</param>
     private void StartScreen(string title, bool showBack = true)
@@ -57,7 +72,7 @@ public sealed partial class MainPage : ContentPage
         _screen.Children.Add(_notice);
     }
 
-    /// <summary>מציג את מדורי התוכן ואת פקודות החשבון לפי התפקיד שקיבל מהשרת.</summary>
+    /// <summary>התפריט הראשי. הכפתורים משתנים לפי התפקיד.</summary>
     private void ShowMenu()
     {
         StartScreen("תפריט ראשי", showBack: false);
@@ -77,7 +92,7 @@ public sealed partial class MainPage : ContentPage
         if (_role == "Admin") _screen.Children.Add(AsyncButton("ניהול משתמשים", ShowUsersAsync));
     }
 
-    /// <summary>פותח טופס כניסה או הרשמה ומפעיל שליחה אחרי שהקלט תקין.</summary>
+    /// <summary>טופס כניסה או הרשמה. registering אומר איזה מהם.</summary>
     /// <param name="registering">האם המסך מציג הרשמה במקום כניסה.</param>
     private void ShowAccount(bool registering)
     {
@@ -87,11 +102,11 @@ public sealed partial class MainPage : ContentPage
         username.MaxLength = 30;
         password.MaxLength = 128;
         Entry? confirmation = registering ? Field("אימות סיסמה", secret: true) : null;
+        // הכפתור נעול עד שהשדות תקינים.
         var submit = AsyncButton(registering ? "יצירת חשבון" : "התחברות",
             () => registering ? RegisterAsync(username.Text.Trim(), password.Text) : LoginAsync(username.Text.Trim(), password.Text),
             primary: true);
-        // הכפתור תלוי בקלט הנוכחי. השרת בודק שוב כדי שכל הלקוחות כפופים לאותם כללים.
-        // האירוע מגיע משדה שהשתנה. הבדיקה קוראת את הטופס הנוכחי ומעדכנת את כפתור השליחה.
+        // נבדק בכל הקלדה.
         void Validate(object? sender, TextChangedEventArgs args)
         {
             var name = username.Text?.Trim() ?? "";
@@ -106,7 +121,7 @@ public sealed partial class MainPage : ContentPage
         _screen.Children.Add(submit);
     }
 
-    /// <summary>מאמת חשבון ב־WCF ושומר את האסימון ואת התפקיד שהשרת החזיר בזיכרון המסך.</summary>
+    /// <summary>התחברות: שולחת שם וסיסמה, שומרת אסימון ותפקיד ומציגה את התפריט.</summary>
     /// <param name="username">שם החשבון מהטופס.</param>
     /// <param name="password">הסיסמה שהוקלדה בטופס.</param>
     private async Task LoginAsync(string username, string password)
@@ -123,7 +138,7 @@ public sealed partial class MainPage : ContentPage
         SetNotice(result.Message, !result.Succeeded);
     }
 
-    /// <summary>שולח הרשמה ציבורית. השרת יוצר חשבון Player ומחזיר הצלחה או הודעת שגיאה.</summary>
+    /// <summary>הרשמה כשחקן. אחרי הצלחה עוברת לטופס הכניסה.</summary>
     /// <param name="username">שם החשבון מהטופס.</param>
     /// <param name="password">הסיסמה שהוקלדה בטופס.</param>
     private async Task RegisterAsync(string username, string password)
@@ -134,7 +149,7 @@ public sealed partial class MainPage : ContentPage
         SetNotice(result.Message, !result.Succeeded);
     }
 
-    /// <summary>מבטל אסימון דרך WCF ומחזיר את המסך למצב אורח גם אם השרת אינו זמין.</summary>
+    /// <summary>התנתקות. מוחקת את האסימון גם אם השרת לא ענה.</summary>
     private async Task LogoutAsync()
     {
         try { await _service.CallAsync<OperationResultDto>("Logout", ("sessionToken", _token)); }
@@ -147,7 +162,7 @@ public sealed partial class MainPage : ContentPage
         }
     }
 
-    /// <summary>מריץ פעולה אחת בכל פעם, ומציג על המסך את קוד הדחייה שהשרת החזיר.</summary>
+    /// <summary>מפעילה כל פעולה שפונה לשרת: מונעת לחיצה כפולה והופכת שגיאות להודעה בעברית. action הוא Delegate.</summary>
     /// <param name="action">הפעולה שמפעילים כשהמשתמש לוחץ.</param>
     private async Task RunAsync(Func<Task> action)
     {
@@ -171,7 +186,7 @@ public sealed partial class MainPage : ContentPage
         finally { _busy = false; }
     }
 
-    /// <summary>מציג הודעה בשטח קבוע במסך בלי לפתוח חלון חדש.</summary>
+    /// <summary>מציגה הודעה. שגיאה מוצגת בצבע אחר.</summary>
     /// <param name="message">ההודעה שמוצגת למשתמש.</param>
     /// <param name="error">האם להדגיש את ההודעה כשגיאה.</param>
     private void SetNotice(string message, bool error = false)
@@ -180,7 +195,7 @@ public sealed partial class MainPage : ContentPage
         _notice.TextColor = error ? Color.FromArgb("#FFD0C9") : Color.FromArgb("#ABD9EE");
     }
 
-    /// <summary>יוצר כפתור לפעולת תצוגה מקומית.</summary>
+    /// <summary>יוצרת כפתור לפעולה רגילה (Action).</summary>
     /// <param name="title">טקסט הכותרת או הכפתור.</param>
     /// <param name="action">הפעולה שמפעילים כשהמשתמש לוחץ.</param>
     /// <param name="primary">האם להשתמש בצבע של כפתור הפעולה העיקרית.</param>
@@ -191,7 +206,7 @@ public sealed partial class MainPage : ContentPage
         return button;
     }
 
-    /// <summary>יוצר כפתור שמפעיל בקשה אסינכרונית דרך RunAsync.</summary>
+    /// <summary>יוצרת כפתור לפעולה שפונה לשרת (Func שמחזיר Task).</summary>
     /// <param name="title">טקסט הכותרת או הכפתור.</param>
     /// <param name="action">הפעולה שמפעילים כשהמשתמש לוחץ.</param>
     /// <param name="primary">האם להשתמש בצבע של כפתור הפעולה העיקרית.</param>
@@ -202,7 +217,7 @@ public sealed partial class MainPage : ContentPage
         return button;
     }
 
-    /// <summary>בונה כפתור בסגנון הזהה לשאר המסך.</summary>
+    /// <summary>העיצוב המשותף של כל הכפתורים.</summary>
     /// <param name="title">טקסט הכותרת או הכפתור.</param>
     /// <param name="primary">האם להשתמש בצבע של כפתור הפעולה העיקרית.</param>
     private static Button StyledButton(string title, bool primary) => new()
@@ -211,7 +226,7 @@ public sealed partial class MainPage : ContentPage
         CornerRadius = 10, MinimumHeightRequest = 46, FontSize = 15
     };
 
-    /// <summary>יוצר שדה עריכה עם תווית גלויה ומקלדת מספרית כשנדרשת.</summary>
+    /// <summary>יוצרת כיתוב ותיבת הקלדה (Entry). secret מסתיר את הטקסט, כמו בסיסמה.</summary>
     /// <param name="label">שם השדה שמוצג ליד הפקד.</param>
     /// <param name="value">הערך הראשוני לתצוגה.</param>
     /// <param name="number">האם לפתוח מקלדת מספרית.</param>
@@ -226,7 +241,7 @@ public sealed partial class MainPage : ContentPage
         return entry;
     }
 
-    /// <summary>יוצר בורר מתוך רשימה שהגיעה מהשרת או מרשימת התפקידים הקבועה.</summary>
+    /// <summary>יוצרת רשימת בחירה (Picker).</summary>
     /// <param name="label">שם השדה שמוצג ליד הפקד.</param>
     /// <param name="rows">רשימת הערכים בתפריט הבחירה.</param>
     /// <param name="selected">אינדקס הבחירה הראשונית, או ‎-1 בלי בחירה.</param>
@@ -239,19 +254,18 @@ public sealed partial class MainPage : ContentPage
         return picker;
     }
 
-    /// <summary>מכין שורת טקסט עטופה לפי סגנון התצוגה.</summary>
-    /// <param name="text">הטקסט לעיבוד או להצגה.</param>
+    /// <summary>יוצרת טקסט להצגה (Label).</summary>
     /// <param name="size">גודל הגופן.</param>
     /// <param name="color">צבע מותאם, או null לשימוש בצבע הרגיל.</param>
     private static Label Text(string text, double size, Color? color = null) =>
         new() { Text = text, FontSize = size, TextColor = color ?? Light, LineBreakMode = LineBreakMode.WordWrap };
 
-    /// <summary>בודק מקומית את אורך שם המשתמש ואת התווים שמותר להקליד.</summary>
+    /// <summary>אותם חוקים כמו בשרת: 3 עד 30 תווים באנגלית, ספרות וקו תחתון.</summary>
     /// <param name="name">שם המשתמש מהטופס.</param>
     private static bool ValidUsername(string name) =>
         name.Length is >= 3 and <= 30 && name.All(c => char.IsAsciiLetterOrDigit(c) || c == '_');
 
-    /// <summary>ממפה שם תפקיד מהשרת לכותרת שמופיעה בעברית.</summary>
+    /// <summary>שם התפקיד בעברית.</summary>
     /// <param name="role">שם התפקיד שהשרת החזיר.</param>
     private static string RoleLabel(string role) => role switch
     {

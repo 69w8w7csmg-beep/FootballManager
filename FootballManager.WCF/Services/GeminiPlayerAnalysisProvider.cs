@@ -1,21 +1,22 @@
-// מטרה: הופך רשומת שחקן לבקשת ניתוח בשרת.
-// מי משתמש: FootballManagerService.AnalyzePlayerAsync.
-// פעולות: AnalyzePlayerAsync.
-// תלויות: GeminiChatProvider ו־PlayerDto.
+// מה הקובץ עושה: הספק שמנתח שחקן בעזרת Gemini. זה הספק שהשרת באמת משתמש בו.
+// התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
+// מי משתמש בו: Program.cs בוחר אותו, ו־FootballManagerService.AiScout.cs מפעיל אותו.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using FootballManager.Contracts;
 
 namespace FootballManager.WCF.Services;
 
-/// <summary>משתמש באותו חיבור Gemini שרתי גם לפעולת סקאוט השחקנים הקיימת.</summary>
+/// <summary>יורש מ־PlayerAnalysisProvider ומבצע את הניתוח עם Gemini.</summary>
 public sealed class GeminiPlayerAnalysisProvider : PlayerAnalysisProvider
 {
+    // החיבור ל־Gemini.
     private readonly GeminiChatProvider _chat;
 
-    /// <summary>משתמש במתאם הבינה הקיים לניתוח שחקן.</summary>
-    /// <param name="chat">מתאם הבינה שמשתמשים בו גם בצ׳אט.</param>
+    /// <summary>מקבלת את החיבור ל־Gemini ושומרת אותו.</summary>
+    /// <param name="chat">החיבור ל־AI.</param>
     public GeminiPlayerAnalysisProvider(GeminiChatProvider chat) => _chat = chat;
 
-    /// <summary>שולח לספק את פרופיל השחקן שנשלף בשרת ומחזיר ניתוח בעברית.</summary>
+    /// <summary>בונה שאלה עם נתוני השחקן, שולחת ל־Gemini ומחזירה את התשובה.</summary>
     public override async Task<string> AnalyzePlayerAsync(PlayerDto player, CancellationToken cancellationToken = default)
     {
         try
@@ -27,6 +28,7 @@ public sealed class GeminiPlayerAnalysisProvider : PlayerAnalysisProvider
             var answer = await _chat.AskAsync(question, [], [player], [], cancellationToken);
             return answer.Answer;
         }
+        // מחליפים את סוג השגיאה, כדי שמי שקרא לפעולה לא יצטרך להכיר את Gemini.
         catch (GeminiChatException exception)
         {
             throw new PlayerAnalysisProviderException(exception.Message);

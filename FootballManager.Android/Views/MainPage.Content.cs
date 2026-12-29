@@ -1,14 +1,16 @@
-// מטרה: מציג את תוכן סבבים 1 עד 3 בלקוח Android.
-// מי משתמש: כפתורי התפריט והכרטיסים של MainPage.
-// פעולות: הצגת שחקנים, קבוצות, סגלים, משחקים, מועדפים וניהול משתמשים.
-// תלויות: DTO מהספרייה המשותפת ופעולות WCF דרך WcfClient.
+// מה הקובץ עושה: מסך הניהול באפליקציה, חלק שני: שחקנים, קבוצות, סגלים, משחקים ומשתמשים.
+// התיקייה: Views = המסכים של האפליקציה.
+// מי משתמש בו: הכפתורים בתפריט של MainPage.cs.
+// הכפתורים מוצגים לפי התפקיד, והשרת בודק את ההרשאה שוב.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using FootballManager.Contracts;
 
 namespace FootballManager.AndroidClient.Views;
 
+/// <summary>המשך של MainPage. partial = אותה מחלקה בשני קבצים.</summary>
 public sealed partial class MainPage
 {
-    /// <summary>שולף קטלוג ציבורי או מועדפים של האסימון. מועדפים מוגבלים ל־Player, עם 401 או 403 מהשרת במקרה דחייה.</summary>
+    /// <summary>מסך השחקנים או המועדפים. שחקן רואה כפתור מועדפים, ומאמן רואה עריכה ומחיקה.</summary>
     /// <param name="favorites">רשימת המועדפים של החשבון, או דגל מצב במסך השחקנים.</param>
     private async Task ShowPlayersAsync(bool favorites)
     {
@@ -38,8 +40,8 @@ public sealed partial class MainPage
         }
     }
 
-    /// <summary>מציג טופס שחקן. שמירה דורשת Manager ונחסמת בשרת ב־401 או 403 אם ההרשאה חסרה.</summary>
-    /// <param name="player">רשומת השחקן שנבחרה או נערכת.</param>
+    /// <summary>טופס להוספת שחקן או לעריכה. „שמור שחקן” שולח לשרת.</summary>
+    /// <param name="player">השחקן שנבחר.</param>
     private void EditPlayer(PlayerDto player)
     {
         StartScreen(player.PlayerId == 0 ? "שחקן חדש" : "עריכת שחקן");
@@ -51,6 +53,7 @@ public sealed partial class MainPage
         var entries = values.Select(field => Field(field.Item1, field.Item2.ToString(), number: true)).ToArray();
         _screen.Children.Add(AsyncButton("שמור שחקן", async () =>
         {
+            // בודקים שכל השדות המספריים הם באמת מספרים.
             var data = new int[entries.Length];
             for (var i = 0; i < entries.Length; i++)
             {
@@ -67,7 +70,7 @@ public sealed partial class MainPage
         }, primary: true));
     }
 
-    /// <summary>טוען קבוצות ציבוריות ומציג פעולות עריכה רק בתפריט מאמן.</summary>
+    /// <summary>מסך הקבוצות. „פתח סגל” לכולם, עריכה ומחיקה למאמן.</summary>
     private async Task ShowTeamsAsync()
     {
         StartScreen("קבוצות וסגלים");
@@ -85,7 +88,7 @@ public sealed partial class MainPage
         }
     }
 
-    /// <summary>מציג טופס קבוצה. מעביר את התקציב ואת שאר השדות לשירות שמאמת את המאמן והנתונים.</summary>
+    /// <summary>טופס להוספת קבוצה או לעריכה.</summary>
     /// <param name="team">רשומת הקבוצה שבחר המשתמש.</param>
     private void EditTeam(TeamDto team)
     {
@@ -102,7 +105,7 @@ public sealed partial class MainPage
         }, primary: true));
     }
 
-    /// <summary>מציג את סגל הקבוצה וטוען למאמן את השחקנים הזמינים לשיוך. השרת אוכף 401 ו־403 בשינוי הסגל.</summary>
+    /// <summary>הסגל של קבוצה. מאמן יכול להוסיף ולהסיר שחקנים.</summary>
     /// <param name="team">רשומת הקבוצה שבחר המשתמש.</param>
     private async Task ShowRosterAsync(TeamDto team)
     {
@@ -112,6 +115,7 @@ public sealed partial class MainPage
         if (_role == "Manager")
         {
             var all = await GetPlayersAsync();
+            // מציגים לבחירה רק שחקנים שעוד לא בסגל.
             var assigned = result.Players.Select(p => p.PlayerId).ToHashSet();
             var available = all.Players.Where(p => !assigned.Contains(p.PlayerId)).ToList();
             if (available.Count > 0)
@@ -136,7 +140,7 @@ public sealed partial class MainPage
         if (result.Players.Count == 0) _screen.Children.Add(Text("אין שחקנים בסגל.", 15));
     }
 
-    /// <summary>קורא משחקים מ־WCF. אורח מקבל 401, אדמין מקבל 403, שחקן קורא ומאמן יכול לערוך.</summary>
+    /// <summary>מסך המשחקים. מאמן יכול להוסיף, לעדכן ולמחוק.</summary>
     private async Task ShowMatchesAsync()
     {
         StartScreen("משחקים ותוצאות");
@@ -155,8 +159,8 @@ public sealed partial class MainPage
         }
     }
 
-    /// <summary>טוען קבוצות לעריכת משחק ושולח תאריך ותוצאה ל־SaveMatch. השרת מאפשר שמירה למאמן בלבד.</summary>
-    /// <param name="match">נתוני משחק, כולל תאריך, מזהי הקבוצות ושערים.</param>
+    /// <summary>טופס משחק: שתי קבוצות, תאריך (DatePicker) ותוצאה.</summary>
+    /// <param name="match">פרטי המשחק: תאריך, שתי הקבוצות והשערים.</param>
     private async Task EditMatchAsync(MatchDto match)
     {
         StartScreen(match.MatchId == 0 ? "משחק חדש" : "עריכת משחק");
@@ -184,7 +188,7 @@ public sealed partial class MainPage
         }, primary: true));
     }
 
-    /// <summary>טוען את רשימת החשבונות לאדמין. השרת מחזיר 401 בלי התחברות ו־403 לתפקיד אחר.</summary>
+    /// <summary>מסך האדמין: שינוי תפקיד, חסימה ומחיקה של חשבונות.</summary>
     private async Task ShowUsersAsync()
     {
         StartScreen("ניהול משתמשים");
@@ -201,7 +205,7 @@ public sealed partial class MainPage
         }
     }
 
-    /// <summary>מציג בחירת תפקיד לאדמין, או טופס יצירת חשבון. השרת בודק הרשאות ומגבלות על האדמין האחרון.</summary>
+    /// <summary>טופס ליצירת חשבון או לשינוי תפקיד. user ריק אומר חשבון חדש.</summary>
     /// <param name="user">רשומת החשבון הנבחר, או null כשפותחים חשבון.</param>
     private void EditUser(ManagedUserDto? user)
     {
@@ -227,7 +231,7 @@ public sealed partial class MainPage
         }, primary: true));
     }
 
-    /// <summary>מבקש אישור לפני מחיקה ומעביר לשירות את מזהה הרשומה.</summary>
+    /// <summary>שואלת „למחוק את הרשומה?” ורק אז שולחת מחיקה לשרת.</summary>
     /// <param name="operation">שם המתודה לפי חוזה WCF.</param>
     /// <param name="key">שם הפרמטר עבור מזהה הרשומה.</param>
     /// <param name="id">מזהה הרשומה למחיקה.</param>
@@ -238,7 +242,7 @@ public sealed partial class MainPage
             await ChangeAsync(operation, reload, (key, id));
     }
 
-    /// <summary>מוסיף אסימון לכל כתיבה, ומרענן נתונים מהשרת רק אחרי שהשמירה הצליחה.</summary>
+    /// <summary>שולחת כל שינוי לשרת עם האסימון, מרעננת את המסך ומציגה את ההודעה. reload הוא Delegate: הפעולה שמרעננת את המסך.</summary>
     /// <param name="operation">שם המתודה לפי חוזה WCF.</param>
     /// <param name="reload">פעולה שקוראת מחדש את הרשומות לאחר שינוי מוצלח.</param>
     /// <param name="fields">פרמטרים נוספים שנשלחים לצד האסימון.</param>
@@ -250,12 +254,12 @@ public sealed partial class MainPage
         SetNotice(result.Message, !result.Succeeded);
     }
 
-    /// <summary>טוען את כל השחקנים הציבוריים מטווח הדירוג של החוזה.</summary>
-    /// <returns>תוצאת שליפה ורשימת שחקנים כאשר הבקשה הצליחה.</returns>
+    /// <summary>מביאה את כל השחקנים, בלי סינון.</summary>
+    /// <returns>רשימת השחקנים, או הודעת שגיאה.</returns>
     private Task<PlayersResponseDto> GetPlayersAsync() => _service.CallAsync<PlayersResponseDto>("GetPlayers",
         ("searchText", ""), ("position", ""), ("minimumRating", 0), ("maximumRating", 100));
 
-    /// <summary>מוסיף כרטיס עם שורת תיאור ומקום לפעולות.</summary>
+    /// <summary>בונה כרטיס עם כותרת ופרטים. הכפתורים נוספים אליו אחר כך.</summary>
     /// <param name="title">טקסט הכותרת או הכפתור.</param>
     /// <param name="details">שורת הפרטים מתחת לשם הרשומה.</param>
     private VerticalStackLayout Card(string title, string details)

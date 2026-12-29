@@ -1,8 +1,9 @@
 <!--
-מטרה: מגדיר מסך תוכן באתר.
-מי משתמש: דפדפן המשתמש.
-פעולות: תפריט מדורים, הודעת שרת, רשומות וטופס עריכה.
-תלויות: content.js ו־content.css.
+  מה הקובץ עושה: דף התוכן: טבלאות של שחקנים, קבוצות, משחקים, העברות, סטטיסטיקות ומועדפים.
+  התיקייה: FootballManager.Web = האתר: HTML למבנה, CSS לעיצוב ו־JavaScript לפעולות.
+  שלושה קבצים: content.html הוא המבנה, content.css הוא העיצוב, content.js הוא הפעולות.
+  הדף כמעט ריק. content.js ממלא אותו לפי הלשונית שנבחרה.
+  סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 -->
 <!doctype html>
 <html lang="he" dir="rtl">
@@ -10,17 +11,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>FootballManager | תוכן המערכת</title>
+  <!-- חיבור לקובץ העיצוב ולקובץ הפעולות. -->
   <link rel="stylesheet" href="/content.css">
   <script src="/content.js" defer></script>
 </head>
 <body>
+  <!-- הסרגל העליון: קישור לדף הראשי, שם המשתמש (account) וקישור לכניסה. -->
   <header><a href="/">FootballManager</a><span id="account">בודק התחברות…</span><a href="/">דף הבית וכניסה</a></header>
   <main>
     <h1>תוכן המערכת</h1>
+    <!-- הלשוניות. הכפתורים נוצרים ב־content.js לפי התפקיד. -->
     <nav id="tabs" aria-label="יכולות תוכן"></nav>
+    <!-- הכותרת של הלשונית שנבחרה. -->
     <h2 id="section-title">שחקנים</h2>
+    <!-- הודעות מהשרת. -->
     <p id="message" role="status" aria-atomic="true">טוען נתונים…</p>
+    <!-- כאן מוצגות הרשומות. -->
     <section id="records" aria-label="רשומות"></section>
+    <!-- טופס להוספה או לעריכה. מוסתר עד שמאמן לוחץ על „הוסף רשומה” או על עריכה. -->
     <section id="editor" hidden><h2 id="editor-title">עריכת רשומה</h2><form id="record-form"></form></section>
   </main>
 </body>

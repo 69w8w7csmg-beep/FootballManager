@@ -1,7 +1,7 @@
-// מטרה: מנהל מצב ופקודות העברות וסטטיסטיקות בסבב 4.
-// מי משתמש: Cycle4Window.
-// פעולות: RefreshTransfers, SaveTransfer ופקודות הסטטיסטיקות.
-// תלויות: WcfServiceClient ו־AccountSessionViewModel.
+// מה הקובץ עושה: הנתונים והפעולות של חלון ההעברות והסטטיסטיקות.
+// התיקייה: ViewModels = הנתונים והפעולות של המסכים, בלי העיצוב (MVVM).
+// מי משתמש בו: Cycle4Window, דרך Binding.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.CompilerServices;
@@ -11,37 +11,64 @@ using FootballManager.WPF.Services;
 
 namespace FootballManager.WPF.ViewModels;
 
-/// <summary>ViewModel של חלון C4. הוא מחזיק נתוני טפסים ורשימות, בונה DTOs, מפעיל פקודות ומעביר בקשות ל־WCF עם אסימון המשתמש.</summary>
+/// <summary>ה־ViewModel של החלון. יש בו שני חלקים דומים: העברות וסטטיסטיקות.</summary>
 public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
 {
+    // החיבור לשרת.
     private readonly WcfServiceClient _service;
+    // אסימון הכניסה. נשלח בכל בקשה.
     private readonly string _token;
+    // Delegate ששואל „למחוק?” ומחזיר כן או לא.
     private readonly Func<string, bool> _confirmDelete;
+    // Delegate ששומר ב־MainWindow את ההעברה האחרונה, בשביל בדיקת ההרשאה של שחקן.
     private readonly Action<TransferDto> _rememberTransfer;
+    // השדות הפרטיים הבאים שומרים את הערכים של המסך.
     private IReadOnlyList<TransferDto> _transfers = [];
+    // רשימת הסטטיסטיקות.
     private IReadOnlyList<PlayerStatisticDto> _statistics = [];
+    // השחקנים לרשימות הנפתחות.
     private IReadOnlyList<PlayerDto> _players = [];
+    // הקבוצות לרשימות הנפתחות.
     private IReadOnlyList<TeamDto> _teams = [];
+    // המשחקים לרשימה הנפתחת.
     private IReadOnlyList<MatchOption> _matchOptions = [];
+    // ההעברה שנבחרה. null אומר „חדשה”.
     private TransferDto? _selectedTransfer;
+    // הסטטיסטיקה שנבחרה. null אומר „חדשה”.
     private PlayerStatisticDto? _selectedStatistic;
+    // המספרים של מה שנבחר ברשימות הנפתחות.
     private int _transferPlayerId, _fromTeamId, _toTeamId, _statisticPlayerId, _statisticMatchId;
+    // תאריך ההעברה.
     private DateTime? _transferDate = DateTime.Today;
+    // ערכי הטופס כטקסט, כי כך הם מוקלדים. לפני השמירה הופכים אותם למספרים.
     private string _price = "0", _goals = "0", _assists = "0", _minutes = "90", _rating = "8.5", _status = "";
+    // true בזמן שמחכים לשרת.
     private bool _busy;
 
+    // אירוע שאומר למסך שנתון השתנה.
     public event PropertyChangedEventHandler? PropertyChanged;
+    // שם המשתמש בראש החלון.
     public string AccountLabel { get; }
+    // false בזמן טעינה, ואז הפקדים ננעלים.
     public bool Ready => !_busy;
+    // השחקנים שמוצגים ברשימות.
     public IReadOnlyList<PlayerDto> Players { get => _players; private set => Set(ref _players, value); }
+    // הקבוצות שמוצגות ברשימות.
     public IReadOnlyList<TeamDto> Teams { get => _teams; private set => Set(ref _teams, value); }
+    // המשחקים שמוצגים ברשימה.
     public IReadOnlyList<MatchOption> MatchOptions { get => _matchOptions; private set => Set(ref _matchOptions, value); }
+    // השורות בטבלת ההעברות.
     public IReadOnlyList<TransferDto> Transfers { get => _transfers; private set => Set(ref _transfers, value); }
+    // השורות בטבלת הסטטיסטיקות.
     public IReadOnlyList<PlayerStatisticDto> Statistics { get => _statistics; private set => Set(ref _statistics, value); }
+    // ההודעה שבתחתית החלון.
     public string Status { get => _status; private set => Set(ref _status, value); }
+    // כותרת טופס ההעברה: חדשה או עריכה.
     public string TransferEditorTitle => SelectedTransfer is null ? "העברה חדשה" : $"עריכת העברה {SelectedTransfer.TransferId}";
+    // כותרת טופס הסטטיסטיקה: חדשה או עריכה.
     public string StatisticEditorTitle => SelectedStatistic is null ? "סטטיסטיקה חדשה" : $"עריכת סטטיסטיקה {SelectedStatistic.StatisticId}";
 
+    /// <summary>ההעברה שנבחרה בטבלה. בחירה ממלאת את הטופס.</summary>
     public TransferDto? SelectedTransfer
     {
         get => _selectedTransfer;
@@ -50,6 +77,7 @@ public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
             if (Set(ref _selectedTransfer, value)) PopulateTransferEditor();
         }
     }
+    /// <summary>הסטטיסטיקה שנבחרה בטבלה. בחירה ממלאת את הטופס.</summary>
     public PlayerStatisticDto? SelectedStatistic
     {
         get => _selectedStatistic;
@@ -58,32 +86,47 @@ public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
             if (Set(ref _selectedStatistic, value)) PopulateStatisticEditor();
         }
     }
+    // השחקן שעובר קבוצה.
     public int TransferPlayerId { get => _transferPlayerId; set => Set(ref _transferPlayerId, value); }
+    // הקבוצה שהוא עוזב.
     public int FromTeamId { get => _fromTeamId; set => Set(ref _fromTeamId, value); }
+    // הקבוצה שהוא עובר אליה.
     public int ToTeamId { get => _toTeamId; set => Set(ref _toTeamId, value); }
+    // תאריך ההעברה.
     public DateTime? TransferDate { get => _transferDate; set => Set(ref _transferDate, value); }
+    // מחיר ההעברה.
     public string Price { get => _price; set => Set(ref _price, value); }
+    // השחקן של הסטטיסטיקה.
     public int StatisticPlayerId { get => _statisticPlayerId; set => Set(ref _statisticPlayerId, value); }
+    // המשחק של הסטטיסטיקה.
     public int StatisticMatchId { get => _statisticMatchId; set => Set(ref _statisticMatchId, value); }
+    // מספר השערים.
     public string Goals { get => _goals; set => Set(ref _goals, value); }
+    // מספר הבישולים.
     public string Assists { get => _assists; set => Set(ref _assists, value); }
+    // כמה דקות שיחק.
     public string MinutesPlayed { get => _minutes; set => Set(ref _minutes, value); }
+    // הדירוג במשחק.
     public string Rating { get => _rating; set => Set(ref _rating, value); }
 
+    // הפקודות של הכפתורים בלשונית ההעברות: רענון, חדשה, שמירה ומחיקה.
     public ICommand RefreshTransfers { get; }
+    // העברה חדשה.
     public ICommand NewTransfer { get; }
+    // שמירת העברה.
     public ICommand SaveTransfer { get; }
+    // מחיקת העברה.
     public ICommand DeleteTransfer { get; }
+    // הפקודות של לשונית הסטטיסטיקות. כאן: רענון.
     public ICommand RefreshStatistics { get; }
+    // סטטיסטיקה חדשה.
     public ICommand NewStatistic { get; }
+    // שמירת סטטיסטיקה.
     public ICommand SaveStatistic { get; }
+    // מחיקת סטטיסטיקה.
     public ICommand DeleteStatistic { get; }
 
-    /// <summary>מבצעת את שלב המערכת Cycle4Content View Model באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה.</summary>
-    /// <param name="service">ערך מסוג WcfServiceClient שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="session">ערך מסוג AccountSessionViewModel שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="confirmDelete">דגל המציין אם המצב או הפעולה מופעלים.</param>
-    /// <param name="rememberTransfer">נתוני העברת השחקן שעליהם פועלת הפעולה.</param>
+    /// <summary>מקבל את החיבור, המשתמש ושתי פעולות מהחלון, ומחבר כל פקודה לפעולה שלה.</summary>
     public Cycle4ContentViewModel(
         WcfServiceClient service, AccountSessionViewModel session,
         Func<string, bool> confirmDelete, Action<TransferDto> rememberTransfer)
@@ -115,8 +158,7 @@ public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
         DeleteStatistic = Action(DeleteStatisticAsync, () => SelectedStatistic is not null);
     }
 
-    /// <summary>נקראת כשהחלון נפתח. טוענת שחקנים, קבוצות ומשחקים כדי למלא בחירות, ואז טוענת העברות וסטטיסטיקות דרך WCF. אם טעינת נתוני הבסיס נכשלת, הודעת השירות מוצגת והטעינה נעצרת.</summary>
-    /// <returns>משימה אסינכרונית שמסתיימת כשהפעולה והשירות שאליו פנתה מסתיימים.</returns>
+    /// <summary>רצה כשהחלון נפתח. טוענת שחקנים, קבוצות ומשחקים, ואחר כך העברות וסטטיסטיקות.</summary>
     public Task InitializeAsync() => RunAsync(async () =>
     {
         var players = await _service.GetPlayersAsync();
@@ -130,6 +172,7 @@ public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
 
         Players = players.Players;
         Teams = teams.Teams;
+        // הופכים כל משחק לשורה קצרה לרשימה: תאריך ושמות הקבוצות.
         MatchOptions = matches.Matches.Select(match => new MatchOption(
             match.MatchId,
             $"{match.MatchDate:dd.MM.yyyy} · {match.HomeTeamName} - {match.AwayTeamName}")).ToList();
@@ -137,16 +180,11 @@ public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
         await LoadStatisticsAsync(null);
     });
 
-    /// <summary>מריצה את הפעולה Action לפי זרימת העבודה של הרכיב. נקראת בקוד מתוך Cycle4Content View Model, Matches View Model.</summary>
-    /// <param name="operation">ערך מסוג Func&lt;Task&gt; שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="allowed">דגל המציין אם המצב או הפעולה מופעלים.</param>
-    /// <returns>ערך מסוג ICommand שמשמש את הקוד הקורא.</returns>
+    /// <summary>יוצרת פקודה מפעולה ומתנאי „מתי מותר”.</summary>
     private ICommand Action(Func<Task> operation, Func<bool>? allowed = null) =>
         new Cycle4Command(() => RunAsync(operation), () => Ready && (allowed?.Invoke() ?? true));
 
-    /// <summary>עוטפת פקודות אסינכרוניות כדי למנוע שתי פעולות במקביל, מעדכנת את Ready ומריצה את הבקשה. חריגות הופכות להודעת מצב למשתמש, ולבסוף מצב העבודה מתנקה גם במקרה של שגיאה.</summary>
-    /// <param name="operation">ערך מסוג Func&lt;Task&gt; שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <returns>משימה אסינכרונית שמסתיימת כשהפעולה והשירות שאליו פנתה מסתיימים.</returns>
+    /// <summary>עוטפת כל פעולה: נועלת את המסך, מפעילה, מציגה שגיאה אם יש, ופותחת את המסך חזרה.</summary>
     private async Task RunAsync(Func<Task> operation)
     {
         if (_busy) return;
@@ -163,9 +201,7 @@ public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
         }
     }
 
-    /// <summary>מבקשת את רשימת ההעברות משירות WCF עם אסימון המשתמש, מעדכנת את הרשימה ואת הפריט הנבחר ומציגה הודעת הצלחה או כשל. selectedId משמש לשמירת הבחירה לאחר רענון.</summary>
-    /// <param name="selectedId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <returns>משימה אסינכרונית שמסתיימת כשהפעולה והשירות שאליו פנתה מסתיימים.</returns>
+    /// <summary>מביאה את ההעברות מהשרת ומציגה אותן בטבלה.</summary>
     private async Task LoadTransfersAsync(int? selectedId)
     {
         var result = await _service.GetTransfersAsync(_token);
@@ -175,9 +211,7 @@ public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
         Status = result.Succeeded ? $"נטענו {Transfers.Count} העברות." : result.Message;
     }
 
-    /// <summary>מבקשת את סטטיסטיקות המשחק משירות WCF, מעדכנת את הרשימה ואת הבחירה, ומציגה הודעת שירות במקרה של הצלחה או כשל. selectedId משמר בחירה לאחר טעינה חוזרת.</summary>
-    /// <param name="selectedId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <returns>משימה אסינכרונית שמסתיימת כשהפעולה והשירות שאליו פנתה מסתיימים.</returns>
+    /// <summary>מביאה את הסטטיסטיקות מהשרת ומציגה אותן בטבלה.</summary>
     private async Task LoadStatisticsAsync(int? selectedId)
     {
         var result = await _service.GetPlayerStatisticsAsync(_token);
@@ -187,7 +221,7 @@ public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
         Status = result.Succeeded ? $"נטענו {Statistics.Count} רשומות סטטיסטיקה." : result.Message;
     }
 
-    /// <summary>מבצעת את שלב המערכת Populate Transfer Editor באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה. נקראת בקוד מתוך אתחול, Cycle4Content View Model.</summary>
+    /// <summary>ממלאת את טופס ההעברה לפי השורה שנבחרה.</summary>
     private void PopulateTransferEditor()
     {
         TransferPlayerId = SelectedTransfer?.PlayerId ?? Players.FirstOrDefault()?.PlayerId ?? 0;
@@ -199,7 +233,7 @@ public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
         CommandManager.InvalidateRequerySuggested();
     }
 
-    /// <summary>מבצעת את שלב המערכת Populate Statistic Editor באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה. נקראת בקוד מתוך אתחול, Cycle4Content View Model.</summary>
+    /// <summary>ממלאת את טופס הסטטיסטיקה לפי השורה שנבחרה.</summary>
     private void PopulateStatisticEditor()
     {
         StatisticPlayerId = SelectedStatistic?.PlayerId ?? Players.FirstOrDefault()?.PlayerId ?? 0;
@@ -212,8 +246,8 @@ public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
         CommandManager.InvalidateRequerySuggested();
     }
 
-    /// <summary>מופעלת בפקודת שמירה. בודקת בשכבת הממשק מזהים, מחיר ותאריך, בונה TransferDto ושולחת אותו ל־WCF עם אסימון ההפעלה. השרת מבצע בדיקת הרשאה וקלט נוספת. אחרי הצלחה הרשימה נטענת מחדש כדי להציג את הנתון שנשמר.</summary>
-    /// <returns>משימה אסינכרונית שמסתיימת כשהפעולה והשירות שאליו פנתה מסתיימים.</returns>
+    /// <summary>בודקת את הטופס, שולחת את ההעברה לשרת וטוענת את הטבלה מחדש.
+    /// חשוב: השמירה מתעדת את ההעברה ולא משנה את הסגל של הקבוצות.</summary>
     private async Task SaveTransferAsync()
     {
         // בדיקה מוקדמת נותנת למשתמש הודעה ברורה; היא אינה מחליפה את בדיקת השרת.
@@ -231,6 +265,7 @@ public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
 
         var transfer = new TransferDto
         {
+            // מספר 0 אומר לשרת „העברה חדשה”.
             TransferId = SelectedTransfer?.TransferId ?? 0,
             PlayerId = TransferPlayerId,
             FromTeamId = FromTeamId,
@@ -243,14 +278,14 @@ public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
         Status = result.Message;
         if (result.Succeeded)
         {
+            // שומרים עותק ב־MainWindow בשביל בדיקת ההרשאה של שחקן.
             _rememberTransfer(transfer);
             await LoadTransfersAsync(transfer.TransferId);
             Status = result.Message;
         }
     }
 
-    /// <summary>מופעלת מפקודת המחיקה. דורשת בחירה ואישור משתמש, שולחת את המזהה והאסימון ל־WCF, ומרעננת את הרשימה רק לאחר הצלחה. שגיאת השירות מוצגת ב־Status.</summary>
-    /// <returns>משימה אסינכרונית שמסתיימת כשהפעולה והשירות שאליו פנתה מסתיימים.</returns>
+    /// <summary>שואלת אם למחוק, מוחקת את ההעברה וטוענת מחדש.</summary>
     private async Task DeleteTransferAsync()
     {
         if (SelectedTransfer is not { } transfer ||
@@ -266,8 +301,7 @@ public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
         }
     }
 
-    /// <summary>מופעלת מפקודת שמירת סטטיסטיקה. בודקת מזהי שחקן ומשחק, ממירה שערים, בישולים, דקות ודירוג מטקסט, בונה PlayerStatisticDto ושולחת ל־WCF. השרת בודק שוב הרשאה ותקינות; הצלחה גורמת לטעינה מחדש.</summary>
-    /// <returns>משימה אסינכרונית שמסתיימת כשהפעולה והשירות שאליו פנתה מסתיימים.</returns>
+    /// <summary>בודקת שהמספרים בטווח המותר ושולחת את הסטטיסטיקה לשרת.</summary>
     private async Task SaveStatisticAsync()
     {
         if (StatisticPlayerId <= 0 || StatisticMatchId <= 0 ||
@@ -301,8 +335,7 @@ public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
         }
     }
 
-    /// <summary>מופעלת מפקודת מחיקת סטטיסטיקה. מבקשת אישור, שולחת מזהה ואסימון ל־WCF, ומרעננת לאחר הצלחה; במקרה כשל היא משאירה את ההודעה שהחזיר השירות.</summary>
-    /// <returns>משימה אסינכרונית שמסתיימת כשהפעולה והשירות שאליו פנתה מסתיימים.</returns>
+    /// <summary>שואלת אם למחוק, מוחקת את הסטטיסטיקה וטוענת מחדש.</summary>
     private async Task DeleteStatisticAsync()
     {
         if (SelectedStatistic is not { } statistic ||
@@ -318,11 +351,7 @@ public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
         }
     }
 
-    /// <summary>מבצעת את פעולת הנתונים Set. בשרת נבדקים הנתונים וההרשאה לפי מימוש הפעולה. נקראת בקוד מתוך אתחול.</summary>
-    /// <param name="field">ערך מסוג T שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="value">ערך מסוג T שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="name">טקסט שהפעולה משתמשת בו, כגון חיפוש, הודעה או ערך טופס.</param>
-    /// <returns>true או false לפי הצלחת הבדיקה או השינוי.</returns>
+    /// <summary>שומרת ערך חדש ומודיעה למסך, רק אם הערך באמת השתנה.</summary>
     private bool Set<T>(ref T field, T value, [CallerMemberName] string name = "")
     {
         if (EqualityComparer<T>.Default.Equals(field, value)) return false;
@@ -330,27 +359,24 @@ public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
         Changed(name);
         return true;
     }
-    /// <summary>מבצעת את שלב המערכת Changed באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה. נקראת בקוד מתוך Run Async, Populate Transfer Editor.</summary>
-    /// <param name="name">טקסט שהפעולה משתמשת בו, כגון חיפוש, הודעה או ערך טופס.</param>
+    /// <summary>מודיעה למסך איזה נתון השתנה.</summary>
     private void Changed(string name) => PropertyChanged?.Invoke(this, new(name));
 
-    /// <summary>מימוש ICommand שמחבר פקודות Binding ב־WPF לפעולות האסינכרוניות של Cycle4ContentViewModel ומאפשר לבדוק אם ניתן להריץ אותן.</summary>
+    /// <summary>מחלקה שהופכת פעולה רגילה לפקודה שכפתור יכול להפעיל. זהה ל־MatchCommand שב־MatchesViewModel.</summary>
     private sealed class Cycle4Command(Func<Task> execute, Func<bool> canExecute) : ICommand
     {
+        // WPF משתמש באירוע הזה כדי לבדוק שוב אם הכפתור צריך להיות פעיל.
         public event EventHandler? CanExecuteChanged
         {
             add => CommandManager.RequerySuggested += value;
             remove => CommandManager.RequerySuggested -= value;
         }
-        /// <summary>בודקת את התנאי Can Execute ומחזירה תשובת כן או לא לשימוש בקוד הקורא או בממשק. נקראת בקוד מתוך Execute.</summary>
-        /// <param name="parameter">ערך מסוג object? שהפעולה צריכה כדי לבצע את תפקידה.</param>
-        /// <returns>true או false לפי הצלחת הבדיקה או השינוי.</returns>
+        /// <summary>עונה אם מותר ללחוץ על הכפתור עכשיו.</summary>
         public bool CanExecute(object? parameter) => canExecute();
-        /// <summary>מריצה את הפעולה Execute לפי זרימת העבודה של הרכיב.</summary>
-        /// <param name="parameter">ערך מסוג object? שהפעולה צריכה כדי לבצע את תפקידה.</param>
+        /// <summary>רצה כשלוחצים על הכפתור.</summary>
         public async void Execute(object? parameter) { if (CanExecute(parameter)) await execute(); }
     }
 }
 
-/// <summary>המחלקה MatchOption מרכזת אחריות של ViewModel של WPF. רכיבים אחרים משתמשים בה כדי לבצע את פעולותיה ולחבר בין שכבות הפרויקט.</summary>
+/// <summary>משחק אחד לרשימה הנפתחת: המספר שלו והטקסט שמוצג.</summary>
 public sealed record MatchOption(int MatchId, string Label);

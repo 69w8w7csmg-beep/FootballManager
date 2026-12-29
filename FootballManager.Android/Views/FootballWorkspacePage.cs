@@ -1,31 +1,45 @@
+// מה הקובץ עושה: המסך הראשון באפליקציה: מציג את workspace.html בתוך WebView ומחבר אותו לשרת.
+// התיקייה: Views = המסכים של האפליקציה.
+// מי משתמש בו: App.cs. ב־WPF יש מסך דומה: FootballWorkspaceWindow.
+// המסך כתוב כולו ב־C#, בלי קובץ XAML.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Text.Json;
 using FootballManager.AndroidClient.Services;
 using FootballManager.Contracts;
 
 namespace FootballManager.AndroidClient.Views;
 
-/// <summary>מארח MAUI למסכים מותאמי טלפון. הגשר מפעיל SOAP באמצעות WcfClient; אין גישה ישירה לספק או למסד.</summary>
+/// <summary>מסך (ContentPage) עם כפתור למעלה ודף אינטרנט מתחתיו.</summary>
 public sealed class FootballWorkspacePage : ContentPage
 {
+    // הפקד שמציג את דף ה־HTML.
     private readonly WebView _view = new();
+    // החיבור לשרת.
     private readonly WcfClient _service;
+    // האסימון של המשתמש. נשמר כאן ולא עובר לדף.
     private string _token = "";
+    // הגדרות הכתיבה ל־JSON.
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    // האם הדף כבר נטען, כדי לא לטעון אותו פעמיים.
     private bool _loaded;
+    // המסך של הניהול והיכולות הקודמות.
     private readonly MainPage _legacy;
 
+    /// <summary>בונה את המסך: כפתור (Button) „ניהול ויכולות קודמות” ומתחתיו ה־WebView.</summary>
     public FootballWorkspacePage(WcfClient service, MainPage legacy)
     {
         _service = service; _legacy = legacy;
         Title = "FootballManager";
         var layout = new Grid { RowDefinitions = [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star)] };
         var old = new Button { Text = "ניהול ויכולות קודמות", BackgroundColor = Color.FromArgb("#0B1421"), TextColor = Color.FromArgb("#F4C928") };
+        // לחיצה על הכפתור פותחת את MainPage מעל המסך הזה (PushModalAsync).
         old.Clicked += async (_, _) => await Navigation.PushModalAsync(_legacy);
         layout.Add(old, 0, 0); layout.Add(_view, 0, 1); Content = layout;
+        // כל בקשה של הדף עוברת דרך הפעולה Receive.
         _view.Navigating += Receive;
     }
 
-    /// <summary>טוען את נכסי התצוגה מחבילת היישום ומגדיר גשר לפני אתחול המסכים.</summary>
+    /// <summary>כשהמסך מוצג בפעם הראשונה: טוענת את קובצי workspace מתוך האפליקציה ומחברת אותם לדף אחד.</summary>
     protected override async void OnAppearing()
     {
         base.OnAppearing();
@@ -39,6 +53,7 @@ public sealed class FootballWorkspacePage : ContentPage
                 using var reader = new StreamReader(stream);
                 return await reader.ReadToEndAsync();
             }
+            // העיצוב והקוד מוכנסים לתוך ה־HTML, כי באפליקציה אין שרת שמגיש אותם.
             var html = await Asset("workspace.html");
             html = html.Replace("<link rel=\"stylesheet\" href=\"workspace.css\">", "<style>" + await Asset("workspace.css") + "</style>")
                 .Replace("<script defer src=\"workspace.js\"></script>", "")
@@ -49,9 +64,10 @@ public sealed class FootballWorkspacePage : ContentPage
         { await DisplayAlert("FootballManager", "לא ניתן לטעון את מסכי הכדורגל מהחבילה.", "אישור"); }
     }
 
-    /// <summary>מיירט הודעות מהמסך המקומי. ניווט חיצוני אינו מקבל גישה לאסימון החשבון.</summary>
+    /// <summary>מקבלת בקשה מהדף, שולחת אותה לשרת ומחזירה לדף את התשובה.</summary>
     private async void Receive(object? sender, WebNavigatingEventArgs args)
     {
+        // כתובת שמתחילה ב־fmbridge היא בקשה של הדף שלנו ולא מעבר לאתר אחר.
         if (args.Url.StartsWith("fmbridge://request?data=", StringComparison.Ordinal))
         {
             args.Cancel = true;
@@ -63,6 +79,7 @@ public sealed class FootballWorkspacePage : ContentPage
                 id = message.GetProperty("id").GetInt32();
                 var request = new FootballHubRequestDto { Action = message.GetProperty("action").GetString() ?? "", PayloadJson = message.GetProperty("payloadJson").GetString() ?? "{}" };
                 response = await _service.FootballHubAsync(_token, request);
+                // שומרים את האסימון כאן ומוחקים אותו מהתשובה לדף.
                 if (response.SessionToken.Length > 0) _token = response.SessionToken;
                 if (request.Action == "logout") _token = "";
                 response.SessionToken = "";
@@ -72,6 +89,7 @@ public sealed class FootballWorkspacePage : ContentPage
             try { await _view.EvaluateJavaScriptAsync("window.fmBridgeReceive(" + JsonSerializer.Serialize(new { id, response }, Json) + ")"); }
             catch (Exception) { /* המסך עשוי להיסגר בזמן שהבקשה מסתיימת. */ }
         }
+        // חוסמים מעבר לכל אתר אחר.
         else if (args.Url is not ("about:blank" or "https://footballmanager.local/"))
         { args.Cancel = true; }
     }

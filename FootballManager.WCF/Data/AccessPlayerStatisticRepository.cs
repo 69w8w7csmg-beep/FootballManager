@@ -1,22 +1,23 @@
-// מטרה: קורא ושומר סטטיסטיקות בסבב 4.
-// מי משתמש: FootballManagerService.CycleFour.
-// פעולות: GetStatistics ופעולות שמירה ומחיקה.
-// תלויות: AccessDatabase, OleDb ו־PlayerStatisticDto.
+// מה הקובץ עושה: כל הפעולות על טבלת הסטטיסטיקות (PlayerStatistics).
+// התיקייה: Data = הקוד שמדבר עם מסד הנתונים Access.
+// מי משתמש בו: FootballManagerService.CycleFour.cs.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Data.OleDb;
 using FootballManager.Contracts;
 
 namespace FootballManager.WCF.Data;
 
-/// <summary>מאגר סטטיסטיקות C4 בטבלת PlayerStatistics. הוא קורא וממיר שורות DTO, ומבצע הוספה, עדכון ומחיקה דרך OleDb.</summary>
+/// <summary>המחלקה שמדברת עם טבלת PlayerStatistics.</summary>
 public sealed class AccessPlayerStatisticRepository(AccessDatabase database)
 {
-    /// <summary>קוראת את שורות PlayerStatistics ומצרפת שמות שחקן ומשחק לצורך התצוגה. כל שורה מומרת ל־PlayerStatisticDto ומוחזרת לשירות.</summary>
-    /// <returns>רשימת הרשומות שנשלפו.</returns>
+    /// <summary>מחזירה את כל הסטטיסטיקות מהמשחק החדש לישן.</summary>
+    /// <returns>הרשימה שנמצאה.</returns>
     public List<PlayerStatisticDto> GetStatistics()
     {
         // כל שליפה מתבצעת בצד השרת דרך החיבור שמספק AccessDatabase.
         using var connection = database.OpenConnection();
         using var command = connection.CreateCommand();
+        // ה־JOIN מביא גם את שם השחקן, תאריך המשחק ושמות הקבוצות.
         command.CommandText =
             "SELECT S.[StatisticId], S.[PlayerId], S.[MatchId], S.[Goals], S.[Assists], " +
             "S.[MinutesPlayed], S.[Rating], P.[FirstName], P.[LastName], M.[MatchDate], H.[Name], A.[Name] " +
@@ -28,6 +29,7 @@ public sealed class AccessPlayerStatisticRepository(AccessDatabase database)
 
         using var reader = command.ExecuteReader();
         var statistics = new List<PlayerStatisticDto>();
+        // הופכים כל שורה לאובייקט PlayerStatisticDto. MatchLabel הוא טקסט מוכן להצגה: „קבוצה מול קבוצה · תאריך”.
         while (reader.Read())
         {
             statistics.Add(new PlayerStatisticDto
@@ -47,9 +49,8 @@ public sealed class AccessPlayerStatisticRepository(AccessDatabase database)
         return statistics;
     }
 
-    /// <summary>מוסיף שורת סטטיסטיקה חדשה אם StatisticId הוא 0, או מעדכן את השורה הקיימת. פרמטרי OleDb מעבירים את הערכים בנפרד מהפקודה; התוצאה true אם שורה אחת הושפעה.</summary>
-    /// <param name="statistic">נתוני משחק או סטטיסטיקה המוצגים או נשמרים.</param>
-    /// <returns>true או false לפי הצלחת הבדיקה או השינוי.</returns>
+    /// <summary>שומרת סטטיסטיקה חדשה (INSERT) או מעדכנת קיימת (UPDATE).</summary>
+    /// <param name="statistic">פרטי הסטטיסטיקה.</param>
     public bool Save(PlayerStatisticDto statistic)
     {
         using var connection = database.OpenConnection();
@@ -76,9 +77,8 @@ public sealed class AccessPlayerStatisticRepository(AccessDatabase database)
         return command.ExecuteNonQuery() == 1;
     }
 
-    /// <summary>מוחקת רשומת PlayerStatistics לפי מזהה ומחזירה true אם שורה אחת נמחקה. אם היא לא נמצאה, מחזירה false לשירות.</summary>
-    /// <param name="statisticId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <returns>true או false לפי הצלחת הבדיקה או השינוי.</returns>
+    /// <summary>מוחקת סטטיסטיקה לפי המספר שלה.</summary>
+    /// <param name="statisticId">מספר הסטטיסטיקה.</param>
     public bool Delete(int statisticId)
     {
         using var connection = database.OpenConnection();

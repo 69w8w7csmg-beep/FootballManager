@@ -1,13 +1,17 @@
-// מטרה: מציג נתוני כדורגל וממחיש מערכים בלי לקרוא לספק מהדפדפן.
-// מי משתמש: עמוד football.html.
-// פעולות: טעינת תחרויות, סינון עונה, הצגת סגלים והרכבים שפורסמו.
-// תלויות: נתיבי /api/football בשרת ופקדי העמוד.
+// מה הקובץ עושה: הפעולות הראשיות של football.html: טעינת ליגה, משחקים, קבוצות, סגל והרכבים.
+// התיקייה: FootballManager.Web = האתר: HTML למבנה, CSS לעיצוב ו־JavaScript לפעולות.
+// הדפדפן פונה לשרת שלנו (FootballFeedEndpoints.cs), והשרת פונה ל־API-Football.
+// הקובץ מודיע לשני הקבצים האחרים מה נבחר, בעזרת CustomEvent.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 (() => {
+  // קיצור למציאת אלמנט לפי ה־id שלו.
   const $ = id => document.getElementById(id);
+  // המשחקים שנטענו.
   let matches = [];
+  // מספר הטעינה האחרונה. לפיו מתעלמים מתשובות ישנות.
   let version = 0;
 
-  /** קוראת JSON מהשרת של FootballManager ומציגה הודעה אם הבקשה נדחתה. */
+  // מביאה JSON מהשרת. אם הייתה שגיאה, זורקת את ההודעה.
   async function read(path) {
     const response = await fetch('/api/football/' + path);
     const data = await response.json();
@@ -15,13 +19,13 @@
     return data;
   }
 
-  /** מעדכנת רשימת בחירה באמצעות טקסט, כדי ששמות מהספק לא יתפרשו כ־HTML. */
+  // ממלאת רשימה נפתחת.
   function options(id, rows, key, text) {
     $(id).replaceChildren(...rows.map(row => new Option(text(row), key(row))));
     $(id).disabled = rows.length === 0;
   }
 
-  /** מציגה את התוצאה הקיימת. למשחק עתידי אין תוצאה להצגה. */
+  // בחירת משחק: מציגה את התוצאה ומודיעה לשאר הדף.
   function selectMatch() {
     const match = matches.find(item => item.fixture.id === Number($('match').value));
     $('match-score').textContent = !match ? '' : match.goals?.home == null || match.goals?.away == null
@@ -32,7 +36,7 @@
     document.dispatchEvent(new CustomEvent('football-match-selected', { detail: match }));
   }
 
-  /** טוענת את בחירת הליגה והעונה ומציגה משחקים הקרובים לתאריך הנוכחי בראש הרשימה. */
+  // כפתור „טען משחקים וקבוצות”: מביאה הכול לפי הליגה והעונה.
   async function loadLeague(event) {
     event.preventDefault();
     const request = ++version;
@@ -46,9 +50,11 @@
     $('team').disabled = $('match').disabled = $('squad').disabled = true;
     $('squad-message').textContent = '';
     selectMatch();
+    // שתי בקשות ביחד. allSettled אומר שגם אם אחת נכשלה, השנייה מוצגת.
     const [fixtures, clubs] = await Promise.allSettled([read('matches?' + query), read('teams?' + query)]);
     if (request !== version) return;
     const errors = [...new Set([fixtures, clubs].filter(item => item.status === 'rejected').map(item => item.reason.message))];
+    // המשחקים: הקרוב ביותר להיום מוצג ראשון.
     if (fixtures.status === 'fulfilled') {
       const now = Date.now();
       matches = fixtures.value.sort((a,b) => Math.abs(a.fixture.timestamp * 1000 - now) - Math.abs(b.fixture.timestamp * 1000 - now));
@@ -56,10 +62,12 @@
         item => `${new Date(item.fixture.date).toLocaleDateString('he-IL')} · ${item.teams.home.name} מול ${item.teams.away.name}`);
       selectMatch();
     }
+    // הקבוצות.
     if (clubs.status === 'fulfilled') {
       options('team', clubs.value, item => item.team.id, item => item.team.name);
       $('squad').disabled = clubs.value.length === 0;
     }
+    // מודיעים ל־player-performance.js שהליגה נטענה.
     document.dispatchEvent(new CustomEvent('football-league-loaded', { detail: {
       matches, league: Number($('league').value), season: Number($('season').value)
     } }));
@@ -67,7 +75,7 @@
     $('load').disabled = false;
   }
 
-  /** יוצרת רשימה לקריאה מסגל או מהרכב שפורסם. */
+  // בונה רשימת שחקנים להצגה.
   function playerList(players) {
     const list = document.createElement('ul');
     for (const player of players) {
@@ -78,7 +86,7 @@
     return list;
   }
 
-  /** טוענת את הסגל של הקבוצה שנבחרה ומסננת תוצאות של בחירה קודמת. */
+  // כפתור „הצג סגל”.
   async function loadSquad() {
     const selected = $('team').value;
     const request = version;
@@ -96,7 +104,7 @@
     }
   }
 
-  /** טוענת פותחים ומחליפים כפי שפורסמו עבור המשחק המסוים. */
+  // כפתור „הרכבים שפורסמו”: פותחים ומחליפים של שתי הקבוצות.
   async function loadLineups() {
     const selected = $('match').value;
     const request = version;
@@ -124,7 +132,7 @@
     }
   }
 
-  /** מציירת 11 משבצות לפי המערך. הסדר על המגרש הוא מההתקפה אל השוער. */
+  // מציירת 11 עיגולים על המגרש לפי המערך שנבחר.
   function paintFormation() {
     const lines = $('formation').value.split('-').map(Number).reverse();
     lines.push(1);
@@ -143,7 +151,7 @@
     }));
   }
 
-  /** טוענת את הקטלוג המקומי בלי לצרוך מכסה אצל הספק. */
+  // מה שקורה כשהדף נפתח: טוענים ליגות, מערכים ועונה.
   async function initialize() {
     try {
       const catalog = await read('catalog');
@@ -156,6 +164,7 @@
     } catch (error) { $('message').textContent = error.message; }
   }
 
+  // מכאן: איזה פקד מפעיל איזו פעולה.
   $('filters').addEventListener('submit', loadLeague);
   $('match').addEventListener('change', selectMatch);
   $('team').addEventListener('change', () => {

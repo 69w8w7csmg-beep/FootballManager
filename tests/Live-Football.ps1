@@ -1,7 +1,15 @@
+# מה הקובץ עושה: בדיקה מול שרת אמיתי ונתונים אמיתיים: הרשמה, הרכב, סקאוט והכנה למשחק.
+# התיקייה: tests = בדיקות אוטומטיות שהשרת עובד נכון.
+# איך מריצים: ב־PowerShell 7, כששרת פועל. מעבירים את הכתובת שלו ב־BaseUrl. הבדיקה יוצרת חשבון מאמן חדש במסד של השרת הזה.
+# היא משתמשת במכסת הבקשות של API-Football ושל Gemini.
+# סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
+# הכתובת של השרת שבודקים.
 param([string]$BaseUrl='http://localhost:5153')
 $ErrorActionPreference='Stop'
+# התיקייה שבה נשמר הדוח.
 $qaRoot=Join-Path $PSScriptRoot '..\qa'
 New-Item -ItemType Directory -Path $qaRoot -Force | Out-Null
+# שולחת פעולה לשרת ומחזירה את הנתונים. אם הקוד אינו 200, הבדיקה נעצרת.
 function Call-Hub([string]$Action,$Payload,[Microsoft.PowerShell.Commands.WebRequestSession]$Session) {
     $body=@{action=$Action;payloadJson=($Payload|ConvertTo-Json -Depth 20 -Compress)}|ConvertTo-Json -Compress
     $arguments=@{Uri="$BaseUrl/api/workspace";Method='Post';ContentType='application/json';Body=[Text.Encoding]::UTF8.GetBytes($body)}
@@ -10,6 +18,7 @@ function Call-Hub([string]$Action,$Payload,[Microsoft.PowerShell.Commands.WebReq
     if($reply.status -ne 200){throw "Unexpected status $($reply.status): $($reply.message)"}
     return ($reply.dataJson|ConvertFrom-Json -Depth 40)
 }
+# קריאת נתונים שפתוחים לכולם: ליגות, קבוצות, שחקנים ומשחקים.
 $catalog=Call-Hub 'catalog' @{} $null
 $teams=Call-Hub 'teams' @{league=383;season=2024} $null
 $club=$teams|Where-Object {$_.team.name -eq 'Maccabi Haifa'}|Select-Object -First 1
@@ -22,6 +31,7 @@ $game=$games|Where-Object {($_.teams.home.id -eq $club.team.id -or $_.teams.away
 $lineups=Call-Hub 'lineups' @{match=$game.fixture.id} $null
 $performance=Call-Hub 'performance' @{match=$game.fixture.id} $null
 $events=Call-Hub 'events' @{match=$game.fixture.id} $null
+# יוצרים חשבון מאמן עם סיסמה אקראית.
 $manager=New-Object Microsoft.PowerShell.Commands.WebRequestSession
 $password='Qa-'+[Guid]::NewGuid().ToString('N')+'!'
 $username='QaCoach'+[DateTime]::Now.ToString('HHmmss')
@@ -30,14 +40,17 @@ $register=$profile.Clone();$register.username=$username;$register.password=$pass
 $account=Call-Hub 'register' $register $manager
 $session=Call-Hub 'session' @{} $manager
 if($session.role -ne 'Manager' -or $session.profile.team -ne $club.team.id){throw 'Manager profile mismatch'}
+# בונים הרכב מהסגל האמיתי: שוער, 10 שחקני שדה ומחליפים.
 $players=$current[0].players
 $keeper=$players|Where-Object {$_.position -eq 'Goalkeeper'}|Select-Object -First 1
 $field=@($players|Where-Object {$_.position -ne 'Goalkeeper'}|Select-Object -First 10)
 $rest=@($players|Where-Object {$_.id -notin $field.id -and $_.id -ne $keeper.id}|Select-Object -First 6)
 $plan=@{match=$game.fixture.id;formation='4-3-3';starters=@($keeper.id)+@($field.id);bench=@($rest.id)}
+# שומרים את ההרכב וטוענים אותו שוב.
 $saved=Call-Hub 'plan.save' $plan $manager
 $loaded=Call-Hub 'plan.load' @{match=$game.fixture.id} $manager
 if($loaded.plan.starters.Count -ne 11){throw 'Lineup reload mismatch'}
+# מבקשים ניתוח AI לשחקן והכנה למשחק למאמן.
 $selected=$squad.players|Where-Object {$_.statistics[0].games.appearences -gt 10}|Select-Object -First 1
 $analysis=Call-Hub 'scout' @{league=383;season=2024;team=$club.team.id;player=$selected.player.id} $manager
 if($analysis.answer.Length -lt 40){throw 'AI analysis missing'}
@@ -45,6 +58,7 @@ $preparation=Call-Hub 'coach.prepare' @{match=$game.fixture.id} $manager
 if($preparation.answer.Length -lt 40){throw 'Coach preparation missing'}
 # פרטי בדיקה זמניים נשארים רק בתיקייה qa המוחרגת מגיטהאב.
 @{username=$username;password=$password;team=$club.team.id;match=$game.fixture.id;player=$selected.player.id}|ConvertTo-Json|Set-Content (Join-Path $qaRoot 'test-account.json') -Encoding utf8
+# שומרים דוח קצר בקובץ JSON.
 $report=[ordered]@{IsraelTeams=$teams.Count;Club=$club.team.name;SeasonPlayers=$squad.players.Count;CurrentPlayers=$players.Count;Fixtures=$games.Count;Fixture=$game.fixture.id;LineupTeams=$lineups.Count;StartingPlayers=@($lineups|ForEach-Object {$_.startXI}).Count;PerformanceTeams=$performance.Count;Events=$events.Count;ManagerRole=$session.role;SavedStarters=$loaded.plan.starters.Count;AnalysisPlayer=$selected.player.name;AnalysisCharacters=$analysis.answer.Length;PreparationCharacters=$preparation.answer.Length;MissingPreparationData=$preparation.missing}
 $report|ConvertTo-Json -Depth 10|Set-Content (Join-Path $qaRoot 'live-report.json') -Encoding utf8
 $report|ConvertTo-Json -Depth 10

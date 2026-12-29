@@ -1,129 +1,154 @@
-// מטרה: שיתוף DTO של החשבון ומצב השירות.
-// מי משתמש: שלושת הלקוחות ו־FootballManagerService.
-// פעולות: LoginRequestDto, LoginResponseDto, ManagedUserDto ותשובת פעולה.
-// תלויות: DataContract של WCF.
+// מה הקובץ עושה: מבני הנתונים של מצב השרת, הרשמה, התחברות וניהול חשבונות.
+// התיקייה: FootballManager.Contracts = מבני הנתונים שעוברים בין הלקוח לשרת (DTO).
+// מי משתמש בו: כל הלקוחות והשרת.
+// DataContract = מותר לשלוח את המחלקה דרך WCF. DataMember = השדה נשלח. Order = הסדר בהודעה.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Runtime.Serialization;
 
 namespace FootballManager.Contracts;
 
-/// <summary>תוצאת בדיקת זמינות שמחזיר השירות כדי שהלקוח יידע אם WCF ומסד Access מוכנים.</summary>
+/// <summary>האם השרת והמסד מוכנים.</summary>
 [DataContract(Namespace = "urn:footballmanager:contracts")]
 public sealed class ServiceStatusDto
 {
+    /// <summary>שם השרת.</summary>
     [DataMember(Order = 1)]
     public string ApplicationName { get; set; } = string.Empty;
 
+    /// <summary>true אם מסד הנתונים מוכן.</summary>
     [DataMember(Order = 2)]
     public bool DatabaseReady { get; set; }
 
+    /// <summary>הודעה להצגה במסך.</summary>
     [DataMember(Order = 3)]
     public string Message { get; set; } = string.Empty;
 }
 
-/// <summary>בקשת הרשמה שמעבירה שם משתמש וסיסמה מהלקוח אל השירות. השרת מאמת ומגבה את הסיסמה לפני שמירת חשבון Player או Manager.</summary>
+/// <summary>מה שנשלח בהרשמה.</summary>
 [DataContract(Namespace = "urn:footballmanager:contracts")]
 public sealed class RegisterRequestDto
 {
+    /// <summary>שם המשתמש שנבחר.</summary>
     [DataMember(Order = 1)]
     public string Username { get; set; } = string.Empty;
 
+    /// <summary>הסיסמה. נשלחת לשרת, ושם נשמר רק ה־Hash שלה.</summary>
     [DataMember(Order = 2)]
     public string Password { get; set; } = string.Empty;
 
+    /// <summary>התפקיד המבוקש. אם לא שלחו תפקיד, הוא Player.</summary>
     [DataMember(Order = 3)]
     public string Role { get; set; } = "Player";
 }
 
-/// <summary>בקשת אדמין ליצור משתמש מנוהל עם שם משתמש, תפקיד וסיסמה; השרת בודק הרשאה ומגבה את הסיסמה.</summary>
+/// <summary>מה שהאדמין שולח כדי ליצור חשבון.</summary>
 [DataContract(Namespace = "urn:footballmanager:contracts")]
 public sealed class CreateManagedUserRequestDto
 {
+    /// <summary>שם המשתמש החדש.</summary>
     [DataMember(Order = 1)]
     public string Username { get; set; } = string.Empty;
 
+    /// <summary>הסיסמה הראשונה של החשבון.</summary>
     [DataMember(Order = 2)]
     public string Password { get; set; } = string.Empty;
 
+    /// <summary>התפקיד שהאדמין בחר.</summary>
     [DataMember(Order = 3)]
     public string Role { get; set; } = "Player";
 }
 
-/// <summary>תשובה כללית לפעולות שירות כגון יצירה, עדכון ומחיקה: דגל הצלחה והודעה למסך.</summary>
+/// <summary>תשובה פשוטה: הצליח או לא, והודעה. משמשת ברוב פעולות השמירה והמחיקה.</summary>
 [DataContract(Namespace = "urn:footballmanager:contracts")]
 public sealed class OperationResultDto
 {
+    /// <summary>האם הפעולה הצליחה.</summary>
     [DataMember(Order = 1)]
     public bool Succeeded { get; set; }
 
+    /// <summary>הודעה להצגה במסך.</summary>
     [DataMember(Order = 2)]
     public string Message { get; set; } = string.Empty;
 }
 
-/// <summary>בקשת כניסה המעבירה שם משתמש וסיסמה ל־WCF לצורך אימות מול גיבוב הסיסמה שבמסד.</summary>
+/// <summary>מה שנשלח בהתחברות.</summary>
 [DataContract(Namespace = "urn:footballmanager:contracts")]
 public sealed class LoginRequestDto
 {
+    /// <summary>שם המשתמש.</summary>
     [DataMember(Order = 1)]
     public string Username { get; set; } = string.Empty;
 
+    /// <summary>הסיסמה שהוקלדה.</summary>
     [DataMember(Order = 2)]
     public string Password { get; set; } = string.Empty;
 }
 
-/// <summary>תשובת כניסה הכוללת הצלחה או כשל, הודעה, ובכניסה תקינה גם אסימון Session, שם משתמש ו־Role שנקראו מהשרת.</summary>
+/// <summary>מה שהשרת מחזיר אחרי התחברות.</summary>
 [DataContract(Namespace = "urn:footballmanager:contracts")]
 public sealed class LoginResponseDto
 {
+    /// <summary>האם ההתחברות הצליחה.</summary>
     [DataMember(Order = 1)]
     public bool Succeeded { get; set; }
 
+    /// <summary>הודעה להצגה במסך.</summary>
     [DataMember(Order = 2)]
     public string Message { get; set; } = string.Empty;
 
+    /// <summary>האסימון. הלקוח שולח אותו בכל בקשה אחרי ההתחברות.</summary>
     [DataMember(Order = 3)]
     public string SessionToken { get; set; } = string.Empty;
 
+    /// <summary>שם המשתמש המחובר.</summary>
     [DataMember(Order = 4)]
     public string Username { get; set; } = string.Empty;
 
+    /// <summary>התפקיד. לפיו הלקוח מחליט אילו כפתורים להציג.</summary>
     [DataMember(Order = 5)]
     public string Role { get; set; } = string.Empty;
 }
 
-/// <summary>נתונים שאדמין רשאי לראות על חשבון משתמש, כגון מזהה, שם, תפקיד ומצב חסימה; אינו כולל סיסמה.</summary>
+/// <summary>חשבון אחד במסך האדמין. אין כאן סיסמה או Hash.</summary>
 [DataContract(Namespace = "urn:footballmanager:contracts")]
 public sealed class ManagedUserDto
 {
+    /// <summary>מספר המשתמש.</summary>
     [DataMember(Order = 1)]
     public int UserId { get; set; }
 
+    /// <summary>שם המשתמש.</summary>
     [DataMember(Order = 2)]
     public string Username { get; set; } = string.Empty;
 
+    /// <summary>התפקיד.</summary>
     [DataMember(Order = 3)]
     public string Role { get; set; } = string.Empty;
 
+    /// <summary>true אם החשבון חסום.</summary>
     [DataMember(Order = 4)]
     public bool IsBlocked { get; set; }
 
-    /// <summary>ממירה את נתוני האובייקט למחרוזת תצוגה עבור המסך או הרשימה. נקראת בקוד מתוך Read Player, Read Team.</summary>
-    /// <returns>מחרוזת שמייצגת את תוצאת הפעולה.</returns>
+    /// <summary>איך החשבון נראה כטקסט ברשימה.</summary>
     public override string ToString()
     {
         return $"{Username} | {Role} | {(IsBlocked ? "חסום" : "פעיל")}";
     }
 }
 
-/// <summary>מעטפת תשובת השירות לניהול משתמשים, הכוללת הודעת מצב ורשימת ManagedUserDto.</summary>
+/// <summary>תשובת השרת עם רשימת החשבונות.</summary>
 [DataContract(Namespace = "urn:footballmanager:contracts")]
 public sealed class ManagedUsersResponseDto
 {
+    /// <summary>האם הפעולה הצליחה.</summary>
     [DataMember(Order = 1)]
     public bool Succeeded { get; set; }
 
+    /// <summary>הודעה להצגה במסך.</summary>
     [DataMember(Order = 2)]
     public string Message { get; set; } = string.Empty;
 
+    /// <summary>החשבונות עצמם.</summary>
     [DataMember(Order = 3)]
     public List<ManagedUserDto> Users { get; set; } = [];
 }

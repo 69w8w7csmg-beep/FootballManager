@@ -1,8 +1,9 @@
 <!--
-מטרה: מציג בחירת שחקן וניתוח בסקאוט WPF.
-מי משתמש: MainWindow פותח את החלון, AiScoutViewModel מספק נתונים.
-פעולות: טעינת שחקנים ולחצן ניתוח.
-תלויות: Binding אל AiScoutViewModel.
+  מה הקובץ עושה: העיצוב של חלון הסקאוט: בוחרים שחקן ומקבלים ניתוח AI.
+  התיקייה: Views = המסכים שהמשתמש רואה. לכל מסך יש קובץ xaml לעיצוב וקובץ xaml.cs לקוד.
+  זוג קבצים: AiScoutWindow.xaml הוא העיצוב, AiScoutWindow.xaml.cs הוא הקוד. הנתונים מגיעים מ־AiScoutViewModel.
+  Binding = חיבור אוטומטי בין פקד במסך לבין נתון ב־ViewModel.
+  סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 -->
 <Window x:Class="FootballManager.WPF.Views.AiScoutWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -17,6 +18,7 @@
         Foreground="#F3F6FA"
         FontFamily="Segoe UI"
         FlowDirection="RightToLeft">
+    <!-- חמש שורות: כותרת, הסבר, רשימה, ניתוח וכפתור. -->
     <Grid Margin="24">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -31,7 +33,7 @@
             <TextBlock Text="השימוש מותר ל־Player. גם בקשה מתפקיד אחר נבדקת ונחסמת בשרת." Foreground="#91A2B7" Margin="0,5,0,0" />
         </StackPanel>
         <TextBlock Grid.Row="1" Text="בחירת שחקן" Foreground="#C5D0DE" Margin="0,0,0,6" />
-        <!-- הבחירה קובעת את מזהה השחקן שהסקאוט שולח לשרת. -->
+        <!-- רשימה נפתחת (ComboBox) בשם PlayersComboBox. השחקנים לבחירה. ItemTemplate מציג שם ועמדה. -->
         <ComboBox x:Name="PlayersComboBox" Grid.Row="2" ItemsSource="{Binding Players}" SelectedItem="{Binding SelectedPlayer, UpdateSourceTrigger=PropertyChanged}"
                   Background="White" Foreground="Black" BorderBrush="#30445C" Padding="10,8" Margin="0,0,0,12">
             <ComboBox.ItemTemplate>
@@ -46,6 +48,7 @@
                 </DataTemplate>
             </ComboBox.ItemTemplate>
         </ComboBox>
+        <!-- המקום שבו מופיע הניתוח. -->
         <Border Grid.Row="3" Background="#152438" BorderBrush="#30445C" BorderThickness="1" CornerRadius="10" Padding="16">
             <!-- תוצאת הניתוח יכולה להתפרס על כמה שורות ולכן מוצגת עם גלילה. -->
             <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -53,9 +56,11 @@
             </ScrollViewer>
         </Border>
         <DockPanel Grid.Row="4" Margin="0,14,0,0" LastChildFill="True">
+            <!-- כפתור (Button) בשם AnalyzeButton. מבקש ניתוח של השחקן שנבחר. לחיצה מפעילה את Analyze_Click. -->
             <Button x:Name="AnalyzeButton" DockPanel.Dock="Left" Content="נתח שחקן" Padding="22,10" Margin="0,0,0,0"
                     Background="#E7BD20" Foreground="#152030" BorderThickness="0" FontWeight="SemiBold"
                     Click="Analyze_Click" />
+            <!-- טקסט (TextBlock) שמציג את ההודעה מה־ViewModel. -->
             <TextBlock Text="{Binding StatusText}" Foreground="#C5D0DE" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,14,0" />
         </DockPanel>
     </Grid>

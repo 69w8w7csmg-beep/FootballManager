@@ -1,8 +1,9 @@
 <!--
-מטרה: מציג משחקים ותוצאות בסבב 3 ב־WPF.
-מי משתמש: MainWindow פותח, MatchesViewModel מזין את המסך.
-פעולות: חיפוש, בחירה ועריכת משחק.
-תלויות: Binding ל־MatchesViewModel.
+  מה הקובץ עושה: העיצוב של חלון המשחקים והתוצאות.
+  התיקייה: Views = המסכים שהמשתמש רואה. לכל מסך יש קובץ xaml לעיצוב וקובץ xaml.cs לקוד.
+  זוג קבצים: MatchesWindow.xaml הוא העיצוב, MatchesWindow.xaml.cs הוא הקוד. הנתונים והפקודות נמצאים ב־MatchesViewModel.
+  Binding = חיבור לנתון ב־ViewModel. Command = כפתור שמפעיל פקודה ב־ViewModel, בלי קוד בחלון.
+  סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 -->
 <!-- מסך משחקים ותוצאות ל־Player ול־Manager, מחובר ל־MatchesViewModel. -->
 <Window x:Class="FootballManager.WPF.Views.MatchesWindow"
@@ -12,12 +13,15 @@
         MinWidth="750" MinHeight="530" WindowStartupLocation="CenterOwner"
         FlowDirection="RightToLeft" Language="he-IL" FontFamily="Segoe UI"
         Background="#0B1421" Foreground="#F3F6FA" FontSize="14">
+    <!-- עיצובים משותפים לחלון. -->
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/FootballManager.WPF;component/Resources/FootballManagerTheme.xaml" />
             </ResourceDictionary.MergedDictionaries>
+            <!-- הופך true ו־false למוצג ומוסתר. כך טופס העריכה מוצג רק למאמן. -->
             <BooleanToVisibilityConverter x:Key="VisibleIf" />
+            <!-- עיצוב לכל הכפתורים בחלון. -->
             <Style x:Key="ActionButton" TargetType="Button">
                 <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
                 <Setter Property="Background" Value="#20354C" />
@@ -39,6 +43,7 @@
                     </Setter.Value>
                 </Setter>
             </Style>
+            <!-- עיצוב לכותרת הקטנה שמעל שדה. -->
             <Style x:Key="Label" TargetType="TextBlock">
                 <Setter Property="Foreground" Value="#C6D2DF"/>
                 <Setter Property="FontSize" Value="12"/>
@@ -58,40 +63,49 @@
             </Style>
         </ResourceDictionary>
     </Window.Resources>
+    <!-- חמש שורות: כותרת, חיפוש, טבלה, טופס והודעה. -->
     <Grid Margin="20,14">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <DockPanel Margin="0,0,0,10">
+            <!-- כפתור (Button) בשם CloseMatchesButton. סוגר את החלון. IsCancel אומר שגם המקש Esc סוגר. -->
             <Button x:Name="CloseMatchesButton" Content="חזרה" Style="{StaticResource ActionButton}" DockPanel.Dock="Left"
                     IsCancel="True" VerticalAlignment="Center"/>
             <StackPanel>
                 <TextBlock Text="משחקים ותוצאות" FontSize="26" FontWeight="Bold"/>
+                <!-- טקסט (TextBlock) עם השם והתפקיד. -->
                 <TextBlock Text="{Binding AccountLabel}" Foreground="#A4C6DB" Margin="0,1,0,0"/>
             </StackPanel>
         </DockPanel>
+        <!-- אזור החיפוש. -->
         <Border Grid.Row="1" Padding="12,7" Margin="0,0,0,8" Background="{StaticResource PanelBrush}" CornerRadius="6">
             <WrapPanel IsEnabled="{Binding Ready}">
                 <StackPanel Margin="0,0,0,0" Width="190">
                     <TextBlock Text="חיפוש לפי שם קבוצה" Style="{StaticResource Label}"/>
+                    <!-- תיבת טקסט (TextBox) בשם SearchMatchesInput. חיפוש לפי שם קבוצה. -->
                     <TextBox x:Name="SearchMatchesInput" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                              AutomationProperties.Name="חיפוש לפי שם קבוצה"/>
                 </StackPanel>
                 <StackPanel Margin="10,0" Width="140">
                     <TextBlock Text="תאריך המשחק" Style="{StaticResource Label}"/>
+                    <!-- בחירת תאריך (DatePicker) בשם FilterDateInput. סינון לפי תאריך. -->
                     <DatePicker x:Name="FilterDateInput" SelectedDate="{Binding FilterDate}" AutomationProperties.Name="סינון לפי תאריך"/>
                 </StackPanel>
+                <!-- כפתור (Button) בשם RefreshMatchesButton. מביא את המשחקים מהשרת לפי החיפוש. לחיצה מפעילה את הפקודה Refresh שב־ViewModel. -->
                 <Button x:Name="RefreshMatchesButton" Content="חיפוש ורענון" Command="{Binding Refresh}" Style="{StaticResource ActionButton}" VerticalAlignment="Bottom"/>
+                <!-- כפתור (Button) שמנקה את החיפוש. לחיצה מפעילה את הפקודה ClearFilters שב־ViewModel. -->
                 <Button Content="ניקוי סינון" Command="{Binding ClearFilters}" Style="{StaticResource ActionButton}" VerticalAlignment="Bottom" Margin="6,0"/>
             </WrapPanel>
         </Border>
-        <!-- רשימת התוצאות מציגה שמות קבוצות מ־Access לפי המסנן שנבחר. -->
+        <!-- טבלה (DataGrid) בשם MatchesList. כל המשחקים. IsReadOnly אומר שלא כותבים ישר בטבלה, אלא בטופס שמתחת. -->
         <DataGrid x:Name="MatchesList" Grid.Row="2" ItemsSource="{Binding Matches}" SelectedItem="{Binding SelectedMatch, Mode=TwoWay}"
                   IsReadOnly="True" IsEnabled="{Binding Ready}" AutoGenerateColumns="False" SelectionMode="Single" SelectionUnit="FullRow"
                   CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False" HeadersVisibility="Column" RowHeight="35"
                   HorizontalGridLinesBrush="#24354A" VerticalGridLinesBrush="Transparent" BorderBrush="#26394C"
                   Background="#101F30" Foreground="#F3F6FA" RowBackground="#142538" AlternatingRowBackground="#192B40">
+            <!-- העמודות. כל עמודה מחוברת לנתון אחד של המשחק. -->
             <DataGrid.Columns>
                 <DataGridTextColumn Header="משחק" Binding="{Binding MatchId}" Width="62"/>
                 <DataGridTextColumn Header="תאריך" Binding="{Binding MatchDate, StringFormat={}{0:dd/MM/yyyy}}" Width="110"/>
@@ -101,10 +115,12 @@
                 <DataGridTextColumn Header="קבוצת חוץ" Binding="{Binding AwayTeamName}" Width="*"/>
             </DataGrid.Columns>
         </DataGrid>
+        <!-- טופס העריכה. מוצג רק למאמן. -->
         <Border Grid.Row="3" Visibility="{Binding IsManager, Converter={StaticResource VisibleIf}}" Background="#152639"
                 CornerRadius="6" Padding="12,8" Margin="0,8,0,0">
             <StackPanel IsEnabled="{Binding Ready}">
                 <DockPanel Margin="0,0,0,6">
+                    <!-- כפתור (Button) בשם NewMatchButton. מרוקן את הטופס למשחק חדש. לחיצה מפעילה את הפקודה New שב־ViewModel. -->
                     <Button x:Name="NewMatchButton" Content="משחק חדש" Command="{Binding New}" DockPanel.Dock="Left" Style="{StaticResource ActionButton}"/>
                     <TextBlock Text="{Binding EditorTitle}" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
                 </DockPanel>
@@ -115,38 +131,48 @@
                     </Grid.ColumnDefinitions>
                     <StackPanel Margin="0,0,0,4">
                         <TextBlock Text="קבוצת בית" Style="{StaticResource Label}"/>
+                        <!-- רשימה נפתחת (ComboBox) בשם HomeTeamInput. בחירת קבוצת הבית. מוצג השם ונשמר המספר (TeamId). -->
                         <ComboBox x:Name="HomeTeamInput" ItemsSource="{Binding Teams}" SelectedValuePath="TeamId" DisplayMemberPath="Name"
                                   SelectedValue="{Binding HomeTeamId}" AutomationProperties.Name="קבוצת בית"/>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Margin="6,0,0,4">
                         <TextBlock Text="קבוצת חוץ" Style="{StaticResource Label}"/>
+                        <!-- רשימה נפתחת (ComboBox) בשם AwayTeamInput. בחירת קבוצת החוץ. -->
                         <ComboBox x:Name="AwayTeamInput" ItemsSource="{Binding Teams}" SelectedValuePath="TeamId" DisplayMemberPath="Name"
                                   SelectedValue="{Binding AwayTeamId}" AutomationProperties.Name="קבוצת חוץ"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" Margin="6,0,0,4">
                         <TextBlock Text="תאריך המשחק" Style="{StaticResource Label}"/>
+                        <!-- בחירת תאריך (DatePicker) בשם MatchDateInput. תאריך המשחק. -->
                         <DatePicker x:Name="MatchDateInput" SelectedDate="{Binding MatchDate}" AutomationProperties.Name="תאריך המשחק"/>
                     </StackPanel>
                     <StackPanel Grid.Column="3" Margin="6,0,0,4">
                         <TextBlock Text="שערי בית" Style="{StaticResource Label}"/>
+                        <!-- תיבת טקסט (TextBox) בשם HomeScoreInput. שערי קבוצת הבית. -->
                         <TextBox x:Name="HomeScoreInput" Text="{Binding HomeScore, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="שערי בית"/>
                     </StackPanel>
                     <StackPanel Grid.Column="4" Margin="6,0,0,4">
                         <TextBlock Text="שערי חוץ" Style="{StaticResource Label}"/>
+                        <!-- תיבת טקסט (TextBox) בשם AwayScoreInput. שערי קבוצת החוץ. -->
                         <TextBox x:Name="AwayScoreInput" Text="{Binding AwayScore, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="שערי חוץ"/>
                     </StackPanel>
                 </Grid>
                 <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                    <!-- כפתור (Button) בשם SaveMatchButton. שומר את המשחק. לחיצה מפעילה את הפקודה Save שב־ViewModel. -->
                     <Button x:Name="SaveMatchButton" Content="שמירת משחק ותוצאה" Command="{Binding Save}" Style="{StaticResource ActionButton}"
                             Foreground="#102032" Background="{StaticResource AccentBrush}" FontWeight="SemiBold"/>
+                    <!-- כפתור (Button) בשם DeleteMatchButton. מוחק את המשחק שנבחר. לחיצה מפעילה את הפקודה Delete שב־ViewModel. -->
                     <Button x:Name="DeleteMatchButton" Content="מחיקת משחק" Command="{Binding Delete}" Style="{StaticResource ActionButton}" Margin="8,0"/>
                 </StackPanel>
             </StackPanel>
         </Border>
+        <!-- כפתור (Button) בשם PlayerWriteAttemptButton. מוצג רק לשחקן. מראה שהשרת חוסם שמירה בלי הרשאה. לחיצה מפעילה את הפקודה
+             TrySaveResult שב־ViewModel. -->
         <Button Grid.Row="3" x:Name="PlayerWriteAttemptButton" Visibility="{Binding IsPlayer, Converter={StaticResource VisibleIf}}"
                 Content="בדיקת הרשאה לשמירת התוצאה שנבחרה" Command="{Binding TrySaveResult}" Style="{StaticResource ActionButton}"
                 Margin="0,8,0,0" HorizontalAlignment="Right"/>
         <Border Grid.Row="4" CornerRadius="4" Background="#112D32" Padding="10,6" Margin="0,8,0,0">
+            <!-- טקסט לתצוגה (TextBlock) בשם MatchStatus. הודעות על טעינה, שמירה ושגיאות. -->
             <TextBlock x:Name="MatchStatus" Text="{Binding Status}" Foreground="#D5EFEB" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
         </Border>
     </Grid>

@@ -1,7 +1,8 @@
-// מטרה: מביא נתוני ליגות, משחקים, סגלים והרכבים מ־API-Football.
-// מי משתמש: נקודות הקריאה של FootballFeedEndpoints בצד השרת.
-// פעולות: GetAsync בודקת תצורה, שולחת בקשה ושומרת תשובה בזיכרון.
-// תלויות: HttpClient, מטמון השרת ומפתח API במשתנה סביבה.
+// מה הקובץ עושה: מביא נתוני כדורגל אמיתיים מהאתר API-Football ושומר אותם לזמן קצר.
+// התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
+// מי משתמש בו: FootballManagerService.FootballHub.cs והקבצים בתיקייה Web.
+// המפתח של API-Football נמצא רק בשרת, במשתנה סביבה. הלקוח אף פעם לא רואה אותו.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Caching.Memory;
@@ -10,13 +11,17 @@ using System.Text;
 
 namespace FootballManager.WCF.Services;
 
+/// <summary>המקום היחיד שפונה ל־API-Football.</summary>
 public sealed class FootballFeed(HttpClient http, IMemoryCache cache, IConfiguration configuration)
 {
+    // מנעול: רק בקשה אחת לספק בכל רגע.
     private static readonly SemaphoreSlim Gate = new(1);
+    // מתי נשלחו הבקשות האחרונות. לפי זה שומרים על מגבלת הבקשות לדקה.
     private static readonly Queue<DateTime> RequestTimes = new();
+    // התיקייה שבה נשמרות תשובות של הספק.
     private readonly string _cacheDirectory = configuration["FootballFeed:CacheDirectory"] ??
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FootballManager", "FootballFeed");
-    /// <summary>תומכת גם בשם המשתנה שבו נשמר המפתח בגרסאות הקודמות.</summary>
+    /// <summary>קוראת את המפתח ממשתנה הסביבה. מחפשת בשני שמות אפשריים.</summary>
     internal static string? ApiKey
     {
         get
@@ -25,7 +30,7 @@ public sealed class FootballFeed(HttpClient http, IMemoryCache cache, IConfigura
             return (string.IsNullOrWhiteSpace(key) ? Environment.GetEnvironmentVariable("FOOTBALLMANAGER_FOOTBALL_API_KEY") : key)?.Trim();
         }
     }
-    /// <summary>מקבלת נתיב פנימי שנבחר בשרת. מחזירה מערך נתונים ציבוריים מהספק.</summary>
+    /// <summary>מחזירה נתונים. אם יש תשובה שמורה שעדיין טרייה, משתמשת בה. אחרת פונה לספק ושומרת את התשובה (מטמון, cache).</summary>
     public async Task<JsonElement> GetAsync(string path, TimeSpan lifetime, CancellationToken cancellationToken)
     {
         // המטמון מכיל תשובות ספק אמיתיות בלבד. אין החלפה בנתוני ההדגמה של Access.
@@ -35,6 +40,7 @@ public sealed class FootballFeed(HttpClient http, IMemoryCache cache, IConfigura
         {
             try
             {
+                // יש קובץ שמור ולא עבר הזמן שלו? אין צורך לפנות לספק.
                 if (File.Exists(file) && DateTime.UtcNow - File.GetLastWriteTimeUtc(file) < lifetime)
                 {
                     using var saved = JsonDocument.Parse(await File.ReadAllTextAsync(file, cancellationToken));
@@ -42,6 +48,7 @@ public sealed class FootballFeed(HttpClient http, IMemoryCache cache, IConfigura
                 }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { /* מטמון פגום אינו נתון תקין; פונים לספק. */ }
+            // אין תשובה שמורה, ולכן פונים לספק.
             var data = await FetchAsync(path, lifetime, cancellationToken);
             try
             {
@@ -55,6 +62,7 @@ public sealed class FootballFeed(HttpClient http, IMemoryCache cache, IConfigura
         finally { Gate.Release(); }
     }
 
+    /// <summary>שולחת בקשה אמיתית לספק ובודקת שהתשובה תקינה.</summary>
     private async Task<JsonElement> FetchAsync(string path, TimeSpan lifetime, CancellationToken cancellationToken)
     {
         var key = ApiKey;
@@ -64,8 +72,7 @@ public sealed class FootballFeed(HttpClient http, IMemoryCache cache, IConfigura
         var cacheKey = "football-feed:" + path;
         if (cache.TryGetValue<JsonElement>(cacheKey, out var cached)) return cached;
 
-        // במנוי החינמי יש גם הגבלת קצב. התור משותף לכל קריאות הספק בתהליך;
-        // עמודי סגל והכנת מאמן לא שולחים עשר בקשות בבת אחת.
+        // שומרים על מספר הבקשות לדקה. אם הגענו למגבלה, מחכים.
         var limit = Math.Clamp(configuration.GetValue("FootballFeed:RequestsPerMinute", 9), 1, 60);
         while (RequestTimes.Count > 0 && DateTime.UtcNow - RequestTimes.Peek() >= TimeSpan.FromSeconds(61)) RequestTimes.Dequeue();
         if (RequestTimes.Count >= limit)
@@ -76,12 +83,14 @@ public sealed class FootballFeed(HttpClient http, IMemoryCache cache, IConfigura
         }
         RequestTimes.Enqueue(DateTime.UtcNow);
 
+        // המפתח נשלח בכותרת של הבקשה ולא בכתובת.
         using var request = new HttpRequestMessage(HttpMethod.Get, path);
         // המפתח נשלח בכותרת HTTPS רק לספק. הוא אינו חלק מהתשובה לדפדפן.
         request.Headers.Add("x-apisports-key", key);
         try
         {
             using var response = await http.SendAsync(request, cancellationToken);
+            // הופכים כל שגיאה של הספק להודעה ברורה בעברית.
             if (response.StatusCode is HttpStatusCode.TooManyRequests)
                 throw new FootballFeedException(429, "מגבלת הבקשות של ספק הנתונים הושגה. נסה שוב מאוחר יותר.");
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
@@ -94,6 +103,7 @@ public sealed class FootballFeed(HttpClient http, IMemoryCache cache, IConfigura
             var root = payload.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
                 throw new FootballFeedException(502, "התקבלה תשובה במבנה לא צפוי.");
+            // לפעמים הספק עונה 200 ובכל זאת כותב שגיאה בתוך התשובה.
             if (root.TryGetProperty("errors", out var errors) &&
                 ((errors.ValueKind == JsonValueKind.Array && errors.GetArrayLength() > 0) ||
                  (errors.ValueKind == JsonValueKind.Object && errors.EnumerateObject().Any())))
@@ -106,6 +116,7 @@ public sealed class FootballFeed(HttpClient http, IMemoryCache cache, IConfigura
             }
             if (!root.TryGetProperty("response", out var items) || items.ValueKind != JsonValueKind.Array)
                 throw new FootballFeedException(502, "חסר מערך נתונים בתשובת הספק.");
+            // שומרים את התשובה בזיכרון ומחזירים אותה.
             return cache.Set(cacheKey, items.Clone(), lifetime);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -119,8 +130,9 @@ public sealed class FootballFeed(HttpClient http, IMemoryCache cache, IConfigura
     }
 }
 
-/// <summary>קוד HTTP והודעה שאפשר להציג בלי לחשוף את מפתח השרת.</summary>
+/// <summary>שגיאה שלנו: קוד HTTP והודעה שמותר להציג למשתמש.</summary>
 public sealed class FootballFeedException(int status, string message) : Exception(message)
 {
+    // קוד ה־HTTP שיוחזר ללקוח.
     public int Status { get; } = status;
 }

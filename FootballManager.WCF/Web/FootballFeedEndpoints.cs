@@ -1,25 +1,30 @@
-// מטרה: חושף קטלוג ונתוני כדורגל לקריאה מתוך האתר.
-// מי משתמש: עמוד Football Data ו־Program שמרשמת את הנתיבים.
-// פעולות: בודק מזהים ועונה, וממפה בקשות משחקים, קבוצות, סגלים והרכבים.
-// תלויות: FootballFeed והקטלוג המקומי של מערכים.
+// מה הקובץ עושה: הכתובות של נתוני הכדורגל האמיתיים באתר.
+// התיקייה: Web = הכתובות שהאתר פונה אליהן (HTTP).
+// מי משתמש בו: football.js ו־player-performance.js, בעמוד football.html.
+// הדפדפן פונה לשרת שלנו, והשרת פונה ל־API-Football. כך המפתח נשאר בשרת.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using FootballManager.WCF.Services;
 
 namespace FootballManager.WCF.Web;
 
+/// <summary>מחברת בין כתובות HTTP לבין FootballFeed.</summary>
 public static class FootballFeedEndpoints
 {
+    // הליגות שמוצגות באתר. המספר הוא המספר של הליגה אצל API-Football.
     private static readonly Dictionary<int, string> Leagues = new()
     {
         [383] = "ליגת העל בישראל", [39] = "פרמייר ליג", [140] = "לה ליגה",
         [135] = "סרייה א׳", [78] = "בונדסליגה", [61] = "ליג 1"
     };
 
-    /// <summary>מחבר את עמוד הנתונים לספק דרך השרת. הקריאות ציבוריות ומופרדות מרשומות Access.</summary>
+    /// <summary>רושמת את כל הכתובות. נקראת פעם אחת מ־Program.cs.</summary>
     public static void MapFootballFeed(this WebApplication app)
     {
+        // הנתונים לפתיחת הדף: ליגות, עונה ומערכים. לא פונה לספק.
         app.MapGet("/api/football/catalog", (IConfiguration configuration) =>
         {
             var now = DateTime.UtcNow;
+            // עונת כדורגל מתחילה בקיץ, ולכן עד יולי העונה היא של השנה הקודמת.
             var currentSeason = now.Month < 7 ? now.Year - 1 : now.Year;
             var configuredSeason = configuration.GetValue("FootballFeed:DefaultSeason", currentSeason);
             return Results.Ok(new
@@ -29,37 +34,45 @@ public static class FootballFeedEndpoints
                 formations = LineupEndpoints.Formations
             });
         });
+        // המשחקים של ליגה בעונה.
         app.MapGet("/api/football/matches", (int league, int season, FootballFeed feed, CancellationToken token) =>
             ValidSeason(league, season)
                 ? ReadAsync(feed, FormattableString.Invariant($"fixtures?league={league}&season={season}&timezone=Asia%2FJerusalem"), 10, token)
                 : Task.FromResult(Invalid()));
+        // הקבוצות של ליגה בעונה.
         app.MapGet("/api/football/teams", (int league, int season, FootballFeed feed, CancellationToken token) =>
             ValidSeason(league, season)
                 ? ReadAsync(feed, $"teams?league={league}&season={season}", 60, token)
                 : Task.FromResult(Invalid()));
+        // הסגל של קבוצה.
         app.MapGet("/api/football/squad/{team:int}", (int team, FootballFeed feed, CancellationToken token) =>
             team > 0 ? ReadAsync(feed, $"players/squads?team={team}", 60, token) : Task.FromResult(Invalid()));
+        // ההרכבים שפורסמו למשחק.
         app.MapGet("/api/football/lineups/{match:int}", (int match, FootballFeed feed, CancellationToken token) =>
             match > 0 ? ReadAsync(feed, $"fixtures/lineups?fixture={match}", 10, token) : Task.FromResult(Invalid()));
+        // הביצועים של השחקנים במשחק.
         app.MapGet("/api/football/match-players/{match:int}", (int match, FootballFeed feed, CancellationToken token) =>
             match > 0 ? ReadAsync(feed, $"fixtures/players?fixture={match}", 60, token) : Task.FromResult(Invalid()));
+        // אירועי המשחק: שערים, כרטיסים וחילופים.
         app.MapGet("/api/football/events/{match:int}", (int match, FootballFeed feed, CancellationToken token) =>
             match > 0 ? ReadAsync(feed, $"fixtures/events?fixture={match}", 10, token) : Task.FromResult(Invalid()));
+        // הנתונים של שחקן בעונה.
         app.MapGet("/api/football/player-season", (int player, int league, int season, FootballFeed feed, CancellationToken token) =>
             player > 0 && ValidSeason(league, season)
                 ? ReadAsync(feed, $"players?id={player}&league={league}&season={season}", 60, token)
                 : Task.FromResult(Invalid()));
+        // הכתובות של תכנון ההרכב. הקוד שלהן ב־LineupEndpoints.cs.
         app.MapLineupPlans();
     }
 
-    /// <summary>מגביל חיפושים לליגות שמוצגות ולעונה בת ארבע ספרות בטווח סביר.</summary>
+    /// <summary>בודקת שהליגה מוכרת ושהעונה הגיונית.</summary>
     private static bool ValidSeason(int league, int season) =>
         Leagues.ContainsKey(league) && season >= 2000 && season <= DateTime.UtcNow.Year;
 
-    /// <summary>מחזיר תשובה אחידה כאשר ערך המסנן אינו תקין.</summary>
+    /// <summary>תשובה לבקשה לא תקינה: קוד 400 והודעה.</summary>
     private static IResult Invalid() => Results.BadRequest(new { message = "הליגה, העונה או המזהה אינם תקינים." });
 
-    /// <summary>מעביר לעמוד תוצאה מהספק או הודעת שגיאה בטוחה להצגה.</summary>
+    /// <summary>מביאה נתונים מ־FootballFeed ומחזירה אותם. אם הייתה שגיאה, מחזירה את הקוד וההודעה.</summary>
     private static async Task<IResult> ReadAsync(FootballFeed feed, string path, int cacheMinutes, CancellationToken token)
     {
         try { return Results.Ok(await feed.GetAsync(path, TimeSpan.FromMinutes(cacheMinutes), token)); }

@@ -1,37 +1,42 @@
-// מטרה: קורא ושומר משתמשים ו־PasswordHash בשרת.
-// מי משתמש: FootballManagerService ופקודות ההדגמה ב־Program.
-// פעולות: חיפוש חשבון, יצירה, שינוי תפקיד וחסימה.
-// תלויות: AccessDatabase, OleDb וטבלת Users.
+// מה הקובץ עושה: כל הפעולות על טבלת המשתמשים (Users): חיפוש, יצירה, עדכון ומחיקה.
+// התיקייה: Data = הקוד שמדבר עם מסד הנתונים Access.
+// מי משתמש בו: FootballManagerService בהרשמה, בהתחברות ובניהול החשבונות, ו־Program.cs בפקודות התחזוקה.
+// סימן השאלה בתוך ה־SQL הוא פרמטר. הערך נשלח בנפרד מהפקודה, וכך משתמש לא יכול להכניס SQL משלו (SQL Injection).
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Data.OleDb;
 using FootballManager.Contracts;
 
 namespace FootballManager.WCF.Data;
 
-/// <summary>מודל פנימי של שורת Users בצד השרת. הוא כולל PasswordHash לצורך אימות אך אינו DTO שמוצג למשתמש.</summary>
+/// <summary>שורה אחת מטבלת Users. קיימת רק בשרת, כי יש בה PasswordHash שאסור לשלוח ללקוח.</summary>
 public sealed class UserRecord
 {
+    // המספר של המשתמש.
     public int UserId { get; set; }
+    // שם המשתמש.
     public string Username { get; set; } = string.Empty;
+    // ה־Hash של הסיסמה. הסיסמה עצמה לא נשמרת.
     public string PasswordHash { get; set; } = string.Empty;
+    // התפקיד: Player, Manager או Admin.
     public string Role { get; set; } = string.Empty;
+    // true אם האדמין חסם את החשבון.
     public bool IsBlocked { get; set; }
 }
 
-/// <summary>מאגר חשבונות שמבצע שאילתות ושינויים בטבלת Users דרך OleDb. שירות WCF משתמש בו אחרי בדיקות הרשאה; הלקוח אינו ניגש למסד.</summary>
+/// <summary>המחלקה שמדברת עם טבלת Users. Repository = מחלקה שכל תפקידה הוא גישה לנתונים.</summary>
 public sealed class AccessUserRepository
 {
+    // ממנו פותחים חיבור למסד.
     private readonly AccessDatabase _database;
 
-    /// <summary>מבצעת את שלב המערכת Access User Repository באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה.</summary>
-    /// <param name="database">ערך מסוג AccessDatabase שהפעולה צריכה כדי לבצע את תפקידה.</param>
+    /// <summary>מקבלת את החיבור למסד ושומרת אותו.</summary>
     public AccessUserRepository(AccessDatabase database)
     {
         _database = database;
     }
 
-    /// <summary>נקראת מתהליך Login. מחפשת שורת Users לפי Username בעזרת פרמטר OleDb, וממירה אותה ל־UserRecord כדי שהשירות יבדוק גיבוב, Role וחסימה. מחזירה null אם החשבון לא נמצא.</summary>
-    /// <param name="username">שם המשתמש שנקלט או נשמר.</param>
-    /// <returns>ערך מסוג UserRecord? שמשמש את הקוד הקורא.</returns>
+    /// <summary>מחפשת משתמש לפי שם. מחזירה null אם אין כזה. משמשת בהתחברות.</summary>
+    /// <param name="username">שם המשתמש.</param>
     public UserRecord? FindByUsername(string username)
     {
         using var connection = _database.OpenConnection();
@@ -43,9 +48,8 @@ public sealed class AccessUserRepository
         return reader.Read() ? ReadUser(reader) : null;
     }
 
-    /// <summary>שולפת או מסננת את הנתונים המתוארים בשם Find By Id ומחזירה את התוצאה לשכבה הקוראת. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך Delete Managed User, Update User Role.</summary>
-    /// <param name="userId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <returns>ערך מסוג UserRecord? שמשמש את הקוד הקורא.</returns>
+    /// <summary>מחפשת משתמש לפי המספר שלו. משמשת בכל בקשה של משתמש מחובר.</summary>
+    /// <param name="userId">מספר המשתמש.</param>
     public UserRecord? FindById(int userId)
     {
         using var connection = _database.OpenConnection();
@@ -57,20 +61,18 @@ public sealed class AccessUserRepository
         return reader.Read() ? ReadUser(reader) : null;
     }
 
-    /// <summary>יוצרת חשבון הרשמה ציבורי בתפקיד Player. היא מקבלת PasswordHash שכבר יצר שירות WCF ומחזירה false אם שם המשתמש הייחודי כבר תפוס.</summary>
-    /// <param name="username">שם המשתמש שנקלט או נשמר.</param>
-    /// <param name="passwordHash">סיסמה או גיבוב סיסמה, בהתאם לסוג הפרמטר ולשלב ההזדהות.</param>
-    /// <returns>true או false לפי הצלחת הבדיקה או השינוי.</returns>
+    /// <summary>יוצרת חשבון שחקן. כרגע אף אחד לא משתמש בה: ההרשמה משתמשת ב־TryCreateManagedAccount.</summary>
+    /// <param name="username">שם המשתמש.</param>
+    /// <param name="passwordHash">ה־Hash של הסיסמה.</param>
     public bool TryCreatePublicAccount(string username, string passwordHash)
     {
         return TryInsertAccount(username, "Player", passwordHash);
     }
 
-    /// <summary>יוצרת חשבון לפי תפקיד שהתקבל מפעולת אדמין מורשית. מוודאת שה־Role שייך ל־Player, Manager או Admin לפני ניסיון כתיבה.</summary>
-    /// <param name="username">שם המשתמש שנקלט או נשמר.</param>
-    /// <param name="role">סוג המשתמש או התפקיד המבוקש; השרת מאמת הרשאות לפי החשבון.</param>
-    /// <param name="passwordHash">סיסמה או גיבוב סיסמה, בהתאם לסוג הפרמטר ולשלב ההזדהות.</param>
-    /// <returns>true או false לפי הצלחת הבדיקה או השינוי.</returns>
+    /// <summary>יוצרת חשבון עם תפקיד. משמשת בהרשמה וביצירת חשבון על ידי האדמין. מחזירה false אם השם תפוס או שהתפקיד לא קיים.</summary>
+    /// <param name="username">שם המשתמש.</param>
+    /// <param name="role">התפקיד: Player, Manager או Admin.</param>
+    /// <param name="passwordHash">ה־Hash של הסיסמה.</param>
     public bool TryCreateManagedAccount(string username, string role, string passwordHash)
     {
         if (role is not ("Player" or "Manager" or "Admin"))
@@ -81,12 +83,13 @@ public sealed class AccessUserRepository
         return TryInsertAccount(username, role, passwordHash);
     }
 
-    /// <summary>מבצעת את פעולת הנתונים Create Demo Accounts. בשרת נבדקים הנתונים וההרשאה לפי מימוש הפעולה. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך אתחול.</summary>
-    /// <param name="playerPasswordHash">סיסמה או גיבוב סיסמה, בהתאם לסוג הפרמטר ולשלב ההזדהות.</param>
-    /// <param name="managerPasswordHash">סיסמה או גיבוב סיסמה, בהתאם לסוג הפרמטר ולשלב ההזדהות.</param>
+    /// <summary>יוצרת שני חשבונות להדגמה. אם אחד מהם כבר קיים, לא משנה כלום.</summary>
+    /// <param name="playerPasswordHash">ה־Hash של הסיסמה.</param>
+    /// <param name="managerPasswordHash">ה־Hash של הסיסמה.</param>
     public void CreateDemoAccounts(string playerPasswordHash, string managerPasswordHash)
     {
         using var connection = _database.OpenConnection();
+        // Transaction = או ששתי הפקודות מצליחות, או ששום דבר לא נשמר.
         using var transaction = connection.BeginTransaction();
 
         using (var check = new OleDbCommand(
@@ -109,8 +112,7 @@ public sealed class AccessUserRepository
         transaction.Commit();
     }
 
-    /// <summary>מבצעת את שלב המערכת Prepare Demo Accounts באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך אתחול.</summary>
-    /// <param name="accounts">טקסט שהפעולה משתמשת בו, כגון חיפוש, הודעה או ערך טופס.</param>
+    /// <summary>מכינה את חשבונות ההדגמה: מעדכנת חשבון קיים או יוצרת חדש.</summary>
     public void PrepareDemoAccounts(IReadOnlyList<(string Username, string Role, string PasswordHash)> accounts)
     {
         using var connection = _database.OpenConnection();
@@ -137,11 +139,10 @@ public sealed class AccessUserRepository
         transaction.Commit();
     }
 
-    /// <summary>מנסה לבצע את הפעולה Try Insert Account ומחזירה תוצאה שמאפשרת לקוד הקורא לזהות הצלחה או כישלון. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך Try Create Public Account, Try Create Managed Account.</summary>
-    /// <param name="username">שם המשתמש שנקלט או נשמר.</param>
-    /// <param name="role">סוג המשתמש או התפקיד המבוקש; השרת מאמת הרשאות לפי החשבון.</param>
-    /// <param name="passwordHash">סיסמה או גיבוב סיסמה, בהתאם לסוג הפרמטר ולשלב ההזדהות.</param>
-    /// <returns>true או false לפי הצלחת הבדיקה או השינוי.</returns>
+    /// <summary>בודקת שהשם פנוי, ורק אז מוסיפה את החשבון. הכול בתוך Transaction אחד.</summary>
+    /// <param name="username">שם המשתמש.</param>
+    /// <param name="role">התפקיד: Player, Manager או Admin.</param>
+    /// <param name="passwordHash">ה־Hash של הסיסמה.</param>
     private bool TryInsertAccount(string username, string role, string passwordHash)
     {
         using var connection = _database.OpenConnection();
@@ -165,12 +166,10 @@ public sealed class AccessUserRepository
         return true;
     }
 
-    /// <summary>מבצעת את שלב המערכת Insert Account באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך Create Demo Accounts, Try Insert Account.</summary>
-    /// <param name="connection">ערך מסוג OleDbConnection שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="transaction">ערך מסוג OleDbTransaction שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="username">שם המשתמש שנקלט או נשמר.</param>
-    /// <param name="role">סוג המשתמש או התפקיד המבוקש; השרת מאמת הרשאות לפי החשבון.</param>
-    /// <param name="passwordHash">סיסמה או גיבוב סיסמה, בהתאם לסוג הפרמטר ולשלב ההזדהות.</param>
+    /// <summary>הפקודה עצמה שמוסיפה שורה לטבלה (INSERT). חשבון חדש אינו חסום.</summary>
+    /// <param name="username">שם המשתמש.</param>
+    /// <param name="role">התפקיד: Player, Manager או Admin.</param>
+    /// <param name="passwordHash">ה־Hash של הסיסמה.</param>
     private static void InsertAccount(
         OleDbConnection connection,
         OleDbTransaction transaction,
@@ -188,8 +187,8 @@ public sealed class AccessUserRepository
         insert.ExecuteNonQuery();
     }
 
-    /// <summary>שולפת או מסננת את הנתונים המתוארים בשם Get All ומחזירה את התוצאה לשכבה הקוראת. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך אתחול, Get Managed Users.</summary>
-    /// <returns>רשימת הרשומות שנשלפו.</returns>
+    /// <summary>מחזירה את כל החשבונות למסך האדמין, בלי ה־Hash של הסיסמה.</summary>
+    /// <returns>הרשימה שנמצאה.</returns>
     public IReadOnlyList<ManagedUserDto> GetAll()
     {
         var users = new List<ManagedUserDto>();
@@ -212,8 +211,7 @@ public sealed class AccessUserRepository
         return users;
     }
 
-    /// <summary>מבצעת את שלב המערכת Count Active Admins באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך Delete Managed User, Update User Role.</summary>
-    /// <returns>ערך מסוג int שמשמש את הקוד הקורא.</returns>
+    /// <summary>סופרת אדמינים פעילים, כדי שלא יחסמו או ימחקו את האדמין האחרון.</summary>
     public int CountActiveAdmins()
     {
         using var connection = _database.OpenConnection();
@@ -223,10 +221,9 @@ public sealed class AccessUserRepository
         return Convert.ToInt32(command.ExecuteScalar());
     }
 
-    /// <summary>מבצעת את פעולת הנתונים Update Role. בשרת נבדקים הנתונים וההרשאה לפי מימוש הפעולה. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך Update User Role.</summary>
-    /// <param name="userId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <param name="role">סוג המשתמש או התפקיד המבוקש; השרת מאמת הרשאות לפי החשבון.</param>
-    /// <returns>true או false לפי הצלחת הבדיקה או השינוי.</returns>
+    /// <summary>משנה את התפקיד של משתמש (UPDATE).</summary>
+    /// <param name="userId">מספר המשתמש.</param>
+    /// <param name="role">התפקיד: Player, Manager או Admin.</param>
     public bool UpdateRole(int userId, string role)
     {
         using var connection = _database.OpenConnection();
@@ -238,10 +235,9 @@ public sealed class AccessUserRepository
         return command.ExecuteNonQuery() == 1;
     }
 
-    /// <summary>מבצעת את פעולת הנתונים Set Blocked. בשרת נבדקים הנתונים וההרשאה לפי מימוש הפעולה. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך Set User Blocked.</summary>
-    /// <param name="userId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <param name="isBlocked">דגל המציין אם המצב או הפעולה מופעלים.</param>
-    /// <returns>true או false לפי הצלחת הבדיקה או השינוי.</returns>
+    /// <summary>חוסמת משתמש או מבטלת חסימה (UPDATE).</summary>
+    /// <param name="userId">מספר המשתמש.</param>
+    /// <param name="isBlocked">true = לחסום. false = לבטל את החסימה.</param>
     public bool SetBlocked(int userId, bool isBlocked)
     {
         using var connection = _database.OpenConnection();
@@ -253,9 +249,8 @@ public sealed class AccessUserRepository
         return command.ExecuteNonQuery() == 1;
     }
 
-    /// <summary>מבצעת את פעולת הנתונים Delete User. בשרת נבדקים הנתונים וההרשאה לפי מימוש הפעולה. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך Delete Managed User.</summary>
-    /// <param name="userId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <returns>true או false לפי הצלחת הבדיקה או השינוי.</returns>
+    /// <summary>מוחקת משתמש (DELETE). המועדפים שלו נמחקים לבד.</summary>
+    /// <param name="userId">מספר המשתמש.</param>
     public bool DeleteUser(int userId)
     {
         using var connection = _database.OpenConnection();
@@ -266,8 +261,7 @@ public sealed class AccessUserRepository
         return command.ExecuteNonQuery() == 1;
     }
 
-    /// <summary>בודקת את התנאי Any Admin Exists ומחזירה תשובת כן או לא לשימוש בקוד הקורא או בממשק. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך אתחול.</summary>
-    /// <returns>true או false לפי הצלחת הבדיקה או השינוי.</returns>
+    /// <summary>בודקת אם יש כבר אדמין במערכת.</summary>
     public bool AnyAdminExists()
     {
         using var connection = _database.OpenConnection();
@@ -277,9 +271,9 @@ public sealed class AccessUserRepository
         return Convert.ToInt32(command.ExecuteScalar()) > 0;
     }
 
-    /// <summary>מבצעת את פעולת הנתונים Create Initial Admin. בשרת נבדקים הנתונים וההרשאה לפי מימוש הפעולה. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך אתחול.</summary>
-    /// <param name="username">שם המשתמש שנקלט או נשמר.</param>
-    /// <param name="passwordHash">סיסמה או גיבוב סיסמה, בהתאם לסוג הפרמטר ולשלב ההזדהות.</param>
+    /// <summary>יוצרת את האדמין הראשון. אם כבר יש אדמין, זורקת שגיאה.</summary>
+    /// <param name="username">שם המשתמש.</param>
+    /// <param name="passwordHash">ה־Hash של הסיסמה.</param>
     public void CreateInitialAdmin(string username, string passwordHash)
     {
         using var connection = _database.OpenConnection();
@@ -310,9 +304,7 @@ public sealed class AccessUserRepository
         transaction.Commit();
     }
 
-    /// <summary>שולפת או מסננת את הנתונים המתוארים בשם Read User ומחזירה את התוצאה לשכבה הקוראת. נקראת בקוד מתוך Find By Username, Find By Id.</summary>
-    /// <param name="reader">ערך מסוג OleDbDataReader שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <returns>ערך מסוג UserRecord שמשמש את הקוד הקורא.</returns>
+    /// <summary>הופכת שורה מהמסד לאובייקט UserRecord.</summary>
     private static UserRecord ReadUser(OleDbDataReader reader)
     {
         return new UserRecord

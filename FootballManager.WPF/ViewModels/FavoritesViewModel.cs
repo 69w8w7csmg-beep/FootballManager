@@ -1,41 +1,43 @@
-// מטרה: מנהל פעולות מועדפים עבור מסך WPF.
-// מי משתמש: MainWindow.
-// פעולות: LoadAsync, AddAsync ו־RemoveAsync.
-// תלויות: WcfServiceClient ואסימון מהחשבון.
+// מה הקובץ עושה: הפעולות של „המועדפים שלי”: טעינה, הוספה והסרה.
+// התיקייה: ViewModels = הנתונים והפעולות של המסכים, בלי העיצוב (MVVM).
+// מי משתמש בו: MainWindow, בלשונית המועדפים.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.ServiceModel;
 using FootballManager.Contracts;
 using FootballManager.WPF.Services;
 
 namespace FootballManager.WPF.ViewModels;
 
+/// <summary>ה־ViewModel של המועדפים. מקבל את החיבור לשרת.</summary>
 public sealed class FavoritesViewModel(WcfServiceClient service)
 {
-    /// <summary>שולף את רשימת המועדפים של חשבון Player ומחזיר את רשימת השחקנים או הודעת שגיאה.</summary>
-    /// <param name="sessionToken">אסימון שהשרת מנפיק בכניסה ומשתמש בו כדי לזהות את החשבון.</param>
-    /// <returns>תוצאת שליפה ורשימת שחקנים כאשר הבקשה הצליחה.</returns>
+    /// <summary>מביאה את המועדפים של המשתמש המחובר.</summary>
+    /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
+    /// <returns>רשימת השחקנים, או הודעת שגיאה.</returns>
     public Task<PlayersResponseDto> LoadAsync(string sessionToken) =>
         ThroughServiceAsync(() => service.GetMyFavoritesAsync(sessionToken),
             () => new PlayersResponseDto { Message = "לא ניתן לטעון מועדפים. בדוק שהשרת פועל." });
 
-    /// <summary>מבקש מ־WCF להוסיף את השחקן למועדפים של החשבון באסימון, ומחזיר תוצאת פעולה.</summary>
-    /// <param name="sessionToken">אסימון שהשרת מנפיק בכניסה ומשתמש בו כדי לזהות את החשבון.</param>
-    /// <param name="player">רשומת השחקן שנבחרה או נערכת.</param>
-    /// <returns>תוצאת הצלחה והודעה להצגה.</returns>
+    /// <summary>מוסיפה שחקן למועדפים.</summary>
+    /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
+    /// <param name="player">השחקן שנבחר.</param>
+    /// <returns>האם הפעולה הצליחה, והודעה להצגה.</returns>
     public Task<OperationResultDto> AddAsync(string sessionToken, PlayerDto player) =>
         ThroughServiceAsync(() => service.AddFavoriteAsync(sessionToken, player.PlayerId),
             () => new OperationResultDto { Message = "לא ניתן להוסיף מועדף. בדוק שהשרת פועל." });
 
-    /// <summary>מבקש להסיר את השחקן מהמועדפים של החשבון באסימון, ומחזיר תוצאת פעולה.</summary>
-    /// <param name="sessionToken">אסימון שהשרת מנפיק בכניסה ומשתמש בו כדי לזהות את החשבון.</param>
-    /// <param name="player">רשומת השחקן שנבחרה או נערכת.</param>
-    /// <returns>תוצאת הצלחה והודעה להצגה.</returns>
+    /// <summary>מסירה שחקן מהמועדפים.</summary>
+    /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
+    /// <param name="player">השחקן שנבחר.</param>
+    /// <returns>האם הפעולה הצליחה, והודעה להצגה.</returns>
     public Task<OperationResultDto> RemoveAsync(string sessionToken, PlayerDto player) =>
         ThroughServiceAsync(() => service.RemoveFavoriteAsync(sessionToken, player.PlayerId),
             () => new OperationResultDto { Message = "לא ניתן להסיר מועדף. בדוק שהשרת פועל." });
 
-    /// <summary>מחזיר את תשובת הקריאה, או בונה הודעה חלופית בכשל תקשורת או בזמן המתנה.</summary>
+    /// <summary>פעולת עזר: מנסה לפנות לשרת, ואם אין חיבור מחזירה הודעה במקום לקרוס.
+    /// action ו־onFailure הם Delegates: פעולות שמקבלים כפרמטר.</summary>
     /// <param name="action">הפעולה שמפעילים כשהמשתמש לוחץ.</param>
-    /// <param name="onFailure">פונקציה שמחזירה תוצאה חלופית לאחר כשל תקשורת.</param>
+    /// <param name="onFailure">מה להחזיר אם השרת לא ענה.</param>
     private static async Task<T> ThroughServiceAsync<T>(Func<Task<T>> action, Func<T> onFailure)
     {
         try { return await action(); }

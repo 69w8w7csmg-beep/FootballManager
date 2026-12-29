@@ -1,16 +1,17 @@
-// מטרה: מרכיב את לקוח MAUI ל־Android בשלב 9.
-// מי משתמש: MainApplication.
-// פעולות: CreateMauiApp רושם את המסך ואת מתאם WCF.
-// תלויות: App, MainPage, WcfClient ו־HttpClient.
+// מה הקובץ עושה: בונה את האפליקציה ורושם את המחלקות שלה.
+// התיקייה: FootballManager.Android = אפליקציית הטלפון, שנבנתה ב־.NET MAUI.
+// מי משתמש בו: MainApplication.cs, כשהאפליקציה נפתחת.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using Microsoft.Extensions.DependencyInjection;
 using FootballManager.AndroidClient.Services;
 using FootballManager.AndroidClient.Views;
 
 namespace FootballManager.AndroidClient;
 
+/// <summary>ההתחלה של קוד ה־MAUI.</summary>
 public static class MauiProgram
 {
-    /// <summary>מרכיב את יישום הטלפון ואת השירותים שהוא צריך.</summary>
+    /// <summary>רושמת את המחלקות: שולח הבקשות, החיבור לשרת והמסך. MAUI יוצר אותן לבד ומעביר למי שצריך.</summary>
     /// <returns>מופע MAUI ששכבת Android יכולה להפעיל.</returns>
     public static MauiApp CreateMauiApp()
     {

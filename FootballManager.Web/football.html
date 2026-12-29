@@ -1,34 +1,42 @@
 <!doctype html>
 <!--
-מטרה: מסך ליגות, משחקים וסגלים ציבוריים שמגיעים מ־API-Football.
-מי משתמש: הגולש באתר FootballManager.
-פעולות: בחירת ליגה, עונה, קבוצה, משחק ומערך להמחשה.
-תלויות: football.js, גיליון הסגנונות של האתר ונתיבי FootballFeedEndpoints.
+  מה הקובץ עושה: דף הליגות וההרכבים: משחקים, סגלים, ביצועי שחקן ותכנון הרכב, עם נתונים אמיתיים מ־API-Football.
+  התיקייה: FootballManager.Web = האתר: HTML למבנה, CSS לעיצוב ו־JavaScript לפעולות.
+  הדף משתמש בשלושה קובצי פעולות: football.js, player-performance.js ו־lineup-planner.js.
+  העיצוב מגיע מ־content.css ומ־football.css.
+  סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 -->
 <html lang="he" dir="rtl">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FootballManager | ליגות והרכבים</title>
+  <!-- שני קובצי עיצוב: הבסיסי והמיוחד לדף הזה. -->
   <link rel="stylesheet" href="/content.css">
   <link rel="stylesheet" href="/football.css">
+  <!-- שלושת קובצי הפעולות. כל אחד אחראי על חלק אחר בדף. -->
   <script defer src="/football.js"></script>
   <script defer src="/lineup-planner.js"></script>
   <script defer src="/player-performance.js"></script>
 </head>
 <body>
+  <!-- קישורים לדף הראשי ולדף התוכן. -->
   <header><a href="/">FootballManager</a><a href="/content.html">תוכן המערכת</a></header>
   <main>
     <h1>ליגות והרכבים</h1>
     <p>משחקים, קבוצות וסגלים ממקור הנתונים <a href="https://www.api-football.com/">API-Football</a>.</p>
+    <!-- בחירה: league = ליגה, season = עונה, load = כפתור „טען משחקים וקבוצות”. -->
     <form id="filters">
       <label>ליגה<select id="league"></select></label>
       <label>שנת תחילת העונה<input type="number" id="season" min="2000" required></label>
       <button class="primary" id="load" disabled>טען משחקים וקבוצות</button>
     </form>
+    <!-- הודעות מהשרת. -->
     <p role="status" id="message"></p>
+    <!-- העמודות של הדף. -->
     <div class="football-columns">
       <section class="record">
+        <!-- בחירת משחק (match), התוצאה, וכפתורים להרכבים (lineups) ולאירועים (match-events). -->
         <h2>משחקים</h2>
         <label>בחר משחק<select id="match" disabled></select></label>
         <p id="match-score"></p>
@@ -39,6 +47,7 @@
         <p role="status" id="events-status"></p><ul id="events-list"></ul>
       </section>
       <section class="record">
+        <!-- בחירת קבוצה (team) וכפתור „הצג סגל” (squad). -->
         <h2>קבוצות וסגלים</h2>
         <label>בחר קבוצה<select id="team" disabled></select></label>
         <button type="button" id="squad" disabled>הצג סגל</button>
@@ -46,6 +55,7 @@
         <ul id="players"></ul>
       </section>
     </div>
+    <!-- ביצועי שחקן: performance-player = בחירת שחקן, performance-load = כפתור „הצג ביצועים”. -->
     <section class="record" aria-labelledby="performance-heading">
       <h2 id="performance-heading">ביצועי שחקן</h2>
       <p>בחר קבוצה והצג את הסגל שלה כדי לבחור שחקן. הנתונים מתייחסים לכדורגלן שבחרת מהקטלוג.</p>
@@ -55,11 +65,13 @@
       <p id="performance-season"></p><ul id="performance-games"></ul>
       <p id="performance-next"></p>
     </section>
+    <!-- תצוגת מערך על מגרש. להמחשה בלבד, לא נשמר. -->
     <section class="record formation-card">
       <h2>תצוגת מערך</h2>
       <label>מערך להמחשה<select id="formation"></select></label>
       <div id="pitch" aria-label="מיקום העמדות על המגרש"></div>
     </section>
+    <!-- תכנון הרכב. plan-controls מוצג רק למאמן מחובר. -->
     <section class="record planner">
       <h2>תכנון הרכב למאמן</h2>
       <p id="plan-account">מתחברים כמאמן ב־FootballManager, בוחרים משחק ובונים תוכנית אישית.</p>
@@ -68,16 +80,20 @@
         <button type="button" id="plan-open" disabled>פתח תוכנית</button>
       </div>
       <p role="status" id="plan-status"></p>
+      <!-- העורך: מערך, 11 פותחים, ספסל וחילוף. -->
       <div id="plan-editor" hidden>
         <label>מערך <select id="plan-formation"></select></label>
         <h3>11 פותחים</h3><div id="plan-starters" class="plan-grid"></div>
         <h3>מחליפים</h3><div id="plan-bench" class="plan-grid"></div>
+        <!-- חילוף: swap-out = מי יוצא, swap-in = מי נכנס, plan-swap = הכפתור. -->
         <div class="plan-grid substitution">
           <label>מוציאים <select id="swap-out"></select></label>
           <label>מכניסים <select id="swap-in"></select></label>
           <button type="button" id="plan-swap">בצע חילוף בתוכנית</button>
         </div>
+        <!-- שמירת ההרכב בשרת. -->
         <button type="button" class="primary" id="plan-save">שמור תוכנית</button>
+        <!-- בקשת עצה מה־AI. התשובה מוצגת ב־plan-answer. -->
         <button type="button" id="plan-advice">בקש המלצת AI</button>
         <p role="status" id="plan-answer"></p>
       </div>

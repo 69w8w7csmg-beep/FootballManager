@@ -1,10 +1,13 @@
-// מטרה: מנהל תפריטי תוכן וטפסים באתר.
-// מי משתמש: content.html ודפדפן המשתמש.
-// פעולות: api, load, editor וטיפול בשליחה ובבחירה.
-// תלויות: מתאם FootballManagerWebApi ועוגיית Session.
+// מה הקובץ עושה: הפעולות של content.html: לשוניות, טעינת רשומות, הוספה, עריכה ומחיקה.
+// התיקייה: FootballManager.Web = האתר: HTML למבנה, CSS לעיצוב ו־JavaScript לפעולות.
+// הרעיון: קוד אחד לכל הנושאים. האובייקט schemas אומר לכל נושא מה הכתובת ומה השדות.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 (() => {
+  // קיצור למציאת אלמנט בדף.
   const $ = (selector) => document.querySelector(selector);
+  // הופכת סימנים מיוחדים לטקסט רגיל, כדי שלא יוכלו להכניס קוד לדף (XSS).
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  // לכל נושא: כותרת, כתובת לקריאה (url), כתובת לשמירה (write) והשדות של הטופס.
   const schemas = {
     players: {title:'שחקנים',url:'/api/players',items:'players',id:'playerId',write:'/api/manager/players',fields:[['firstName','שם פרטי','text'],['lastName','שם משפחה','text'],['age','גיל','number'],['position','עמדה','text'],['rating','דירוג','number'],['speed','מהירות','number'],['shooting','בעיטה','number'],['passing','מסירה','number'],['defense','הגנה','number']]},
     teams: {title:'קבוצות',url:'/api/teams',items:'teams',id:'teamId',write:'/api/manager/teams',fields:[['name','שם','text'],['country','מדינה','text'],['league','ליגה','text'],['budget','תקציב','number']]},
@@ -13,8 +16,9 @@
     statistics: {title:'סטטיסטיקות',url:'/api/statistics',items:'statistics',id:'statisticId',write:'/api/statistics',fields:[['playerId','שחקן','number'],['matchId','משחק','number'],['goals','שערים','number'],['assists','בישולים','number'],['minutesPlayed','דקות','number'],['rating','דירוג','number']]},
     favorites: {title:'המועדפים שלי',url:'/api/favorites',items:'players',id:'playerId',fields:[]}
   };
+  // התפקיד, הלשונית, הרשומות ומספר הטעינה האחרונה.
   let role = 'Guest', current = 'players', rows = [], loadVersion = 0;
-  /** שולח בקשת HTTP לאתר מאותו מקור. מציג 401 או 403 לפי תשובת השרת במקום להסיק הרשאה מהתפריט. */
+  // שולחת בקשה לשרת. 401 = לא מחובר, 403 = אין הרשאה.
   async function api(url, options) {
     const response = await fetch(url,{credentials:'same-origin',...options});
     const data = await response.json().catch(()=>({}));
@@ -23,20 +27,20 @@
     if (!response.ok) throw new Error(`${response.status} · ${data.message || 'הפעולה נחסמה בשרת'}`);
     return data;
   }
-  /** מחזיר למשתמש טקסט מצב ומסמן כשזו הודעת שגיאה. */
+  // מציגה הודעה.
   function message(text, failed = false) {
     const status = $('#message');
     status.textContent = text;
     status.classList.toggle('error', failed);
   }
-  /** מציג את מדורי התוכן המתאימים לתפקיד שקיבל מהשרת. */
+  // בונה את הלשוניות. סטטיסטיקות מוצגות רק למאמן, ומועדפים רק לשחקן.
   function renderTabs() {
     const tabs = ['players', 'teams', 'matches', 'transfers'];
     if (role === 'Manager') tabs.push('statistics');
     if (role === 'Player') tabs.push('favorites');
     $('#tabs').innerHTML = tabs.map(key=>`<button data-tab="${key}" class="${current===key?'active':''}" aria-pressed="${current===key}">${schemas[key].title}</button>`).join('');
   }
-  /** טוען מדור אחד. מספר הבקשה מונע מתשובה איטית למחוק את הודעת המדור שנבחר אחריה. */
+  // טוענת לשונית. אם המשתמש כבר עבר ללשונית אחרת, מתעלמת מהתשובה הישנה.
   async function load(key) {
     const version = ++loadVersion;
     const schema = schemas[key];
@@ -58,7 +62,7 @@
       if (version === loadVersion) message(error.message, true);
     }
   }
-  /** מציג טופס ריק ליצירה או שדות מרשומה קיימת לעריכה. */
+  // פותחת טופס: ריק להוספה, או מלא לעריכה.
   function editor(index=-1) {
     const schema=schemas[current], row=rows[index]||{};
     $('#editor').hidden=false;$('#editor-title').textContent=index<0?'הוספת רשומה':'עדכון רשומה';
@@ -73,15 +77,17 @@
     updateEditorButton();
     $('#editor').scrollIntoView({behavior:'smooth'});
   }
-  /** מעדכן את כפתור השמירה לפי תקינות הקלט הנוכחי. */
+  // מדליקה את כפתור השמירה רק כשכל השדות מלאים ותקינים.
   function updateEditorButton() {
     const form = $('#record-form');
     const submit = form.querySelector('[type=submit]');
     if (!submit) return;
-    // תוקף בסיסי בדפדפן חוסך שליחה של טופס חסר. השירות בודק ערכים, הרשאות וקשרים במסד.
+    // הדפדפן בודק כדי לחסוך שליחה מיותרת. השרת בודק שוב.
     submit.disabled = !form.checkValidity() || Array.from(form.querySelectorAll('input')).some(input => !input.value.trim());
   }
+  // כל הקלדה בטופס מפעילה בדיקה.
   $('#record-form').addEventListener('input', updateEditorButton);
+  // מאזין אחד לכל הלחיצות: לשונית, הוספה, עריכה, מחיקה ומועדפים.
   document.addEventListener('click',async event=>{
     const tab=event.target.closest('[data-tab]');if(tab){await load(tab.dataset.tab);return;}
     if(event.target.id==='new-record'){editor();return;}
@@ -89,10 +95,12 @@
     const action=event.target.closest('[data-delete],[data-favorite],[data-remove]');if(!action)return;
     try{const schema=schemas[current];if(action.dataset.delete!==undefined){const row=rows[Number(action.dataset.delete)];await api(`${schema.write}/${row[schema.id]}`,{method:'DELETE'});}else{const id=action.dataset.favorite||action.dataset.remove;await api(`/api/favorites/${id}`,{method:action.dataset.favorite?'POST':'DELETE'});}await load(current);}catch(error){message(error.message);}
   });
+  // שמירת הטופס: אוספת את השדות ושולחת לשרת.
   $('#record-form').addEventListener('submit',async event=>{
     event.preventDefault();const schema=schemas[current], index=Number(event.target.dataset.index), body=index>=0?{...rows[index]}:{};
     for(const [field,,type] of schema.fields){const value=event.target.elements.namedItem(field).value;body[field]=type==='number'?Number(value):type==='date'?new Date(value).toISOString():value;}
     try{const result=await api(schema.write,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});message(result.message);if(result.succeeded)await load(current);}catch(error){message(error.message);}
   });
+  // מה שקורה כשהדף נפתח: בודקים מי מחובר וטוענים את לשונית השחקנים.
   api('/api/session').then(session=>{role=session.role;$('#account').textContent=`${session.username} · ${role}`;load('players');}).catch(()=>{$('#account').textContent='אורח';load('players');});
 })();

@@ -1,8 +1,9 @@
-// מטרה: מחבר את אירועי WPF ל־ViewModels ולשירות.
-// מי משתמש: MainWindow.xaml.
-// פעולות: כניסה, הרשמה, ניווט, מועדפים ותוכן לפי תפקיד.
-// תלויות: AuthenticationViewModel, FavoritesViewModel ו־WcfServiceClient.
-// טיפול בתצוגה ובאירועי החלון הראשי. בדיקות טפסי החשבון נמצאות ב־ViewModel.
+// מה הקובץ עושה: הקוד של החלון הראשי: מה קורה כשלוחצים על כל כפתור.
+// התיקייה: Views = המסכים שהמשתמש רואה. לכל מסך יש קובץ xaml לעיצוב וקובץ xaml.cs לקוד.
+// זוג קבצים: MainWindow.xaml הוא העיצוב (מה רואים), MainWindow.xaml.cs הוא הקוד (מה קורה).
+// סוגי הניווט כאן: החלפת אזור באותו חלון (Visibility), לשוניות (TabControl) ופתיחת חלון חדש (ShowDialog).
+// הדרך של כל פעולה: כפתור במסך, הפעולה כאן, WcfServiceClient, השרת, Access, ובחזרה למסך.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -13,86 +14,96 @@ using FootballManager.WPF.ViewModels;
 
 namespace FootballManager.WPF.Views;
 
-/// <summary>חלון WPF הראשי. הוא מנהל כניסה, הרשמה, דשבורד ותוכן קיים, ומעביר בקשות ל־WcfServiceClient ולחלונות ViewModel.</summary>
+/// <summary>החלון הראשי. יש בו ארבעה אזורים, ובכל רגע מוצג אחד: בית האורח, כניסה והרשמה, תוכן, ודשבורד.</summary>
 public partial class MainWindow : Window
 {
+    // החיבור לשרת.
     private readonly WcfServiceClient _serviceClient = new();
+    // מי מחובר עכשיו.
     private readonly AccountSessionViewModel _session = new();
+    // הבדיקות של טופס הכניסה וההרשמה.
     private readonly AuthenticationViewModel _authentication = new();
+    // משחקי הדוגמה של האורח.
     private readonly GuestMatchesViewModel _guestMatches = new();
+    // הפעולות של המועדפים.
     private readonly FavoritesViewModel _favorites;
+    // ההעברה האחרונה שמאמן שמר. משמשת לבדיקת ההרשאה של שחקן.
     private TransferDto? _lastSavedTransfer;
+    // רשימת החשבונות שהאדמין טען.
     private IReadOnlyList<ManagedUserDto> _cachedManagedUsers = [];
+    // שלושת השדות הבאים מונעים לולאה: שינוי בתיבה המוסתרת משנה את התיבה הגלויה, ולהפך.
     private bool _syncingLoginPassword;
+    // כנ״ל, לסיסמת ההרשמה.
     private bool _syncingRegisterPassword;
+    // כנ״ל, לאישור הסיסמה.
     private bool _syncingRegisterConfirmation;
+    // קיצור לאסימון של המשתמש המחובר.
     private string _sessionToken => _session.SessionToken;
+    // קיצור לתפקיד של המשתמש המחובר.
     private string _currentRole => _session.Role;
+    // קיצור לשם המשתמש המחובר.
     private string _currentUsername => _session.Username;
 
-    /// <summary>מבצעת את שלב המערכת Main Window באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה.</summary>
+    /// <summary>פותח את החלון: טוען את העיצוב, מציג את משחקי האורח ובודק את הטפסים בפעם הראשונה.</summary>
     public MainWindow()
     {
         _favorites = new FavoritesViewModel(_serviceClient);
+        // טוען את MainWindow.xaml ויוצר את כל הפקדים שבו.
         InitializeComponent();
         ApplyMatchFilter("All");
         UpdateLoginValidation();
         UpdateRegistrationValidation();
     }
 
+    // קורא את הסיסמה מהתיבה שמוצגת עכשיו: הגלויה או המוסתרת.
     private string LoginPassword =>
         LoginPasswordTextBox.Visibility == Visibility.Visible
             ? LoginPasswordTextBox.Text
             : LoginPasswordBox.Password;
 
+    // אותו דבר, לסיסמה בהרשמה.
     private string RegistrationPassword =>
         RegisterPasswordTextBox.Visibility == Visibility.Visible
             ? RegisterPasswordTextBox.Text
             : RegisterPasswordBox.Password;
 
+    // אותו דבר, לאישור הסיסמה.
     private string RegistrationConfirmation =>
         RegisterConfirmPasswordTextBox.Visibility == Visibility.Visible
             ? RegisterConfirmPasswordTextBox.Text
             : RegisterConfirmPasswordBox.Password;
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Open Login_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „התחברות” או „כניסת מאמן”. עוברת לאזור הכניסה, לשונית 0.</summary>
     private void OpenLogin_Click(object sender, RoutedEventArgs e) => OpenAuthentication(0);
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Open Matches_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך. נקראת בקוד מתוך Show Matches_Click.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „משחקים ותוצאות” בדשבורד. פותחת את החלון MatchesWindow.
+    /// ShowDialog אומר שאי אפשר לחזור לחלון הראשי עד שסוגרים את החלון שנפתח.</summary>
     private void OpenMatches_Click(object sender, RoutedEventArgs e) =>
         new MatchesWindow(_serviceClient, _session) { Owner = this }.ShowDialog();
 
-    /// <summary>מופעלת מכפתור C4 בדשבורד. בודקת את התפקיד המקומי כדי להציג את החלון רק למאמן, יוצרת את ה־ViewModel ופותחת את מסך ההעברות והסטטיסטיקות. השרת בודק הרשאות שוב בכל בקשה.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „העברות וסטטיסטיקות”. פותחת את Cycle4Window, רק אם המשתמש הוא מאמן. השרת בודק את ההרשאה שוב בכל בקשה.</summary>
     private void OpenCycle4_Click(object sender, RoutedEventArgs e)
     {
         if (_currentRole != "Manager") return;
         new Cycle4Window(_serviceClient, _session, RememberSavedTransfer) { Owner = this }.ShowDialog();
     }
 
-    /// <summary>פותח את כלי הסקאוט אחרי התחברות. כל משתמש רשאי להגיע למסך לצורך הדגמת בדיקת ההרשאה; רק השרת מרשה בפועל את הפעולה ל־Player.</summary>
-    /// <param name="sender">כפתור סקאוט ה־AI בדשבורד.</param>
-    /// <param name="e">פרטי אירוע הלחיצה.</param>
+    /// <summary>לחיצה על „סקאוט AI”. פותחת את FootballWorkspaceWindow במסך הסקאוט, רק אם המשתמש מחובר.</summary>
     private void OpenAiScout_Click(object sender, RoutedEventArgs e)
     {
         if (string.IsNullOrWhiteSpace(_sessionToken)) return;
         new FootballWorkspaceWindow(_sessionToken, "scout") { Owner = this }.ShowDialog();
     }
 
-    /// <summary>פותחת את חלון הצ'אט. השרת יבדוק את התפקיד בכל בקשה.</summary>
+    /// <summary>לחיצה על „צ׳אט בינה”. פותחת את AiChatWindow, רק אם המשתמש מחובר.</summary>
     private void OpenAiChat_Click(object sender, RoutedEventArgs e)
     {
         if (string.IsNullOrWhiteSpace(_sessionToken)) return;
         new AiChatWindow(_serviceClient, _session) { Owner = this }.ShowDialog();
     }
 
-    /// <summary>מבצעת את שלב המערכת Remember Saved Transfer באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה.</summary>
-    /// <param name="transfer">נתוני העברת השחקן שעליהם פועלת הפעולה.</param>
+    /// <summary>שומרת עותק של ההעברה האחרונה, בשביל בדיקת ההרשאה של שחקן.</summary>
+    /// <param name="transfer">פרטי ההעברה.</param>
     private void RememberSavedTransfer(TransferDto transfer)
     {
         // שומרים העתק של הבקשה האחרונה כדי להראות שחסימת השחקן חלה על אותה פעולה.
@@ -107,9 +118,7 @@ public partial class MainWindow : Window
         };
     }
 
-    /// <summary>מופעלת מכפתור בדיקת הרשאה אצל Player. שולחת ל־WCF את אותה העברה שנשמרה קודם עם אסימון השחקן. השרת אמור לחסום ב־403; ההודעה מוצגת במסך וחריגת תקשורת מוצגת ככשל גישה.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „בדיקת הרשאה להעברה”. שחקן מנסה לשמור העברה, והשרת אמור לחסום אותו בקוד 403.</summary>
     private async void PlayerTransferAttempt_Click(object sender, RoutedEventArgs e)
     {
         if (_currentRole != "Player" || _lastSavedTransfer is null) return;
@@ -131,22 +140,21 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Open Player Registration_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „הרשמה כשחקן”. עוברת לטופס ההרשמה.</summary>
     private void OpenPlayerRegistration_Click(object sender, RoutedEventArgs e) => OpenRegistration();
 
-    /// <summary>פותחת את המסך או המשאב Open Registration בעקבות פעולת המשתמש. נקראת בקוד מתוך Open Player Registration_Click.</summary>
+    /// <summary>פותחת את לשונית ההרשמה (לשונית 1) ובודקת את הטופס.</summary>
     private void OpenRegistration()
     {
         OpenAuthentication(1);
         UpdateRegistrationValidation();
     }
 
-    /// <summary>פותחת את המסך או המשאב Open Authentication בעקבות פעולת המשתמש. נקראת בקוד מתוך Open Login_Click, Open Registration.</summary>
-    /// <param name="tabIndex">ערך מסוג int שהפעולה צריכה כדי לבצע את תפקידה.</param>
+    /// <summary>מציגה את אזור הכניסה וההרשמה ומסתירה את השאר.
+    /// tabIndex: 0 = התחברות, 1 = הרשמה.</summary>
     private void OpenAuthentication(int tabIndex)
     {
+        // ניווט בתוך אותו חלון: מסתירים את כל האזורים ומציגים אחד. Collapsed = מוסתר, Visible = מוצג.
         GuestHomePanel.Visibility = Visibility.Collapsed;
         ContentBrowsePanel.Visibility = Visibility.Collapsed;
         DashboardPanel.Visibility = Visibility.Collapsed;
@@ -154,9 +162,7 @@ public partial class MainWindow : Window
         AuthTabs.SelectedIndex = tabIndex;
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Show Guest_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „למסך הראשי”. מי שמחובר חוזר לדשבורד, ומי שלא חוזר לבית האורח.</summary>
     private void ShowGuest_Click(object sender, RoutedEventArgs e)
     {
         AuthPanel.Visibility = Visibility.Collapsed;
@@ -166,49 +172,43 @@ public partial class MainWindow : Window
         GuestHomePanel.Visibility = isLoggedIn ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Show Players_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „שחקנים” בתפריט. פותחת את לשונית השחקנים וטוענת אותם מהשרת.</summary>
     private async void ShowPlayers_Click(object sender, RoutedEventArgs e)
     {
         OpenContentBrowser(0);
         await RefreshPublicPlayersAsync();
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Show Teams_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „קבוצות” בתפריט. פותחת את לשונית הקבוצות וטוענת אותן מהשרת.</summary>
     private async void ShowTeams_Click(object sender, RoutedEventArgs e)
     {
         OpenContentBrowser(1);
         await RefreshPublicTeamsAsync();
     }
 
-    /// <summary>פותחת את המסך או המשאב Open Content Browser בעקבות פעולת המשתמש. נקראת בקוד מתוך Show Players_Click, Show Teams_Click.</summary>
-    /// <param name="selectedTab">ערך מסוג int שהפעולה צריכה כדי לבצע את תפקידה.</param>
+    /// <summary>מציגה את אזור התוכן ופותחת את הלשונית המבוקשת.</summary>
     private void OpenContentBrowser(int selectedTab)
     {
         AuthPanel.Visibility = Visibility.Collapsed;
         GuestHomePanel.Visibility = Visibility.Collapsed;
         DashboardPanel.Visibility = Visibility.Collapsed;
         ContentBrowsePanel.Visibility = Visibility.Visible;
+        // מועדפים מוצגים רק לשחקן, וניהול מוצג רק למאמן. זו נוחות בלבד, ההגנה האמיתית בשרת.
         FavoritesTab.Visibility = _currentRole == "Player" ? Visibility.Visible : Visibility.Collapsed;
         ManagerToolsTab.Visibility = _currentRole == "Manager" ? Visibility.Visible : Visibility.Collapsed;
         AddFavoriteButton.Visibility = _currentRole == "Player" ? Visibility.Visible : Visibility.Collapsed;
         ContentTabs.SelectedIndex = selectedTab;
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Search Players_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „חפש”. טוענת שחקנים לפי השם והעמדה שנבחרו.</summary>
     private async void SearchPlayers_Click(object sender, RoutedEventArgs e) => await RefreshPublicPlayersAsync();
 
-    /// <summary>קוראת את שם השחקן והעמדה משדות המסך, שולחת אותם לשרת ומציגה את הרשומות שחזרו. אם אי אפשר להגיע ל־WCF, היא מציגה הודעה.</summary>
-    /// <returns>משימה שמסתיימת אחרי עדכון הרשימה או אחרי הצגת שגיאה.</returns>
+    /// <summary>קוראת את השם והעמדה מהמסך, שולחת לשרת ומציגה את השחקנים שחזרו.</summary>
     private async Task RefreshPublicPlayersAsync()
     {
         try
         {
+            // Tag הוא הערך באנגלית שנשלח לשרת, למשל Goalkeeper. המשתמש רואה את המילה בעברית.
             var position = (PlayerPositionFilter.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? string.Empty;
             // await מאפשר לחלון להמשיך להגיב בזמן שהשרת מחפש. לאחר התשובה הרשימה מתעדכנת ב־WPF.
             var result = await _serviceClient.GetPlayersAsync(PlayerSearchTextBox.Text, position);
@@ -221,8 +221,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>מבצעת את שלב המערכת Refresh Public Teams Async באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה. בגוף הפעולה: מטפלת בשגיאה לפי בלוק catch שבגוף הפעולה. נקראת בקוד מתוך Show Teams_Click.</summary>
-    /// <returns>משימה אסינכרונית שמסתיימת כשהפעולה והשירות שאליו פנתה מסתיימים.</returns>
+    /// <summary>מביאה את הקבוצות מהשרת ומציגה אותן ברשימה.</summary>
     private async Task RefreshPublicTeamsAsync()
     {
         try
@@ -238,9 +237,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Public Teams List_Selection Changed ומחברת בין פעולת המשתמש לבין הטיפול במסך. בגוף הפעולה: מטפלת בשגיאה לפי בלוק catch שבגוף הפעולה.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>בחירת קבוצה ברשימה. מביאה מהשרת את השחקנים של הקבוצה ומציגה אותם לצידה.</summary>
     private async void PublicTeamsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (PublicTeamsList.SelectedItem is not TeamDto team)
@@ -261,17 +258,13 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Public Players List_Selection Changed ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>בחירת שחקן ברשימה. מפעילה את הכפתור „הוסף למועדפים”, רק לשחקן מחובר.</summary>
     private void PublicPlayersList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         AddFavoriteButton.IsEnabled = _currentRole == "Player" && PublicPlayersList.SelectedItem is PlayerDto;
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Add Favorite_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „הוסף למועדפים”. שולחת לשרת את השחקן שנבחר.</summary>
     private async void AddFavorite_Click(object sender, RoutedEventArgs e)
     {
         if (_currentRole != "Player" || PublicPlayersList.SelectedItem is not PlayerDto player)
@@ -281,12 +274,11 @@ public partial class MainWindow : Window
 
         var token = _sessionToken;
         var result = await _favorites.AddAsync(token, player);
+        // מציגים את ההודעה רק אם אותו משתמש עדיין מחובר.
         if (token == _sessionToken) ContentMessageText.Text = result.Message;
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Remove Favorite_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „הסר מהמועדפים”. מוחקת את השחקן מהמועדפים וטוענת את הרשימה מחדש.</summary>
     private async void RemoveFavorite_Click(object sender, RoutedEventArgs e)
     {
         if (_currentRole != "Player" || FavoritesList.SelectedItem is not PlayerDto player)
@@ -305,13 +297,10 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Refresh Favorites_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „רענן מועדפים”.</summary>
     private async void RefreshFavorites_Click(object sender, RoutedEventArgs e) => await RefreshFavoritesAsync();
 
-    /// <summary>מבצעת את שלב המערכת Refresh Favorites Async באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה. בגוף הפעולה: מטפלת בשגיאה לפי בלוק catch שבגוף הפעולה. נקראת בקוד מתוך Remove Favorite_Click, Refresh Favorites_Click.</summary>
-    /// <returns>משימה אסינכרונית שמסתיימת כשהפעולה והשירות שאליו פנתה מסתיימים.</returns>
+    /// <summary>מביאה מהשרת את המועדפים של המשתמש ומציגה אותם.</summary>
     private async Task RefreshFavoritesAsync()
     {
         var token = _sessionToken;
@@ -321,11 +310,10 @@ public partial class MainWindow : Window
         ContentMessageText.Text = result.Message;
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Content Tabs_Selection Changed ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>מעבר בין הלשוניות. כשנכנסים למועדפים או לניהול מאמן, הנתונים נטענים מחדש.</summary>
     private async void ContentTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        // גם בחירה ברשימה שבתוך הלשונית מפעילה את האירוע הזה, ולכן בודקים שהלשונית עצמה התחלפה.
         if (!IsLoaded || !ReferenceEquals(e.Source, ContentTabs))
         {
             return;
@@ -341,8 +329,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>מבצעת את שלב המערכת Refresh Manager Content Async באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה. בגוף הפעולה: מטפלת בשגיאה לפי בלוק catch שבגוף הפעולה. נקראת בקוד מתוך Content Tabs_Selection Changed, Save Player_Click.</summary>
-    /// <returns>משימה אסינכרונית שמסתיימת כשהפעולה והשירות שאליו פנתה מסתיימים.</returns>
+    /// <summary>טוענת למאמן את השחקנים והקבוצות לכל רשימות הניהול.</summary>
     private async Task RefreshManagerContentAsync()
     {
         try
@@ -362,9 +349,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Manager Players List_Selection Changed ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>המאמן בחר שחקן. הטופס מתמלא בפרטים שלו לעריכה.</summary>
     private void ManagerPlayersList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (ManagerPlayersList.SelectedItem is not PlayerDto player)
@@ -383,9 +368,7 @@ public partial class MainWindow : Window
         ManagerPlayerDefense.Text = player.Defense.ToString();
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Clear Player Form_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך. נקראת בקוד מתוך Save Player_Click, Delete Player_Click.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „נקה טופס”. מרוקנת את השדות כדי להוסיף שחקן חדש.</summary>
     private void ClearPlayerForm_Click(object sender, RoutedEventArgs e)
     {
         ManagerPlayersList.SelectedItem = null;
@@ -400,9 +383,7 @@ public partial class MainWindow : Window
         ManagerPlayerDefense.Clear();
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Save Player_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „שמור שחקן”. בודקת שהוקלדו מספרים, שולחת לשרת וטוענת את הרשימה מחדש.</summary>
     private async void SavePlayer_Click(object sender, RoutedEventArgs e)
     {
         if (!int.TryParse(ManagerPlayerAge.Text, out var age) ||
@@ -416,6 +397,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        // אם נבחר שחקן מעדכנים אותו. אם לא נבחר, נשלח מספר 0 והשרת מוסיף שחקן חדש.
         var selected = ManagerPlayersList.SelectedItem as PlayerDto;
         var result = await _serviceClient.SavePlayerAsync(_sessionToken, new PlayerDto
         {
@@ -438,9 +420,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Delete Player_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „מחק שחקן”. שואלת אם למחוק, ורק אחרי „כן” שולחת לשרת.</summary>
     private async void DeletePlayer_Click(object sender, RoutedEventArgs e)
     {
         if (ManagerPlayersList.SelectedItem is not PlayerDto player)
@@ -464,9 +444,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Manager Teams List_Selection Changed ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>המאמן בחר קבוצה. הטופס מתמלא והסגל שלה נטען.</summary>
     private void ManagerTeamsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (ManagerTeamsList.SelectedItem is not TeamDto team)
@@ -482,9 +460,8 @@ public partial class MainWindow : Window
         _ = RefreshManagerRosterAsync(team.TeamId);
     }
 
-    /// <summary>מבצעת את שלב המערכת Refresh Manager Roster Async באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה. בגוף הפעולה: מטפלת בשגיאה לפי בלוק catch שבגוף הפעולה. נקראת בקוד מתוך Manager Teams List_Selection Changed, Add Roster Player_Click.</summary>
-    /// <param name="teamId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <returns>משימה אסינכרונית שמסתיימת כשהפעולה והשירות שאליו פנתה מסתיימים.</returns>
+    /// <summary>מביאה את הסגל של קבוצה אחת ומציגה אותו למאמן.</summary>
+    /// <param name="teamId">מספר הקבוצה.</param>
     private async Task RefreshManagerRosterAsync(int teamId)
     {
         try
@@ -498,9 +475,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Clear Team Form_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך. נקראת בקוד מתוך Save Team_Click, Delete Team_Click.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „נקה טופס” של הקבוצה.</summary>
     private void ClearTeamForm_Click(object sender, RoutedEventArgs e)
     {
         ManagerTeamsList.SelectedItem = null;
@@ -511,9 +486,7 @@ public partial class MainWindow : Window
         ManagerRosterList.ItemsSource = null;
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Save Team_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „שמור קבוצה”. בודקת שהתקציב הוא מספר ושולחת לשרת.</summary>
     private async void SaveTeam_Click(object sender, RoutedEventArgs e)
     {
         if (!decimal.TryParse(ManagerTeamBudget.Text, out var budget))
@@ -539,9 +512,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Delete Team_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „מחק קבוצה”. שואלת אם למחוק ואז שולחת לשרת.</summary>
     private async void DeleteTeam_Click(object sender, RoutedEventArgs e)
     {
         if (ManagerTeamsList.SelectedItem is not TeamDto team)
@@ -565,9 +536,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Add Roster Player_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „הוסף לסגל”. מחברת בין השחקן לקבוצה בטבלת הקשר TeamPlayers.</summary>
     private async void AddRosterPlayer_Click(object sender, RoutedEventArgs e)
     {
         if (ManagerTeamsList.SelectedItem is not TeamDto team || RosterPlayerPicker.SelectedItem is not PlayerDto player)
@@ -581,9 +550,7 @@ public partial class MainWindow : Window
         await RefreshManagerRosterAsync(team.TeamId);
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Remove Roster Player_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „הסר מהסגל”. מוחקת את הקשר בין השחקן לקבוצה. השחקן עצמו נשאר במסד.</summary>
     private async void RemoveRosterPlayer_Click(object sender, RoutedEventArgs e)
     {
         if (ManagerTeamsList.SelectedItem is not TeamDto team || ManagerRosterList.SelectedItem is not PlayerDto player)
@@ -597,9 +564,7 @@ public partial class MainWindow : Window
         await RefreshManagerRosterAsync(team.TeamId);
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Show Matches_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „משחקים” בתפריט. משתמש מחובר מגיע לחלון המשחקים, ואורח רואה את משחקי הדוגמה.</summary>
     private void ShowMatches_Click(object sender, RoutedEventArgs e)
     {
         if (_currentRole is "Player" or "Manager")
@@ -608,9 +573,7 @@ public partial class MainWindow : Window
             ApplyMatchFilter("All");
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Show Lineups_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „הרכבים”. בוחרת משחק ומעבירה את המסך לאזור ההרכב.</summary>
     private void ShowLineups_Click(object sender, RoutedEventArgs e)
     {
         if (MatchesListBox.SelectedItem is null && MatchesListBox.Items.Count > 0)
@@ -622,9 +585,7 @@ public partial class MainWindow : Window
         SelectedHomeTeam.Focus();
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Match Filter_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „הכול”, „הסתיימו” או „בקרוב”. שלושת הכפתורים מפעילים אותה, וה־Tag אומר איזה נלחץ.</summary>
     private void MatchFilter_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: string filter })
@@ -633,8 +594,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>מבצעת את שלב המערכת Apply Match Filter באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה. נקראת בקוד מתוך Main Window, Show Matches_Click.</summary>
-    /// <param name="filter">טקסט שהפעולה משתמשת בו, כגון חיפוש, הודעה או ערך טופס.</param>
+    /// <summary>מסננת את משחקי האורח וצובעת את הכפתור שנבחר.</summary>
     private void ApplyMatchFilter(string filter)
     {
         SetMatchFilterAppearance(AllMatchesFilter, filter == "All");
@@ -648,9 +608,7 @@ public partial class MainWindow : Window
         NoMatchesText.Visibility = filtered.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    /// <summary>מבצעת את פעולת הנתונים Set Match Filter Appearance. בשרת נבדקים הנתונים וההרשאה לפי מימוש הפעולה. נקראת בקוד מתוך Apply Match Filter.</summary>
-    /// <param name="button">ערך מסוג Button שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="selected">דגל המציין אם המצב או הפעולה מופעלים.</param>
+    /// <summary>צובעת כפתור סינון: צהוב אם נבחר, כחול כהה אם לא.</summary>
     private static void SetMatchFilterAppearance(Button button, bool selected)
     {
         button.Background = selected
@@ -661,9 +619,7 @@ public partial class MainWindow : Window
             : new SolidColorBrush(Color.FromRgb(238, 243, 248));
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Matches List Box_Selection Changed ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>בחירת משחק ברשימת האורח. מעדכנת את הכותרת של אזור ההרכב.</summary>
     private void MatchesListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (MatchesListBox.SelectedItem is not GuestMatch selected)
@@ -675,18 +631,14 @@ public partial class MainWindow : Window
         SelectedMatchTitle.Text = $"{selected.HomeTeam} נגד {selected.AwayTeam} · הרכב להמחשה";
     }
 
-    /// <summary>מטפלת בהזדהות: שולחת פרטי כניסה לבדיקה בשירות ומחזירה את תוצאת ההתחברות.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>כל הקלדה בשם המשתמש. בודקת שוב את טופס הכניסה.</summary>
     private void LoginInput_Changed(object sender, TextChangedEventArgs e)
     {
         _authentication.LoginUsernameTouched = true;
         UpdateLoginValidation();
     }
 
-    /// <summary>מטפלת בהזדהות: שולחת פרטי כניסה לבדיקה בשירות ומחזירה את תוצאת ההתחברות.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>הקלדה בתיבת הסיסמה המוסתרת. מעתיקה את הסיסמה לתיבה הגלויה ובודקת את הטופס.</summary>
     private void LoginPassword_Changed(object sender, RoutedEventArgs e)
     {
         if (_syncingLoginPassword)
@@ -701,9 +653,7 @@ public partial class MainWindow : Window
         UpdateLoginValidation();
     }
 
-    /// <summary>מטפלת בהזדהות: שולחת פרטי כניסה לבדיקה בשירות ומחזירה את תוצאת ההתחברות.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>הקלדה בתיבה הגלויה. מעתיקה את הסיסמה לתיבה המוסתרת.</summary>
     private void LoginPasswordText_Changed(object sender, TextChangedEventArgs e)
     {
         if (_syncingLoginPassword)
@@ -718,9 +668,7 @@ public partial class MainWindow : Window
         UpdateLoginValidation();
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Login Show Password_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על כפתור העין. מחליפה בין סיסמה מוסתרת לסיסמה גלויה.</summary>
     private void LoginShowPassword_Click(object sender, RoutedEventArgs e)
     {
         var show = LoginShowPasswordButton.IsChecked == true;
@@ -737,18 +685,14 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>מבצעת את שלב המערכת Registration Input_Changed באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>כל הקלדה בשם המשתמש בהרשמה. בודקת שוב את הטופס.</summary>
     private void RegistrationInput_Changed(object sender, TextChangedEventArgs e)
     {
         _authentication.RegisterUsernameTouched = true;
         UpdateRegistrationValidation();
     }
 
-    /// <summary>מבצעת את שלב המערכת Register Password_Changed באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>הקלדה בסיסמה המוסתרת בהרשמה. מעתיקה לתיבה הגלויה.</summary>
     private void RegisterPassword_Changed(object sender, RoutedEventArgs e)
     {
         if (_syncingRegisterPassword)
@@ -763,9 +707,7 @@ public partial class MainWindow : Window
         UpdateRegistrationValidation();
     }
 
-    /// <summary>מבצעת את שלב המערכת Register Password Text_Changed באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>הקלדה בסיסמה הגלויה בהרשמה. מעתיקה לתיבה המוסתרת.</summary>
     private void RegisterPasswordText_Changed(object sender, TextChangedEventArgs e)
     {
         if (_syncingRegisterPassword)
@@ -780,9 +722,7 @@ public partial class MainWindow : Window
         UpdateRegistrationValidation();
     }
 
-    /// <summary>מבצעת את שלב המערכת Register Confirm Password_Changed באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>הקלדה באישור הסיסמה המוסתר. מעתיקה לתיבה הגלויה.</summary>
     private void RegisterConfirmPassword_Changed(object sender, RoutedEventArgs e)
     {
         if (_syncingRegisterConfirmation)
@@ -797,9 +737,7 @@ public partial class MainWindow : Window
         UpdateRegistrationValidation();
     }
 
-    /// <summary>מבצעת את שלב המערכת Register Confirm Password Text_Changed באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>הקלדה באישור הסיסמה הגלוי. מעתיקה לתיבה המוסתרת.</summary>
     private void RegisterConfirmPasswordText_Changed(object sender, TextChangedEventArgs e)
     {
         if (_syncingRegisterConfirmation)
@@ -814,9 +752,7 @@ public partial class MainWindow : Window
         UpdateRegistrationValidation();
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Register Show Password_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>כפתור העין של הסיסמה בהרשמה.</summary>
     private void RegisterShowPassword_Click(object sender, RoutedEventArgs e)
     {
         var show = RegisterShowPasswordButton.IsChecked == true;
@@ -833,9 +769,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Register Show Confirm_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>כפתור העין של אישור הסיסמה.</summary>
     private void RegisterShowConfirm_Click(object sender, RoutedEventArgs e)
     {
         var show = RegisterShowConfirmButton.IsChecked == true;
@@ -852,7 +786,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>קוראת ל־AuthenticationViewModel לבדוק שם משתמש וסיסמה שהוקלדו, מציגה הודעה ומפעילה או מכבה את כפתור הכניסה. זו בדיקת קלט מקומית בלבד; אימות החשבון נעשה ב־WCF.</summary>
+    /// <summary>בודקת את טופס הכניסה. הכפתור „התחבר” נדלק רק כשהכול תקין.</summary>
     private void UpdateLoginValidation()
     {
         var validation = _authentication.EvaluateLogin(LoginUsernameTextBox.Text, LoginPassword);
@@ -860,7 +794,7 @@ public partial class MainWindow : Window
         LoginButton.IsEnabled = validation.CanSubmit;
     }
 
-    /// <summary>מעבירה שם משתמש, סיסמה ואישור ל־AuthenticationViewModel, מציגה רמזים ליד השדות ומאפשרת שליחה רק כשהנתונים המקומיים תקינים. השירות בודק אותם שוב לפני שמירת חשבון.</summary>
+    /// <summary>בודקת את טופס ההרשמה, מציגה הערה ליד כל שדה ומדליקה את הכפתור רק כשהכול תקין.</summary>
     private void UpdateRegistrationValidation()
     {
         var validation = _authentication.EvaluateRegistration(
@@ -873,18 +807,16 @@ public partial class MainWindow : Window
         RegisterButton.IsEnabled = validation.CanSubmit;
     }
 
-    /// <summary>מבצעת את פעולת הנתונים Set Registration Hint. בשרת נבדקים הנתונים וההרשאה לפי מימוש הפעולה. נקראת בקוד מתוך Update Registration Validation.</summary>
-    /// <param name="hint">ערך מסוג TextBlock שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="message">טקסט שהפעולה משתמשת בו, כגון חיפוש, הודעה או ערך טופס.</param>
+    /// <summary>מציגה הערה ליד שדה, או מסתירה אותה אם אין שגיאה.</summary>
     private static void SetRegistrationHint(TextBlock hint, string? message)
     {
         hint.Text = message ?? string.Empty;
         hint.Visibility = string.IsNullOrEmpty(message) ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    /// <summary>שולחת שם משתמש וסיסמה ל־WCF. השירות בודק תקינות, מגבב את הסיסמה ושומר את החשבון. התשובה מוצגת למשתמש; הצלחה ממלאת את שם הכניסה ומעבירה ללשונית ההתחברות.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „יצירת חשבון”.
+    /// 1. שולחת שם וסיסמה לשרת. 2. השרת בודק, הופך את הסיסמה ל־Hash (קוד שאי אפשר להחזיר ממנו את הסיסמה) ושומר בטבלת Users. 3.
+    /// אם הצליח, עוברים ללשונית הכניסה.</summary>
     private async void Register_Click(object sender, RoutedEventArgs e)
     {
         RegisterButton.IsEnabled = false;
@@ -915,9 +847,8 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>שולחת פרטי כניסה ל־WCF, שומרת את Session שחזר בהצלחה ומעדכנת את הדשבורד לפי Role שהשרת החזיר. השירות מאמת PasswordHash; הסתרת כרטיסיות אינה תחליף לבדיקת ההרשאה בשרת. שגיאות מוצגות במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „התחבר”.
+    /// 1. שולחת שם וסיסמה לשרת. 2. השרת בודק ומחזיר אסימון ותפקיד. 3. החלון שומר אותם ומציג דשבורד לפי התפקיד.</summary>
     private async void Login_Click(object sender, RoutedEventArgs e)
     {
         LoginButton.IsEnabled = false;
@@ -946,6 +877,7 @@ public partial class MainWindow : Window
                 "Manager" => "התחברת כמאמן. השתמש בניווט כדי לנהל שחקנים, קבוצות וסגלים.",
                 _ => "התחברת כשחקן. אפשר לעיין בשחקנים, בקבוצות ולשמור מועדפים."
             };
+            // מכאן קובעים אילו כפתורים כל תפקיד רואה. מי שינסה לעקוף את זה ייחסם בשרת.
             AdminPanel.Visibility = _currentRole == "Admin" ? Visibility.Visible : Visibility.Collapsed;
             AdminCardsPanel.Visibility = _currentRole == "Admin" ? Visibility.Visible : Visibility.Collapsed;
             OpenMatchesButton.Visibility = _currentRole is "Player" or "Manager" ? Visibility.Visible : Visibility.Collapsed;
@@ -966,6 +898,7 @@ public partial class MainWindow : Window
             ManagerToolsTab.Visibility = _currentRole == "Manager" ? Visibility.Visible : Visibility.Collapsed;
             AddFavoriteButton.Visibility = _currentRole == "Player" ? Visibility.Visible : Visibility.Collapsed;
 
+            // לאדמין טוענים מיד את רשימת החשבונות.
             if (_currentRole == "Admin")
             {
                 await RefreshManagedUsersAsync();
@@ -981,9 +914,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>מבקשת מהשירות לבטל את האסימון, מנקה את Session ואת נתוני המסכים ומחזירה את החלון למצב אורח. אם השירות אינו זמין, מצב הלקוח עדיין מתנקה.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „התנתק”. מבטלת את האסימון בשרת, מוחקת את הפרטים מהזיכרון וחוזרת לבית האורח.</summary>
     private async void Logout_Click(object sender, RoutedEventArgs e)
     {
         try
@@ -998,6 +929,7 @@ public partial class MainWindow : Window
             // אם WCF הופעל מחדש, גם ה־Session שבשרת כבר אינו קיים.
         }
 
+        // מנקים הכול, כדי שהמשתמש הבא לא יראה נתונים של הקודם.
         _session.Clear();
         OpenMatchesButton.Visibility = Visibility.Collapsed;
         OpenCycle4Button.Visibility = Visibility.Collapsed;
@@ -1026,14 +958,10 @@ public partial class MainWindow : Window
         UpdateLoginValidation();
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Refresh Users_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>האדמין לחץ „רענן רשימה”.</summary>
     private async void RefreshUsers_Click(object sender, RoutedEventArgs e) => await RefreshManagedUsersAsync();
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Admin Card Users_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>כרטיס „ניהול משתמשים”. טוענת את כל החשבונות.</summary>
     private async void AdminCardUsers_Click(object sender, RoutedEventArgs e)
     {
         AdminPanel.Header = "ניהול משתמשים";
@@ -1041,9 +969,7 @@ public partial class MainWindow : Window
         AdminMessageText.Text = "ניהול חשבונות פעיל: יצירה, שינוי תפקיד, חסימה ומחיקה.";
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Admin Card Control_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>כרטיס „בקרה”. מציגה רק חשבונות חסומים.</summary>
     private async void AdminCardControl_Click(object sender, RoutedEventArgs e)
     {
         AdminPanel.Header = "בקרה על חשבונות";
@@ -1052,9 +978,7 @@ public partial class MainWindow : Window
         AdminMessageText.Text = $"חשבונות חסומים: {_cachedManagedUsers.Count(user => user.IsBlocked)}. בחר חשבון כדי לבטל חסימה.";
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Admin Card Stats_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>כרטיס „סטטיסטיקות”. סופרת כמה חשבונות יש מכל תפקיד.</summary>
     private async void AdminCardStats_Click(object sender, RoutedEventArgs e)
     {
         AdminPanel.Header = "סטטיסטיקת חשבונות";
@@ -1067,9 +991,7 @@ public partial class MainWindow : Window
         AdminMessageText.Text = $"סה״כ {_cachedManagedUsers.Count} חשבונות · פעילים {active} · שחקנים {players} · מאמנים {managers} · מנהלי מערכת {admins}.";
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Admin Card Communication_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>כרטיס „תקשורת”. מציג רק את רשימת המשתמשים. אין במערכת שליחת הודעות.</summary>
     private async void AdminCardCommunication_Click(object sender, RoutedEventArgs e)
     {
         AdminPanel.Header = "ספר משתמשים · תקשורת";
@@ -1078,8 +1000,7 @@ public partial class MainWindow : Window
         AdminMessageText.Text = "רשימת החשבונות נטענת מטבלת Users. במסד אין כתובות דוא״ל או הודעות, לכן לא מוצגת שליחת הודעות מדומה.";
     }
 
-    /// <summary>מבצעת את שלב המערכת Refresh Managed Users Async באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה. בגוף הפעולה: מטפלת בשגיאה לפי בלוק catch שבגוף הפעולה. נקראת בקוד מתוך Login_Click, Refresh Users_Click.</summary>
-    /// <returns>משימה אסינכרונית שמסתיימת כשהפעולה והשירות שאליו פנתה מסתיימים.</returns>
+    /// <summary>מביאה מהשרת את כל החשבונות ומעדכנת את המספרים בכרטיסים.</summary>
     private async Task RefreshManagedUsersAsync()
     {
         try
@@ -1099,9 +1020,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Admin Users List_Selection Changed ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>האדמין בחר חשבון. מציגה את התפקיד שלו ומפעילה את כפתורי הפעולה.</summary>
     private void AdminUsersList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (AdminUsersList.SelectedItem is not ManagedUserDto selected)
@@ -1121,9 +1040,7 @@ public partial class MainWindow : Window
         DeleteManagedUserButton.IsEnabled = true;
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Admin Role Combo Box_Selection Changed ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>האדמין בחר תפקיד אחר ברשימה. מפעילה את הכפתור „עדכן תפקיד”.</summary>
     private void AdminRoleComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (ChangeRoleButton is null || AdminUsersList is null || sender is not ComboBox roleComboBox)
@@ -1136,9 +1053,7 @@ public partial class MainWindow : Window
             roleComboBox.SelectedItem is ComboBoxItem;
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Change Role_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „עדכן תפקיד”. שולחת לשרת את התפקיד החדש.</summary>
     private async void ChangeRole_Click(object sender, RoutedEventArgs e)
     {
         if (AdminUsersList.SelectedItem is not ManagedUserDto selected ||
@@ -1158,9 +1073,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Block User_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „חסום משתמש” או „בטל חסימה”. שולחת לשרת את המצב ההפוך מהנוכחי.</summary>
     private async void BlockUser_Click(object sender, RoutedEventArgs e)
     {
         if (AdminUsersList.SelectedItem is not ManagedUserDto selected)
@@ -1179,17 +1092,13 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>מבצעת את שלב המערכת Admin Create Input_Changed באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>כל הקלדה בטופס החשבון החדש. בודקת אותו שוב.</summary>
     private void AdminCreateInput_Changed(object sender, RoutedEventArgs e) => UpdateAdminCreateValidation();
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Admin Create Role_Selection Changed ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>בחירת תפקיד לחשבון החדש. בודקת את הטופס שוב.</summary>
     private void AdminCreateRole_SelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateAdminCreateValidation();
 
-    /// <summary>מבצעת את פעולת הנתונים Update Admin Create Validation. בשרת נבדקים הנתונים וההרשאה לפי מימוש הפעולה. נקראת בקוד מתוך Admin Create Input_Changed, Admin Create Role_Selection Changed.</summary>
+    /// <summary>הכפתור „צור חשבון” נדלק רק כשהשם, הסיסמה והתפקיד תקינים.</summary>
     private void UpdateAdminCreateValidation()
     {
         if (CreateManagedUserButton is null || AdminNewRoleComboBox is null)
@@ -1205,9 +1114,7 @@ public partial class MainWindow : Window
             roleSelected;
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Create Managed User_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „צור חשבון”. שולחת לשרת חשבון חדש עם התפקיד שנבחר.</summary>
     private async void CreateManagedUser_Click(object sender, RoutedEventArgs e)
     {
         UpdateAdminCreateValidation();
@@ -1234,9 +1141,7 @@ public partial class MainWindow : Window
         UpdateAdminCreateValidation();
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Delete Managed User_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „מחק חשבון”. שואלת אם למחוק ואז שולחת לשרת.</summary>
     private async void DeleteManagedUser_Click(object sender, RoutedEventArgs e)
     {
         if (AdminUsersList.SelectedItem is not ManagedUserDto selected)
@@ -1264,9 +1169,8 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>מבצעת את שלב המערכת Role In Hebrew באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה. נקראת בקוד מתוך Login_Click.</summary>
-    /// <param name="role">סוג המשתמש או התפקיד המבוקש; השרת מאמת הרשאות לפי החשבון.</param>
-    /// <returns>מחרוזת שמייצגת את תוצאת הפעולה.</returns>
+    /// <summary>מתרגמת את שם התפקיד לעברית.</summary>
+    /// <param name="role">התפקיד: Player, Manager או Admin.</param>
     private static string RoleInHebrew(string role) => role switch
     {
         "Admin" => "מנהל מערכת",

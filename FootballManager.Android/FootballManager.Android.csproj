@@ -1,25 +1,36 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    מה הקובץ עושה: הגדרות האפליקציה: גרסה, שם, סוג החבילה והספריות.
+    התיקייה: FootballManager.Android = אפליקציית הטלפון, שנבנתה ב־.NET MAUI.
+    סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
+  -->
   <PropertyGroup>
+    <!-- האפליקציה נבנית ל־Android. .NET MAUI מאפשר לכתוב אפליקציית טלפון ב־C#. -->
     <TargetFramework>net9.0-android</TargetFramework>
     <OutputType>Exe</OutputType>
     <UseMaui>true</UseMaui>
     <SingleProject>true</SingleProject>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- השם שמופיע מתחת לאייקון בטלפון. -->
     <ApplicationTitle>FootballManager</ApplicationTitle>
+    <!-- השם הייחודי של האפליקציה במערכת Android. -->
     <ApplicationId>il.school.footballmanager</ApplicationId>
     <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
     <ApplicationVersion>1</ApplicationVersion>
+    <!-- גרסת ה־Android הנמוכה ביותר שנתמכת (23 = Android 6). -->
     <SupportedOSPlatformVersion>23.0</SupportedOSPlatformVersion>
     <AndroidPackageFormats>apk</AndroidPackageFormats>
-    <!-- ה־APK כולל את האסמבליז גם כשהוא מותקן עם adb מחוץ לסביבת הפיתוח. -->
+    <!-- כל הקוד נכנס לקובץ ה־APK, כדי שאפשר יהיה להתקין אותו גם בלי Visual Studio. -->
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
   </PropertyGroup>
   <ItemGroup>
+    <!-- הספרייה של פקדי MAUI, וחיבור לפרויקט Contracts. -->
     <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
     <ProjectReference Include="..\FootballManager.Contracts\FootballManager.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- מכניס לאפליקציה את קובצי workspace של האתר. -->
     <MauiAsset Include="..\FootballManager.Web\workspace.*" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

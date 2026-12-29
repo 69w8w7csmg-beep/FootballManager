@@ -1,8 +1,9 @@
 <!--
-מטרה: מציג העברות וסטטיסטיקות בסבב 4 ב־WPF.
-מי משתמש: MainWindow ומאמן מחובר.
-פעולות: טפסים, רשימות ופקודות שמירה.
-תלויות: Cycle4ContentViewModel דרך Binding.
+  מה הקובץ עושה: העיצוב של חלון ההעברות והסטטיסטיקות. מוצג רק למאמן.
+  התיקייה: Views = המסכים שהמשתמש רואה. לכל מסך יש קובץ xaml לעיצוב וקובץ xaml.cs לקוד.
+  זוג קבצים: Cycle4Window.xaml הוא העיצוב, Cycle4Window.xaml.cs הוא הקוד. הנתונים והפקודות נמצאים ב־Cycle4ContentViewModel.
+  Binding = חיבור לנתון ב־ViewModel. Command = כפתור שמפעיל פקודה ב־ViewModel, בלי קוד בחלון.
+  סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 -->
 <!-- שכבה: View של WPF. -->
 <!-- משתמשים: Cycle4Window.xaml.cs ו־Cycle4ContentViewModel. -->
@@ -14,11 +15,13 @@
         Width="1040" Height="710" MinWidth="850" MinHeight="610"
         WindowStartupLocation="CenterOwner" FlowDirection="RightToLeft" Language="he-IL"
         FontFamily="Segoe UI" FontSize="14" Background="#0B1421" Foreground="#F3F6FA">
+    <!-- עיצובים משותפים לחלון. -->
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/FootballManager.WPF;component/Resources/FootballManagerTheme.xaml"/>
             </ResourceDictionary.MergedDictionaries>
+            <!-- עיצוב לכל הכפתורים בחלון. -->
             <Style x:Key="ActionButton" TargetType="Button">
                 <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
                 <Setter Property="Background" Value="#20354C"/>
@@ -40,6 +43,7 @@
                     </Setter.Value>
                 </Setter>
             </Style>
+            <!-- עיצוב לכותרת הקטנה שמעל שדה. -->
             <Style x:Key="FieldLabel" TargetType="TextBlock">
                 <Setter Property="Foreground" Value="#C6D2DF"/>
                 <Setter Property="FontSize" Value="12"/>
@@ -59,6 +63,7 @@
             </Style>
         </ResourceDictionary>
     </Window.Resources>
+    <!-- שלוש שורות: כותרת, לשוניות והודעה. -->
     <Grid Margin="20,14">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -66,6 +71,7 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <DockPanel Margin="0,0,0,10">
+            <!-- כפתור (Button) בשם CloseCycle4Button. סוגר את החלון וחוזר ל־MainWindow. לחיצה מפעילה את Close_Click. -->
             <Button x:Name="CloseCycle4Button" Content="חזרה" DockPanel.Dock="Left"
                     Style="{StaticResource ActionButton}" Click="Close_Click"/>
             <StackPanel>
@@ -73,15 +79,16 @@
                 <TextBlock Text="{Binding AccountLabel}" Foreground="#A4C6DB" Margin="0,1,0,0"/>
             </StackPanel>
         </DockPanel>
-        <!-- שתי הכרטיסיות משתמשות באותו DataContext; הרשימות והפקודות מגיעות מה־ViewModel. -->
+        <!-- אזור לשוניות (TabControl) בשם Cycle4Tabs. שתי לשוניות: העברות וסטטיסטיקות. -->
         <TabControl x:Name="Cycle4Tabs" Grid.Row="1" Background="#101F30" Foreground="#F3F6FA">
-            <!-- העברות: הרשימה והטופס קשורים לפקודות ולשדות ב־Cycle4ContentViewModel. -->
+            <!-- לשונית (TabItem) בשם TransfersTab. העברות של שחקנים בין קבוצות. -->
             <TabItem x:Name="TransfersTab" Header="העברות">
                 <Grid Margin="12,10">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
+                    <!-- טבלה (DataGrid) בשם TransfersList. כל ההעברות. בחירת שורה ממלאת את הטופס שמתחת. -->
                     <DataGrid x:Name="TransfersList" ItemsSource="{Binding Transfers}" SelectedItem="{Binding SelectedTransfer, Mode=TwoWay}"
                               IsReadOnly="True" IsEnabled="{Binding Ready}" AutoGenerateColumns="False" SelectionMode="Single"
                               SelectionUnit="FullRow" CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"
@@ -97,9 +104,11 @@
                             <DataGridTextColumn Header="מחיר" Binding="{Binding Price, StringFormat={}{0:N0}}" Width="125"/>
                         </DataGrid.Columns>
                     </DataGrid>
+                    <!-- טופס ההעברה. -->
                     <Border Grid.Row="1" Background="#152639" CornerRadius="6" Padding="12,10" Margin="0,9,0,0">
                         <StackPanel IsEnabled="{Binding Ready}">
                             <DockPanel Margin="0,0,0,7">
+                                <!-- כפתור (Button) בשם NewTransferButton. מרוקן את הטופס להעברה חדשה. לחיצה מפעילה את הפקודה NewTransfer שב־ViewModel. -->
                                 <Button x:Name="NewTransferButton" Content="העברה חדשה" Command="{Binding NewTransfer}"
                                         DockPanel.Dock="Left" Style="{StaticResource ActionButton}"/>
                                 <TextBlock Text="{Binding TransferEditorTitle}" FontSize="17" FontWeight="SemiBold"/>
@@ -111,38 +120,46 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel>
                                     <TextBlock Text="שחקן" Style="{StaticResource FieldLabel}"/>
+                                    <!-- רשימה נפתחת (ComboBox) בשם TransferPlayerInput. השחקן שעובר. -->
                                     <ComboBox x:Name="TransferPlayerInput" ItemsSource="{Binding Players}" SelectedValuePath="PlayerId"
                                               SelectedValue="{Binding TransferPlayerId}" AutomationProperties.Name="שחקן בהעברה"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Margin="6,0,0,0">
                                     <TextBlock Text="מקבוצה" Style="{StaticResource FieldLabel}"/>
+                                    <!-- רשימה נפתחת (ComboBox) בשם FromTeamInput. הקבוצה שהוא עוזב. -->
                                     <ComboBox x:Name="FromTeamInput" ItemsSource="{Binding Teams}" SelectedValuePath="TeamId"
                                               DisplayMemberPath="Name" SelectedValue="{Binding FromTeamId}"
                                               AutomationProperties.Name="קבוצת מקור"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="2" Margin="6,0,0,0">
                                     <TextBlock Text="לקבוצה" Style="{StaticResource FieldLabel}"/>
+                                    <!-- רשימה נפתחת (ComboBox) בשם ToTeamInput. הקבוצה שהוא עובר אליה. -->
                                     <ComboBox x:Name="ToTeamInput" ItemsSource="{Binding Teams}" SelectedValuePath="TeamId"
                                               DisplayMemberPath="Name" SelectedValue="{Binding ToTeamId}"
                                               AutomationProperties.Name="קבוצת יעד"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="3" Margin="6,0,0,0">
                                     <TextBlock Text="תאריך" Style="{StaticResource FieldLabel}"/>
+                                    <!-- בחירת תאריך (DatePicker) בשם TransferDateInput. תאריך ההעברה. -->
                                     <DatePicker x:Name="TransferDateInput" SelectedDate="{Binding TransferDate}"
                                                 AutomationProperties.Name="תאריך העברה"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="4" Margin="6,0,0,0">
                                     <TextBlock Text="מחיר" Style="{StaticResource FieldLabel}"/>
+                                    <!-- תיבת טקסט (TextBox) בשם TransferPriceInput. המחיר. -->
                                     <TextBox x:Name="TransferPriceInput" Text="{Binding Price, UpdateSourceTrigger=PropertyChanged}"
                                              AutomationProperties.Name="מחיר העברה"/>
                                 </StackPanel>
                             </Grid>
                             <StackPanel Orientation="Horizontal" Margin="0,9,0,0">
+                                <!-- כפתור (Button) בשם SaveTransferButton. שומר את ההעברה. לחיצה מפעילה את הפקודה SaveTransfer שב־ViewModel. -->
                                 <Button x:Name="SaveTransferButton" Content="שמירת העברה" Command="{Binding SaveTransfer}"
                                         Style="{StaticResource ActionButton}" Foreground="#102032"
                                         Background="{StaticResource AccentBrush}" FontWeight="SemiBold"/>
+                                <!-- כפתור (Button) בשם DeleteTransferButton. מוחק את ההעברה שנבחרה. לחיצה מפעילה את הפקודה DeleteTransfer שב־ViewModel. -->
                                 <Button x:Name="DeleteTransferButton" Content="מחיקת העברה" Command="{Binding DeleteTransfer}"
                                         Style="{StaticResource ActionButton}" Margin="8,0"/>
+                                <!-- כפתור (Button) בשם RefreshTransfersButton. טוען את ההעברות מחדש. לחיצה מפעילה את הפקודה RefreshTransfers שב־ViewModel. -->
                                 <Button x:Name="RefreshTransfersButton" Content="רענון" Command="{Binding RefreshTransfers}"
                                         Style="{StaticResource ActionButton}" Margin="8,0"/>
                             </StackPanel>
@@ -150,13 +167,14 @@
                     </Border>
                 </Grid>
             </TabItem>
-            <!-- סטטיסטיקות: בחירת שחקן ומשחק מתורגמת למזהים בחוזה. -->
+            <!-- לשונית (TabItem) בשם StatisticsTab. הנתונים של שחקן במשחק אחד. -->
             <TabItem x:Name="StatisticsTab" Header="סטטיסטיקות שחקנים">
                 <Grid Margin="12,10">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
+                    <!-- טבלה (DataGrid) בשם StatisticsList. כל הסטטיסטיקות. בחירת שורה ממלאת את הטופס שמתחת. -->
                     <DataGrid x:Name="StatisticsList" ItemsSource="{Binding Statistics}" SelectedItem="{Binding SelectedStatistic, Mode=TwoWay}"
                               IsReadOnly="True" IsEnabled="{Binding Ready}" AutoGenerateColumns="False" SelectionMode="Single"
                               SelectionUnit="FullRow" CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"
@@ -173,9 +191,11 @@
                             <DataGridTextColumn Header="דירוג" Binding="{Binding Rating}" Width="75"/>
                         </DataGrid.Columns>
                     </DataGrid>
+                    <!-- טופס הסטטיסטיקה. -->
                     <Border Grid.Row="1" Background="#152639" CornerRadius="6" Padding="12,10" Margin="0,9,0,0">
                         <StackPanel IsEnabled="{Binding Ready}">
                             <DockPanel Margin="0,0,0,7">
+                                <!-- כפתור (Button) בשם NewStatisticButton. מרוקן את הטופס לסטטיסטיקה חדשה. לחיצה מפעילה את הפקודה NewStatistic שב־ViewModel. -->
                                 <Button x:Name="NewStatisticButton" Content="סטטיסטיקה חדשה" Command="{Binding NewStatistic}"
                                         DockPanel.Dock="Left" Style="{StaticResource ActionButton}"/>
                                 <TextBlock Text="{Binding StatisticEditorTitle}" FontSize="17" FontWeight="SemiBold"/>
@@ -187,38 +207,47 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel>
                                     <TextBlock Text="שחקן" Style="{StaticResource FieldLabel}"/>
+                                    <!-- רשימה נפתחת (ComboBox) בשם StatisticPlayerInput. השחקן. -->
                                     <ComboBox x:Name="StatisticPlayerInput" ItemsSource="{Binding Players}" SelectedValuePath="PlayerId"
                                               SelectedValue="{Binding StatisticPlayerId}" AutomationProperties.Name="שחקן בסטטיסטיקה"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Margin="6,0,0,0">
                                     <TextBlock Text="משחק" Style="{StaticResource FieldLabel}"/>
+                                    <!-- רשימה נפתחת (ComboBox) בשם StatisticMatchInput. המשחק. -->
                                     <ComboBox x:Name="StatisticMatchInput" ItemsSource="{Binding MatchOptions}" SelectedValuePath="MatchId"
                                               DisplayMemberPath="Label" SelectedValue="{Binding StatisticMatchId}"
                                               AutomationProperties.Name="משחק בסטטיסטיקה"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="2" Margin="6,0,0,0">
                                     <TextBlock Text="שערים" Style="{StaticResource FieldLabel}"/>
+                                    <!-- תיבת טקסט (TextBox) בשם GoalsInput. שערים. -->
                                     <TextBox x:Name="GoalsInput" Text="{Binding Goals, UpdateSourceTrigger=PropertyChanged}"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="3" Margin="6,0,0,0">
                                     <TextBlock Text="בישולים" Style="{StaticResource FieldLabel}"/>
+                                    <!-- תיבת טקסט (TextBox) בשם AssistsInput. בישולים. -->
                                     <TextBox x:Name="AssistsInput" Text="{Binding Assists, UpdateSourceTrigger=PropertyChanged}"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="4" Margin="6,0,0,0">
                                     <TextBlock Text="דקות" Style="{StaticResource FieldLabel}"/>
+                                    <!-- תיבת טקסט (TextBox) בשם MinutesInput. דקות משחק. -->
                                     <TextBox x:Name="MinutesInput" Text="{Binding MinutesPlayed, UpdateSourceTrigger=PropertyChanged}"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="5" Margin="6,0,0,0">
                                     <TextBlock Text="דירוג" Style="{StaticResource FieldLabel}"/>
+                                    <!-- תיבת טקסט (TextBox) בשם RatingInput. דירוג. -->
                                     <TextBox x:Name="RatingInput" Text="{Binding Rating, UpdateSourceTrigger=PropertyChanged}"/>
                                 </StackPanel>
                             </Grid>
                             <StackPanel Orientation="Horizontal" Margin="0,9,0,0">
+                                <!-- כפתור (Button) בשם SaveStatisticButton. שומר את הסטטיסטיקה. לחיצה מפעילה את הפקודה SaveStatistic שב־ViewModel. -->
                                 <Button x:Name="SaveStatisticButton" Content="שמירת סטטיסטיקה" Command="{Binding SaveStatistic}"
                                         Style="{StaticResource ActionButton}" Foreground="#102032"
                                         Background="{StaticResource AccentBrush}" FontWeight="SemiBold"/>
+                                <!-- כפתור (Button) בשם DeleteStatisticButton. מוחק את הסטטיסטיקה שנבחרה. לחיצה מפעילה את הפקודה DeleteStatistic שב־ViewModel. -->
                                 <Button x:Name="DeleteStatisticButton" Content="מחיקת סטטיסטיקה" Command="{Binding DeleteStatistic}"
                                         Style="{StaticResource ActionButton}" Margin="8,0"/>
+                                <!-- כפתור (Button) בשם RefreshStatisticsButton. טוען את הסטטיסטיקות מחדש. לחיצה מפעילה את הפקודה RefreshStatistics שב־ViewModel. -->
                                 <Button x:Name="RefreshStatisticsButton" Content="רענון" Command="{Binding RefreshStatistics}"
                                         Style="{StaticResource ActionButton}" Margin="8,0"/>
                             </StackPanel>
@@ -228,6 +257,7 @@
             </TabItem>
         </TabControl>
         <Border Grid.Row="2" CornerRadius="4" Background="#112D32" Padding="10,6" Margin="0,9,0,0">
+            <!-- טקסט לתצוגה (TextBlock) בשם Cycle4Status. הודעות על טעינה, שמירה ושגיאות. -->
             <TextBlock x:Name="Cycle4Status" Text="{Binding Status}" Foreground="#D5EFEB"
                        TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
         </Border>

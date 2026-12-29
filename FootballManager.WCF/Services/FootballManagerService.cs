@@ -1,7 +1,9 @@
-// מטרה: מממש בשרת את החשבון, ניהול המשתמשים ותוכן סבב 2.
-// מי משתמש: CoreWCF ו־FootballManagerWebApi.
-// פעולות: Login, Register, GetManagedUsers, GetPlayers ופעולות המועדפים והסגלים.
-// תלויות: AccessUserRepository, AccessFootballRepository, LoginSessionStore ו־PasswordHasher.
+// מה הקובץ עושה: המחלקה הראשית של השרת: כאן הקוד של הפעולות שהלקוח מבקש.
+// התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
+// זה החלק הראשון: הרשמה, התחברות, ניהול חשבונות, שחקנים, קבוצות, סגלים ומועדפים.
+// המחלקה מחולקת לכמה קבצים (partial): Matches, CycleFour, AiChat, AiScout, FootballHub.
+// כל פעולה מוגנת עובדת באותו סדר: בודקים הרשאה, בודקים את הנתונים, ורק אז פונים למסד.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using CoreWCF;
 using CoreWCF.Channels;
 using System.Net;
@@ -12,30 +14,30 @@ using FootballManager.WCF.Data;
 
 namespace FootballManager.WCF.Services;
 
-/// <summary>מימוש חוזה SOAP/WCF בצד השרת. הוא מקבל DTOs מהלקוח, מאמת חשבונות ו־Session, בודק הרשאות ושולח פעולות למאגרי Access; שכבת WPF אינה פונה למסד.</summary>
+/// <summary>השרת עצמו. מממש את IFootballManagerService. PerCall אומר שנוצר אובייקט חדש לכל בקשה.</summary>
 [ServiceBehavior(InstanceContextMode = InstanceContextMode.PerCall)]
 public sealed partial class FootballManagerService : IFootballManagerService
 {
+    // מסד הנתונים.
     private readonly AccessDatabase _database;
+    // הפעולות על טבלת המשתמשים.
     private readonly AccessUserRepository _users;
+    // הפעולות על שחקנים, קבוצות, סגלים ומועדפים.
     private readonly AccessFootballRepository _football;
+    // הפעולות על משחקים.
     private readonly AccessMatchRepository _matches;
+    // הפעולות על העברות.
     private readonly AccessTransferRepository _transfers;
+    // הפעולות על סטטיסטיקות.
     private readonly AccessPlayerStatisticRepository _statistics;
+    // יוצר Hash מסיסמה ובודק סיסמה מול Hash.
     private readonly PasswordHasher<UserRecord> _passwordHasher;
+    // מי מחובר עכשיו.
     private readonly LoginSessionStore _sessions;
-    // ב־REST קוראים לשירות ישירות. המתאם משתמש בקוד של מופע הבקשה כדי להחזיר אותה חסימה גם באתר.
+    // קוד התשובה שיוחזר ללקוח: 200 = הצליח, 401 = לא מחובר, 403 = אין הרשאה.
     internal HttpStatusCode ResponseStatus { get; private set; } = HttpStatusCode.OK;
 
-    /// <summary>מבצעת את שלב המערכת Football Manager Service באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה.</summary>
-    /// <param name="database">ערך מסוג AccessDatabase שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="users">ערך מסוג AccessUserRepository שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="football">ערך מסוג AccessFootballRepository שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="matches">נתוני משחק או סטטיסטיקה המוצגים או נשמרים.</param>
-    /// <param name="transfers">נתוני העברת השחקן שעליהם פועלת הפעולה.</param>
-    /// <param name="statistics">נתוני משחק או סטטיסטיקה המוצגים או נשמרים.</param>
-    /// <param name="passwordHasher">סיסמה או גיבוב סיסמה, בהתאם לסוג הפרמטר ולשלב ההזדהות.</param>
-    /// <param name="sessions">ערך מסוג LoginSessionStore שהפעולה צריכה כדי לבצע את תפקידה.</param>
+    /// <summary>מקבלת את כל המחלקות שהיא צריכה. השרת מעביר אותן לבד, לפי הרישום ב־Program.cs.</summary>
     public FootballManagerService(
         AccessDatabase database,
         AccessUserRepository users,
@@ -63,7 +65,7 @@ public sealed partial class FootballManagerService : IFootballManagerService
         _feed = feed; _profiles = profiles; _plans = plans; _configuration = configuration;
     }
 
-    /// <summary>בודק אם השרת רץ ומסד Access מוכן לשימוש. זמין גם לאורח.</summary>
+    /// <summary>אומרת אם השרת והמסד מוכנים.</summary>
     /// <returns>שם היישום, מצב המסד והודעת השרת.</returns>
     public ServiceStatusDto GetServiceStatus()
     {
@@ -77,12 +79,13 @@ public sealed partial class FootballManagerService : IFootballManagerService
         };
     }
 
-    /// <summary>נקראת מחוזה WCF בעת הרשמה. היא מנקה ובודקת את שם המשתמש והסיסמה, יוצרת חשבון Player או Manager לפי בחירה מותרת, מגבבת את הסיסמה ב־PasswordHasher ושומרת דרך AccessUserRepository. שם כפול ושגיאת מסד מוחזרים כתשובה בלי ליצור חשבון.</summary>
-    /// <param name="request">בקשת HTTP או DTO לפי הפעולה.</param>
-    /// <returns>תוצאת הצלחה והודעה להצגה.</returns>
+    /// <summary>הרשמה. 1. בודקת שם וסיסמה. 2. מוודאת שהתפקיד הוא שחקן או מאמן, אף פעם לא אדמין. 3. הופכת את הסיסמה ל־Hash. 4. שומרת את
+    /// החשבון במסד.</summary>
+    /// <param name="request">הנתונים שנשלחו בבקשה.</param>
+    /// <returns>האם הפעולה הצליחה, והודעה להצגה.</returns>
     public OperationResultDto Register(RegisterRequestDto request)
     {
-        // השירות מאמת מחדש את הנתונים גם אם הלקוח כבר הציג בדיקת קלט.
+        // גם אם הלקוח בדק את הטופס, השרת בודק שוב. אפשר לעקוף בדיקה שנעשית רק בלקוח.
         var username = request?.Username?.Trim() ?? string.Empty;
         var usernameError = AccountRules.ValidateUsername(username);
         if (usernameError is not null)
@@ -96,7 +99,7 @@ public sealed partial class FootballManagerService : IFootballManagerService
             return Failure(passwordError);
         }
 
-        // סיסמה נשמרת כגיבוב, ולא כטקסט המקורי שנשלח מהמסך.
+        // כאן נחסם ניסיון להירשם כאדמין.
         if (request?.Role is not ("Player" or "Manager")) return Failure("הרשמה ציבורית מותרת לשחקן או למאמן בלבד.");
         var account = new UserRecord { Username = username, Role = request.Role };
         var passwordHash = _passwordHasher.HashPassword(account, request!.Password);
@@ -112,12 +115,14 @@ public sealed partial class FootballManagerService : IFootballManagerService
         }
     }
 
-    /// <summary>מחפשת חשבון לפי שם משתמש, מאמתת את הסיסמה מול PasswordHash ובודקת חסימה. בהצלחה יוצרת אסימון Session ומחזירה שם ותפקיד; פרטים שגויים או חשבון חסום אינם מקבלים אסימון.</summary>
-    /// <param name="request">בקשת HTTP או DTO לפי הפעולה.</param>
-    /// <returns>תוצאה ובה אסימון, שם ותפקיד בהצלחה, או הודעה על שגיאה.</returns>
+    /// <summary>התחברות. 1. מחפשת את המשתמש. 2. בודקת את הסיסמה מול ה־Hash. 3. בודקת שהחשבון לא חסום. 4. יוצרת אסימון ומחזירה אותו עם
+    /// התפקיד.</summary>
+    /// <param name="request">הנתונים שנשלחו בבקשה.</param>
+    /// <returns>אם הצליח: אסימון, שם ותפקיד. אם לא: הודעת שגיאה.</returns>
     public LoginResponseDto Login(LoginRequestDto request)
     {
         var username = request?.Username?.Trim() ?? string.Empty;
+        // אותה הודעה לשם שגוי ולסיסמה שגויה, כדי לא לגלות אילו שמות קיימים במערכת.
         var invalid = new LoginResponseDto { Succeeded = false, Message = "שם המשתמש או הסיסמה שגויים." };
 
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(request?.Password))
@@ -128,12 +133,14 @@ public sealed partial class FootballManagerService : IFootballManagerService
         // השוואת הסיסמה מתבצעת מול הגיבוב באמצעות PasswordHasher.
         var user = _users.FindByUsername(username);
         if (user is null ||
+            // לא מפענחים את ה־Hash. בודקים אם הסיסמה שהוקלדה מתאימה לו.
             _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request!.Password) ==
             PasswordVerificationResult.Failed)
         {
             return invalid;
         }
 
+        // חשבון חסום לא נכנס, גם עם סיסמה נכונה.
         if (user.IsBlocked)
         {
             return new LoginResponseDto { Succeeded = false, Message = "החשבון חסום. פנה למנהל המערכת." };
@@ -144,15 +151,15 @@ public sealed partial class FootballManagerService : IFootballManagerService
         {
             Succeeded = true,
             Message = "התחברת בהצלחה.",
+            // מכאן הלקוח שולח את האסימון בכל בקשה, ולא את הסיסמה.
             SessionToken = _sessions.Create(user.UserId),
             Username = user.Username,
             Role = user.Role
         };
     }
 
-    /// <summary>שולפת או מסננת את הנתונים המתוארים בשם Get Current Session ומחזירה את התוצאה לשכבה הקוראת. בגוף הפעולה: בודקת זהות והרשאות בשרת. נקראת בקוד מתוך Map Football Manager Web Api.</summary>
-    /// <param name="sessionToken">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
-    /// <returns>אובייקט תשובה או נתונים לשכבה הקוראת.</returns>
+    /// <summary>האתר שואל מי מחובר, למשל אחרי רענון של הדף.</summary>
+    /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
     public LoginResponseDto GetCurrentSession(string sessionToken)
     {
         if (!TryGetAuthenticatedUser(sessionToken, out var user))
@@ -170,18 +177,18 @@ public sealed partial class FootballManagerService : IFootballManagerService
         };
     }
 
-    /// <summary>מסיימת את ההפעלה המחוברת ומנקה את מצב המשתמש בצד הלקוח. נקראת בקוד מתוך Map Football Manager Web Api, Logout Async.</summary>
-    /// <param name="sessionToken">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
-    /// <returns>תוצאת הצלחה והודעה להצגה.</returns>
+    /// <summary>התנתקות: מוחקת את האסימון.</summary>
+    /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
+    /// <returns>האם הפעולה הצליחה, והודעה להצגה.</returns>
     public OperationResultDto Logout(string sessionToken)
     {
         _sessions.Remove(sessionToken);
         return Success("התנתקת.");
     }
 
-    /// <summary>קורא את רשימת המשתמשים עבור Admin. בלי התחברות השרת מחזיר 401 ולתפקיד אחר 403.</summary>
-    /// <param name="sessionToken">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
-    /// <returns>תוצאת שליפה ורשימת משתמשים בלי סיסמאות.</returns>
+    /// <summary>מחזירה את כל החשבונות למסך הניהול. לאדמין בלבד.</summary>
+    /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
+    /// <returns>רשימת החשבונות, בלי סיסמאות.</returns>
     public ManagedUsersResponseDto GetManagedUsers(string sessionToken)
     {
         if (!TryGetAdmin(sessionToken))
@@ -201,10 +208,10 @@ public sealed partial class FootballManagerService : IFootballManagerService
         };
     }
 
-    /// <summary>יוצר חשבון בתפקיד שבחר Admin. הסיסמה מגובבת בשרת. חסימה מחזירה 401 בלי כניסה או 403 לתפקיד אחר.</summary>
-    /// <param name="sessionToken">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
-    /// <param name="request">בקשת HTTP או DTO לפי הפעולה.</param>
-    /// <returns>תוצאת הצלחה והודעה להצגה.</returns>
+    /// <summary>האדמין יוצר חשבון. בודקת הרשאה, שם, סיסמה ותפקיד, ואז שומרת.</summary>
+    /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
+    /// <param name="request">הנתונים שנשלחו בבקשה.</param>
+    /// <returns>האם הפעולה הצליחה, והודעה להצגה.</returns>
     public OperationResultDto CreateManagedUser(string sessionToken, CreateManagedUserRequestDto request)
     {
         if (!TryGetAdmin(sessionToken))
@@ -245,10 +252,10 @@ public sealed partial class FootballManagerService : IFootballManagerService
         }
     }
 
-    /// <summary>מוחק חשבון לפי מזהה עבור Admin. השרת שומר על האדמין הפעיל האחרון ומחזיר 401 או 403 בדחיית גישה.</summary>
-    /// <param name="sessionToken">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
-    /// <param name="userId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <returns>תוצאת הצלחה והודעה להצגה.</returns>
+    /// <summary>האדמין מוחק חשבון.</summary>
+    /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
+    /// <param name="userId">מספר המשתמש.</param>
+    /// <returns>האם הפעולה הצליחה, והודעה להצגה.</returns>
     public OperationResultDto DeleteManagedUser(string sessionToken, int userId)
     {
         if (!TryGetAdmin(sessionToken))
@@ -262,6 +269,7 @@ public sealed partial class FootballManagerService : IFootballManagerService
             return Failure("המשתמש לא נמצא.");
         }
 
+        // לא מוחקים את האדמין האחרון, כי אז אף אחד לא יוכל לנהל את המערכת.
         if (target.Role == "Admin" && !target.IsBlocked && _users.CountActiveAdmins() <= 1)
         {
             return Failure("אי אפשר למחוק את המנהל הפעיל האחרון.");
@@ -272,11 +280,11 @@ public sealed partial class FootballManagerService : IFootballManagerService
             : Failure("לא הצלחתי למחוק את החשבון.");
     }
 
-    /// <summary>משנה תפקיד של חשבון עבור Admin. השרת בודק את התפקיד ואת מצב האדמין האחרון. גישה שנדחית מחזירה 401 או 403.</summary>
-    /// <param name="sessionToken">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
-    /// <param name="userId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <param name="role">סוג המשתמש או התפקיד המבוקש; השרת מאמת הרשאות לפי החשבון.</param>
-    /// <returns>תוצאת הצלחה והודעה להצגה.</returns>
+    /// <summary>האדמין משנה תפקיד. אי אפשר להוריד את האדמין האחרון.</summary>
+    /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
+    /// <param name="userId">מספר המשתמש.</param>
+    /// <param name="role">התפקיד: Player, Manager או Admin.</param>
+    /// <returns>האם הפעולה הצליחה, והודעה להצגה.</returns>
     public OperationResultDto UpdateUserRole(string sessionToken, int userId, string role)
     {
         if (!TryGetAdmin(sessionToken))
@@ -308,11 +316,11 @@ public sealed partial class FootballManagerService : IFootballManagerService
         return Success($"התפקיד של {target.Username} עודכן.");
     }
 
-    /// <summary>מעדכן חסימה עבור Admin. ללא אסימון מתקבל 401 ולתפקיד אחר 403.</summary>
-    /// <param name="sessionToken">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
-    /// <param name="userId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <param name="isBlocked">דגל המציין אם המצב או הפעולה מופעלים.</param>
-    /// <returns>תוצאת הצלחה והודעה להצגה.</returns>
+    /// <summary>האדמין חוסם או מבטל חסימה. אי אפשר לחסום את האדמין האחרון.</summary>
+    /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
+    /// <param name="userId">מספר המשתמש.</param>
+    /// <param name="isBlocked">true = לחסום. false = לבטל את החסימה.</param>
+    /// <returns>האם הפעולה הצליחה, והודעה להצגה.</returns>
     public OperationResultDto SetUserBlocked(string sessionToken, int userId, bool isBlocked)
     {
         if (!TryGetAdmin(sessionToken))
@@ -341,12 +349,12 @@ public sealed partial class FootballManagerService : IFootballManagerService
             : $"החסימה של {target.Username} בוטלה.");
     }
 
-    /// <summary>קורא את קטלוג השחקנים הציבורי לפי שם, עמדה וטווח דירוג.</summary>
+    /// <summary>מחזירה שחקנים לפי הסינון. פתוחה גם לאורח. בודקת קודם שטווח הדירוג הגיוני.</summary>
     /// <param name="searchText">שם או חלק משם לחיפוש.</param>
     /// <param name="position">עמדה לסינון, או מחרוזת ריקה לכל העמדות.</param>
     /// <param name="minimumRating">הדירוג הנמוך ביותר במסנן.</param>
     /// <param name="maximumRating">הדירוג הגבוה ביותר במסנן.</param>
-    /// <returns>תוצאת שליפה ורשימת שחקנים כאשר הבקשה הצליחה.</returns>
+    /// <returns>רשימת השחקנים, או הודעת שגיאה.</returns>
     public PlayersResponseDto GetPlayers(string searchText, string position, int minimumRating, int maximumRating)
     {
         // הרשימה ציבורית. בדיקת טווח הדירוג נשארת בשרת כדי שכל שלושת הלקוחות יקבלו אותה תשובה.
@@ -363,8 +371,8 @@ public sealed partial class FootballManagerService : IFootballManagerService
         };
     }
 
-    /// <summary>קורא את הקבוצות הציבוריות מ־Access דרך השירות.</summary>
-    /// <returns>תוצאת שליפה ורשימת קבוצות כאשר הבקשה הצליחה.</returns>
+    /// <summary>מחזירה את כל הקבוצות. פתוחה גם לאורח.</summary>
+    /// <returns>רשימת הקבוצות, או הודעת שגיאה.</returns>
     public TeamsResponseDto GetTeams() => new()
     {
         Succeeded = true,
@@ -372,9 +380,9 @@ public sealed partial class FootballManagerService : IFootballManagerService
         Teams = _football.GetTeams().ToList()
     };
 
-    /// <summary>קורא את השחקנים המשויכים לקבוצה לפי מזהה קבוצה.</summary>
-    /// <param name="teamId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <returns>תוצאת שליפה ורשימת שחקנים כאשר הבקשה הצליחה.</returns>
+    /// <summary>מחזירה את הסגל של קבוצה אחת. פתוחה גם לאורח.</summary>
+    /// <param name="teamId">מספר הקבוצה.</param>
+    /// <returns>רשימת השחקנים, או הודעת שגיאה.</returns>
     public PlayersResponseDto GetTeamRoster(int teamId)
     {
         if (teamId <= 0)
@@ -390,9 +398,9 @@ public sealed partial class FootballManagerService : IFootballManagerService
         };
     }
 
-    /// <summary>קורא רק את המועדפים של Player שמזוהה באסימון. בלי התחברות מתקבל 401 ולתפקיד אחר 403.</summary>
-    /// <param name="sessionToken">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
-    /// <returns>תוצאת שליפה ורשימת שחקנים כאשר הבקשה הצליחה.</returns>
+    /// <summary>מחזירה את המועדפים. המשתמש נקבע לפי האסימון, ולכן אי אפשר לראות מועדפים של מישהו אחר.</summary>
+    /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
+    /// <returns>רשימת השחקנים, או הודעת שגיאה.</returns>
     public PlayersResponseDto GetMyFavorites(string sessionToken)
     {
         if (!TryGetUserWithRole(sessionToken, "Player", out var player))
@@ -408,10 +416,10 @@ public sealed partial class FootballManagerService : IFootballManagerService
         };
     }
 
-    /// <summary>מוסיף שחקן למועדפים של Player שמזוהה באסימון. אין קלט של מזהה הבעלים. השרת מחזיר 401 או 403 בדחייה.</summary>
-    /// <param name="sessionToken">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
-    /// <param name="playerId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <returns>תוצאת הצלחה והודעה להצגה.</returns>
+    /// <summary>מוסיפה שחקן למועדפים. לשחקן בלבד.</summary>
+    /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
+    /// <param name="playerId">מספר השחקן.</param>
+    /// <returns>האם הפעולה הצליחה, והודעה להצגה.</returns>
     public OperationResultDto AddFavorite(string sessionToken, int playerId)
     {
         if (!TryGetUserWithRole(sessionToken, "Player", out var owner))
@@ -429,16 +437,17 @@ public sealed partial class FootballManagerService : IFootballManagerService
             _football.AddFavorite(owner.UserId, playerId);
             return Success("השחקן נוסף למועדפים.");
         }
+        // המסד לא מרשה לשמור את אותו שחקן פעמיים. במקרה כזה מחזירים הודעה.
         catch
         {
             return Failure("לא ניתן להוסיף את השחקן. ייתכן שהוא כבר במועדפים או שאינו קיים.");
         }
     }
 
-    /// <summary>מסיר שחקן מרשימת המועדפים של Player שמזוהה באסימון. גישה שנדחית מחזירה 401 או 403.</summary>
-    /// <param name="sessionToken">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
-    /// <param name="playerId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <returns>תוצאת הצלחה והודעה להצגה.</returns>
+    /// <summary>מסירה שחקן מהמועדפים. לשחקן בלבד.</summary>
+    /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
+    /// <param name="playerId">מספר השחקן.</param>
+    /// <returns>האם הפעולה הצליחה, והודעה להצגה.</returns>
     public OperationResultDto RemoveFavorite(string sessionToken, int playerId)
     {
         if (!TryGetUserWithRole(sessionToken, "Player", out var player))
@@ -451,10 +460,10 @@ public sealed partial class FootballManagerService : IFootballManagerService
             : Failure("השחקן לא נמצא ברשימת המועדפים שלך.");
     }
 
-    /// <summary>מוסיף או מעדכן רשומת שחקן עבור מאמן. השרת מחזיר 401 ללא התחברות או 403 ללא הרשאה.</summary>
-    /// <param name="sessionToken">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
-    /// <param name="player">נתוני השחקן או מזהה השחקן.</param>
-    /// <returns>תוצאת הצלחה והודעה להצגה.</returns>
+    /// <summary>שומרת שחקן חדש או קיים. למאמן בלבד.</summary>
+    /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
+    /// <param name="player">פרטי השחקן.</param>
+    /// <returns>האם הפעולה הצליחה, והודעה להצגה.</returns>
     public OperationResultDto SavePlayer(string sessionToken, PlayerDto player)
     {
         if (!TryGetUserWithRole(sessionToken, "Manager", out _))
@@ -480,10 +489,10 @@ public sealed partial class FootballManagerService : IFootballManagerService
         }
     }
 
-    /// <summary>מוחק שחקן לפי מזהה עבור מאמן. השרת מחזיר 401 או 403 בדחיית גישה.</summary>
-    /// <param name="sessionToken">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
-    /// <param name="playerId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <returns>תוצאת הצלחה והודעה להצגה.</returns>
+    /// <summary>מוחקת שחקן. למאמן בלבד.</summary>
+    /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
+    /// <param name="playerId">מספר השחקן.</param>
+    /// <returns>האם הפעולה הצליחה, והודעה להצגה.</returns>
     public OperationResultDto DeletePlayer(string sessionToken, int playerId)
     {
         if (!TryGetUserWithRole(sessionToken, "Manager", out _))
@@ -497,16 +506,17 @@ public sealed partial class FootballManagerService : IFootballManagerService
                 ? Success("השחקן נמחק.")
                 : Failure("השחקן לא נמצא.");
         }
+        // המסד חסם את המחיקה, כי יש לשחקן סטטיסטיקה או העברה (מפתח זר).
         catch
         {
             return Failure("לא ניתן למחוק שחקן שמשויך לסטטיסטיקה או להעברה קיימת.");
         }
     }
 
-    /// <summary>מוסיף או מעדכן קבוצה עבור מאמן. השרת מחזיר 401 בלי כניסה או 403 לתפקיד אחר.</summary>
-    /// <param name="sessionToken">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
-    /// <param name="team">נתוני הקבוצה או מזהה הקבוצה.</param>
-    /// <returns>תוצאת הצלחה והודעה להצגה.</returns>
+    /// <summary>שומרת קבוצה חדשה או קיימת. למאמן בלבד.</summary>
+    /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
+    /// <param name="team">פרטי הקבוצה.</param>
+    /// <returns>האם הפעולה הצליחה, והודעה להצגה.</returns>
     public OperationResultDto SaveTeam(string sessionToken, TeamDto team)
     {
         if (!TryGetUserWithRole(sessionToken, "Manager", out _))
@@ -532,10 +542,10 @@ public sealed partial class FootballManagerService : IFootballManagerService
         }
     }
 
-    /// <summary>מוחק קבוצה לפי מזהה עבור מאמן. השרת מחזיר 401 בלי כניסה או 403 לתפקיד אחר.</summary>
-    /// <param name="sessionToken">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
-    /// <param name="teamId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <returns>תוצאת הצלחה והודעה להצגה.</returns>
+    /// <summary>מוחקת קבוצה. למאמן בלבד.</summary>
+    /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
+    /// <param name="teamId">מספר הקבוצה.</param>
+    /// <returns>האם הפעולה הצליחה, והודעה להצגה.</returns>
     public OperationResultDto DeleteTeam(string sessionToken, int teamId)
     {
         if (!TryGetUserWithRole(sessionToken, "Manager", out _))
@@ -549,17 +559,18 @@ public sealed partial class FootballManagerService : IFootballManagerService
                 ? Success("הקבוצה נמחקה.")
                 : Failure("הקבוצה לא נמצאה.");
         }
+        // המסד חסם את המחיקה, כי הקבוצה מופיעה במשחק או בהעברה (מפתח זר).
         catch
         {
             return Failure("לא ניתן למחוק קבוצה שמופיעה במשחק או בהעברה קיימת.");
         }
     }
 
-    /// <summary>משייך שחקן לסגל עבור מאמן. השרת מחזיר 401 או 403 כשהחשבון אינו רשאי לשנות את הסגל.</summary>
-    /// <param name="sessionToken">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
-    /// <param name="teamId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <param name="playerId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <returns>תוצאת הצלחה והודעה להצגה.</returns>
+    /// <summary>מוסיפה שחקן לסגל. למאמן בלבד.</summary>
+    /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
+    /// <param name="teamId">מספר הקבוצה.</param>
+    /// <param name="playerId">מספר השחקן.</param>
+    /// <returns>האם הפעולה הצליחה, והודעה להצגה.</returns>
     public OperationResultDto AddPlayerToTeam(string sessionToken, int teamId, int playerId)
     {
         if (!TryGetUserWithRole(sessionToken, "Manager", out _))
@@ -583,11 +594,11 @@ public sealed partial class FootballManagerService : IFootballManagerService
         }
     }
 
-    /// <summary>מסיר שיוך מסגל עבור מאמן. השרת מחזיר 401 או 403 אם הבקשה חסומה.</summary>
-    /// <param name="sessionToken">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
-    /// <param name="teamId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <param name="playerId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <returns>תוצאת הצלחה והודעה להצגה.</returns>
+    /// <summary>מסירה שחקן מהסגל. למאמן בלבד.</summary>
+    /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
+    /// <param name="teamId">מספר הקבוצה.</param>
+    /// <param name="playerId">מספר השחקן.</param>
+    /// <returns>האם הפעולה הצליחה, והודעה להצגה.</returns>
     public OperationResultDto RemovePlayerFromTeam(string sessionToken, int teamId, int playerId)
     {
         if (!TryGetUserWithRole(sessionToken, "Manager", out _))
@@ -600,19 +611,16 @@ public sealed partial class FootballManagerService : IFootballManagerService
             : Failure("השחקן לא נמצא בסגל הזה.");
     }
 
-    /// <summary>מנסה לבצע את הפעולה Try Get Admin ומחזירה תוצאה שמאפשרת לקוד הקורא לזהות הצלחה או כישלון. בגוף הפעולה: בודקת זהות והרשאות בשרת. נקראת בקוד מתוך Get Managed Users, Create Managed User.</summary>
-    /// <param name="token">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
-    /// <returns>true או false לפי הצלחת הבדיקה או השינוי.</returns>
+    /// <summary>בודקת שהמשתמש הוא אדמין.</summary>
+    /// <param name="token">האסימון של המשתמש המחובר.</param>
     private bool TryGetAdmin(string token)
     {
         return TryGetUserWithRole(token, "Admin", out _);
     }
 
-    /// <summary>בודקת קודם שהאסימון משויך לחשבון פעיל ואז משווה את ה־Role שנשמר באותו חשבון לתפקיד הנדרש. המתודות המוגנות בשרת קוראות לה; היא אינה מקבלת תפקיד מהלקוח.</summary>
-    /// <param name="token">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
-    /// <param name="role">סוג המשתמש או התפקיד המבוקש; השרת מאמת הרשאות לפי החשבון.</param>
-    /// <param name="user">ערך מסוג UserRecord שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <returns>true או false לפי הצלחת הבדיקה או השינוי.</returns>
+    /// <summary>בדיקת ההרשאה הראשית. לא מחובר = 401. מחובר עם תפקיד אחר = 403.</summary>
+    /// <param name="token">האסימון של המשתמש המחובר.</param>
+    /// <param name="role">התפקיד: Player, Manager או Admin.</param>
     private bool TryGetUserWithRole(string token, string role, out UserRecord user)
     {
         if (!TryGetAuthenticatedUser(token, out user))
@@ -627,11 +635,11 @@ public sealed partial class FootballManagerService : IFootballManagerService
         return false;
     }
 
-    /// <summary>מזהה את בעל תוכנית ההרכב לפי החשבון המאומת ב־Access.</summary>
+    /// <summary>מחזירה את מספר המאמן המחובר, או null אם זה לא מאמן. משמשת את שמירת ההרכבים באתר.</summary>
     internal int? GetLineupManagerId(string token) =>
         TryGetUserWithRole(token, "Manager", out var user) ? user.UserId : null;
 
-    /// <summary>קובעת את סטטוס HTTP של דחיית הבקשה. ב־SOAP הקוד נכתב בתגובה היוצאת, ובאתר מתאם REST קורא אותו ממופע השירות של הבקשה.</summary>
+    /// <summary>קובעת את קוד התשובה שיוחזר ללקוח, למשל 401 או 403.</summary>
     /// <param name="status">401 לחיבור חסר או לא תקף, 403 למשתמש פעיל שחסרה לו הרשאה.</param>
     private void SetAccessDenial(HttpStatusCode status)
     {
@@ -643,10 +651,8 @@ public sealed partial class FootballManagerService : IFootballManagerService
         }
     }
 
-    /// <summary>מאתרת מזהה משתמש מתוך LoginSessionStore, טוענת את הרשומה מ־Access ודוחה Session שפג או חשבון חסום. מחזירה UserRecord פעיל או false, ומשותפת לבדיקות התפקידים.</summary>
-    /// <param name="token">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
-    /// <param name="user">ערך מסוג UserRecord שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <returns>true או false לפי הצלחת הבדיקה או השינוי.</returns>
+    /// <summary>בודקת את האסימון וטוענת את המשתמש מהמסד. כך חסימה או שינוי תפקיד משפיעים מיד, גם על מי שכבר מחובר.</summary>
+    /// <param name="token">האסימון של המשתמש המחובר.</param>
     private bool TryGetAuthenticatedUser(string token, out UserRecord user)
     {
         // האסימון נבדק בשרת מול מאגר ה־Sessions ואז נשלף המשתמש ממסד הנתונים.
@@ -663,8 +669,8 @@ public sealed partial class FootballManagerService : IFootballManagerService
         return true;
     }
 
-    /// <summary>בודקת את תקינות הנתונים עבור Validate Player ומחזירה את תוצאת הבדיקה כדי למנוע המשך עם קלט שגוי. נקראת בקוד מתוך Save Player.</summary>
-    /// <param name="player">נתוני השחקן או מזהה השחקן.</param>
+    /// <summary>בודקת שחקן לפני שמירה: שמות, אורך, גיל וציונים בין 0 ל־100. מחזירה הודעת שגיאה או null.</summary>
+    /// <param name="player">פרטי השחקן.</param>
     /// <returns>הודעת שגיאה אם הבדיקה נכשלה, או null אם הנתונים תקינים.</returns>
     private static string? ValidatePlayer(PlayerDto? player)
     {
@@ -692,8 +698,8 @@ public sealed partial class FootballManagerService : IFootballManagerService
         return null;
     }
 
-    /// <summary>בודקת את תקינות הנתונים עבור Validate Team ומחזירה את תוצאת הבדיקה כדי למנוע המשך עם קלט שגוי. נקראת בקוד מתוך Save Team.</summary>
-    /// <param name="team">נתוני הקבוצה או מזהה הקבוצה.</param>
+    /// <summary>בודקת קבוצה לפני שמירה: שמות, אורך ותקציב שאינו שלילי. מחזירה הודעת שגיאה או null.</summary>
+    /// <param name="team">פרטי הקבוצה.</param>
     /// <returns>הודעת שגיאה אם הבדיקה נכשלה, או null אם הנתונים תקינים.</returns>
     private static string? ValidateTeam(TeamDto? team)
     {
@@ -719,15 +725,11 @@ public sealed partial class FootballManagerService : IFootballManagerService
         return null;
     }
 
-    /// <summary>מבצעת את שלב המערכת Success באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה. נקראת בקוד מתוך Register, Logout.</summary>
-    /// <param name="message">טקסט שהפעולה משתמשת בו, כגון חיפוש, הודעה או ערך טופס.</param>
-    /// <returns>אובייקט תשובה או נתונים לשכבה הקוראת.</returns>
+    /// <summary>קיצור לתשובה „הצליח” עם הודעה.</summary>
     private static OperationResultDto Success(string message) =>
         new() { Succeeded = true, Message = message };
 
-    /// <summary>מבצעת את שלב המערכת Failure באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה. נקראת בקוד מתוך Register, Create Managed User.</summary>
-    /// <param name="message">טקסט שהפעולה משתמשת בו, כגון חיפוש, הודעה או ערך טופס.</param>
-    /// <returns>אובייקט תשובה או נתונים לשכבה הקוראת.</returns>
+    /// <summary>קיצור לתשובה „נכשל” עם הודעה.</summary>
     private static OperationResultDto Failure(string message) =>
         new() { Succeeded = false, Message = message };
 }

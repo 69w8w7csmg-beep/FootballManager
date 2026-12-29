@@ -1,3 +1,8 @@
+// מה הקובץ עושה: שומר את הפרופיל של משתמש במסך הכדורגל האמיתי: שם לתצוגה, ליגה, קבוצה ומועדפים.
+// התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
+// מי משתמש בו: FootballManagerService.FootballHub.cs.
+// הפרופיל נשמר בקובץ JSON במחשב של השרת, ולא במסד Access.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -5,20 +10,23 @@ using FootballManager.WCF.Data;
 
 namespace FootballManager.WCF.Services;
 
-/// <summary>בחירות אישיות של חשבון. קבוצה ושחקן הם שיוך עצמי, ולא אימות שזהותו היא של כדורגלן מקצועני.</summary>
+/// <summary>הנתונים של פרופיל אחד. record הוא מחלקה קצרה שרק מחזיקה נתונים.</summary>
 public sealed record FootballProfile(string DisplayName, int League, int Season, int Team, string TeamName,
     string TeamLogo, int Player, int[] FavoriteLeagues, int[] FavoriteTeams);
 
-/// <summary>פרופילים פרטיים בשרת, לצד מאגר ההרכבים. מזהה החשבון מתקבל רק מהשירות המאומת.</summary>
+/// <summary>קורא ושומר פרופילים. לכל משתמש יש קובץ אחד.</summary>
 public sealed class FootballProfiles(AccessDatabase database, IConfiguration configuration)
 {
+    // התיקייה של הקבצים. השם שלה נבנה מהמקום של המסד, כדי שלא יתערבבו פרופילים של שני מסדים.
     private readonly string _directory = Path.Combine(configuration["Profiles:Directory"] ??
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FootballManager", "Profiles"),
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(database.DatabasePath.ToUpperInvariant()))));
+    // מנעול: רק שמירה אחת בכל רגע.
     private readonly SemaphoreSlim _gate = new(1);
+    // הגדרות הכתיבה ל־JSON.
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    /// <summary>מחזירה פרופיל לחשבון או null לחשבון ותיק שטרם השלים פרטים.</summary>
+    /// <summary>קוראת את הפרופיל של המשתמש. מחזירה null אם עוד אין לו פרופיל.</summary>
     public async Task<FootballProfile?> LoadAsync(int owner)
     {
         var file = Path.Combine(_directory, owner + ".json");
@@ -27,7 +35,7 @@ public sealed class FootballProfiles(AccessDatabase database, IConfiguration con
         return await JsonSerializer.DeserializeAsync<FootballProfile>(input, Json);
     }
 
-    /// <summary>שומרת קובץ שלם באמצעות החלפה אטומית; אין מזהה בעלים שניתן לבחור מהלקוח.</summary>
+    /// <summary>שומרת פרופיל. קודם כותבת לקובץ זמני ורק אז מחליפה, כדי שהקובץ לא ייהרס אם משהו נקטע באמצע.</summary>
     public async Task SaveAsync(int owner, FootballProfile profile)
     {
         await _gate.WaitAsync();
@@ -39,6 +47,7 @@ public sealed class FootballProfiles(AccessDatabase database, IConfiguration con
             await File.WriteAllTextAsync(temp, JsonSerializer.Serialize(profile, Json));
             File.Move(temp, file, true);
         }
+        // מוחקים את הקובץ הזמני ומשחררים את המנעול גם אם הייתה שגיאה.
         finally
         {
             try { if (File.Exists(temp)) File.Delete(temp); }

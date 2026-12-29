@@ -1,3 +1,8 @@
+// מה הקובץ עושה: בדיקות אוטומטיות של השרת: הרשמה, הרשאות, פרופיל, הרכב וסיסמאות.
+// התיקייה: tests = בדיקות אוטומטיות שהשרת עובד נכון.
+// איך מריצים: dotnet run בתיקייה הזאת. כל בדיקה שעברה מדפיסה PASS.
+// הבדיקות עובדות על מסד זמני ועל נתונים מזויפים. הן לא נוגעות במסד האמיתי ולא פונות לאינטרנט.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Text;
 using System.Text.Json;
 using System.Net;
@@ -10,56 +15,80 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.AspNetCore.Identity;
 
-// בדיקות מבודדות: מאגר Access זמני וספק דמה מוזרק, שלעולם אינו מוצג למשתמש כנתון אמת.
+// תיקייה זמנית חדשה לכל הרצה.
 var root = Path.Combine(Path.GetTempPath(), "FootballManagerSmoke-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(root);
+// הגדרות מיוחדות לבדיקה: מסד, פרופילים והרכבים בתיקייה הזמנית.
 var builder = WebApplication.CreateBuilder();
 builder.Configuration.AddInMemoryCollection(new Dictionary<string,string?>
 {
     ["AccessDatabase:Path"] = Path.Combine(root,"test.accdb"), ["Profiles:Directory"] = Path.Combine(root,"profiles"),
     ["Lineups:Directory"] = Path.Combine(root,"plans"), ["FootballFeed:CacheDirectory"] = Path.Combine(root,"feed")
 });
+// יוצרים את אותן מחלקות שהשרת משתמש בהן, אבל עם המסד הזמני.
 var database = new AccessDatabase(builder.Configuration,builder.Environment); database.Initialize();
 var users = new AccessUserRepository(database); var hasher = new PasswordHasher<UserRecord>();
 var feed = new FootballFeed(new HttpClient(new TestFeed()) { BaseAddress = new Uri("https://v3.football.api-sports.io/") }, new MemoryCache(new MemoryCacheOptions()), builder.Configuration);
 var sessions = new LoginSessionStore(); var profiles = new FootballProfiles(database,builder.Configuration);var plans=new LineupPlans(database,builder.Configuration);
 var gemini = new GeminiChatProvider(new HttpClient(),builder.Configuration);
+// השרת עצמו, בלי רשת. קוראים לפעולות שלו ישירות.
 var service = new FootballManagerService(database,users,new AccessFootballRepository(database),new AccessMatchRepository(database),
     new AccessTransferRepository(database),new AccessPlayerStatisticRepository(database),hasher,sessions,new GeminiPlayerAnalysisProvider(gemini),gemini,
     new AiChatHistoryStore(),feed,profiles,plans,builder.Configuration);
 var checkedCases=new List<string>();
+// הפעולה שבודקת: אם התנאי לא נכון, ההרצה נעצרת עם FAILED.
 void Check(bool ok,string name){if(!ok)throw new Exception("FAILED: "+name);checkedCases.Add(name);Console.WriteLine("PASS: "+name);}
+// קיצור לשליחת פעולה לשרת.
 async Task<FootballHubResponseDto> Call(string action,object payload,string token="")=>await service.FootballHubAsync(token,new(){Action=action,PayloadJson=JsonSerializer.Serialize(payload)});
+// סיסמה לבדיקה בלבד. היא לא שייכת לאף חשבון אמיתי.
 var password="SmokeOnly!9283";
 var baseProfile=new{displayName="בדיקת פרופיל",league=383,season=2024,team=1,player=0};
+// מאמן יכול להירשם בלי אישור של אדמין.
 var manager=await Call("register",new{username="SmokeManager",password,role="Manager",baseProfile.displayName,baseProfile.league,baseProfile.season,baseProfile.team});
 Check(manager.Status==200&&manager.SessionToken.Length>0,"Manager registers without admin approval");
+// שחקן יכול להירשם.
 var a=await Call("register",new{username="SmokePlayer",password,role="Player",baseProfile.displayName,baseProfile.league,baseProfile.season,baseProfile.team});
 Check(a.Status==200,"Player registers with name and team");
+// שחקן שני, כדי לבדוק שאחד לא רואה את הפרטים של האחר.
 var b=await Call("register",new{username="OtherPlayer",password,role="Player",displayName="חשבון אחר",baseProfile.league,baseProfile.season,baseProfile.team});
 Check(b.Status==200,"Second account registers");
+// אי אפשר להירשם כאדמין.
 Check((await Call("register",new{username="AttackAdmin",password,role="Admin"})).Status==400,"Public registration cannot create Admin");
+// מי שלא מחובר מקבל 401.
 Check((await Call("session",new{})).Status==401,"Guest cannot read a private profile");
+// שחקן שמנסה פעולה של מאמן מקבל 403.
 Check((await Call("coach.prepare",new{match=10},a.SessionToken)).Status==403,"Player cannot invoke coach AI");
+// כל משתמש משנה רק את הפרופיל שלו.
 Check((await Call("profile.save",new{displayName="שם מעודכן",league=383,season=2024,team=1,userId=999},a.SessionToken)).Status==200,"Profile saves with server-derived owner");
+// שחקן אחר לא רואה את השינוי.
 var other=await Call("session",new{owner=1},b.SessionToken);
 Check(!other.DataJson.Contains("שם מעודכן"),"Other account cannot select profile owner");
+// קבוצה שלא קיימת בליגה נחסמת.
 Check((await Call("profile.save",new{displayName="בדיקה",league=383,season=2024,team=999},a.SessionToken)).Status==400,"Invalid club rejected in profile");
+// הרכב עם שחקנים כפולים נחסם.
 Check((await Call("plan.save",new{match=10,formation="4-3-3",starters=new[]{1,1,1,1,1,1,1,1,1,1,1},bench=Array.Empty<int>()},manager.SessionToken)).Status==400,"Duplicate lineup rejected");
+// הרכב תקין נשמר ואפשר לטעון אותו שוב.
 var plan=new{match=10,formation="4-3-3",starters=Enumerable.Range(1,11).ToArray(),bench=new[]{12}};
 Check((await Call("plan.save",plan,manager.SessionToken)).Status==200,"Valid lineup persists");
 Check((await Call("plan.load",new{match=10},manager.SessionToken)).DataJson.Contains("4-3-3"),"Saved lineup reloads");
+// מאמן אחר לא רואה את ההרכב.
 var otherManager=await Call("register",new{username="OtherManager",password,role="Manager",baseProfile.displayName,baseProfile.league,baseProfile.season,baseProfile.team});
 var otherPlan=await Call("plan.load",new{match=10,owner=1},otherManager.SessionToken);
 using(var data=JsonDocument.Parse(otherPlan.DataJson))Check(data.RootElement.GetProperty("plan").ValueKind==JsonValueKind.Null,"Another manager cannot read the first manager's lineup");
+// שחקן לא יכול לראות הרכב של מאמן.
 Check((await Call("plan.load",new{match=10},a.SessionToken)).Status==403,"Player cannot read manager lineup");
+// מאמן לא יכול לתכנן משחק של קבוצה אחרת.
 Check((await Call("plan.load",new{match=11},manager.SessionToken)).Status==403,"Coach cannot plan a fixture without their selected club");
+// אין נתונים? השרת לא ממציא ניתוח.
 Check((await Call("scout",new{league=383,season=2024,team=1,player=5000},a.SessionToken)).Status==404,"Missing player data does not produce invented AI analysis");
+// במסד נשמר Hash ולא הסיסמה.
 var record=users.FindByUsername("SmokePlayer")!;
 Check(record.PasswordHash!=password&&hasher.VerifyHashedPassword(record,record.PasswordHash,password)!=PasswordVerificationResult.Failed,"Password stored as verifiable hash");
+// אחרי התנתקות האסימון לא עובד יותר.
 service.Logout(a.SessionToken);Check((await Call("session",new{},a.SessionToken)).Status==401,"Logout invalidates session");
+// הפעולות הישנות של השרת עדיין עובדות.
 Check(service.GetPlayers("","",0,100).Succeeded,"Existing C2 contract still responds");
-// בדיקת החוזה החי בשני מתאמי הלקוחות, בלי חשיפה של מפתחות או אסימונים.
+// בדיקות נוספות מול שרת שפועל באמת. רצות רק עם המילה --live.
 if(args.Contains("--live"))
 {
     var wpf=new WcfServiceClient();var response=await wpf.FootballHubAsync("",new(){Action="catalog"});
@@ -72,8 +101,10 @@ if(args.Contains("--live"))
 }
 Console.WriteLine($"ALL {checkedCases.Count} CHECKS PASSED. Isolated test artifacts: {root}");
 
+/// <summary>ספק נתונים מזויף. מחזיר תשובות קבועות במקום לפנות לאינטרנט.</summary>
 sealed class TestFeed : HttpMessageHandler
 {
+    /// <summary>מחזירה סגל, משחק או קבוצה לפי הכתובת שביקשו.</summary>
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)
     {
         var path=request.RequestUri!.PathAndQuery;object data;

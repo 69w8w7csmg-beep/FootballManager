@@ -1,23 +1,26 @@
-// מטרה: בודק קלט בטופסי החשבון של WPF.
-// מי משתמש: MainWindow.
-// פעולות: בדיקת שם משתמש, סיסמה ואישור סיסמה.
-// תלויות: ערכי טופס החשבון ומצב האינטראקציה.
-// ולידציה של טופסי כניסה והרשמה. החלון מציג את התוצאה בלבד.
+// מה הקובץ עושה: בודק את טפסי ההתחברות וההרשמה עוד לפני ששולחים לשרת.
+// התיקייה: ViewModels = הנתונים והפעולות של המסכים, בלי העיצוב (MVVM).
+// מי משתמש בו: MainWindow. השרת בודק שוב את אותם הכללים ב־AccountRules.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 namespace FootballManager.WPF.ViewModels;
 
-/// <summary>ViewModel שמבצע בדיקות קלט מקומיות לטופסי כניסה והרשמה ומחזיר הודעות וכשירות לשליחה; הוא אינו מאמת משתמש מול המסד.</summary>
+/// <summary>כללי הטפסים: אורך שם משתמש, אורך סיסמה ואישור סיסמה.</summary>
 public sealed class AuthenticationViewModel
 {
+    // „Touched” אומר שהמשתמש כבר הקליד בשדה. לפני זה לא מציגים שגיאה אדומה.
     public bool LoginUsernameTouched { get; set; }
+    // המשתמש כבר הקליד סיסמה בכניסה.
     public bool LoginPasswordTouched { get; set; }
+    // המשתמש כבר הקליד שם בהרשמה.
     public bool RegisterUsernameTouched { get; set; }
+    // המשתמש כבר הקליד סיסמה בהרשמה.
     public bool RegisterPasswordTouched { get; set; }
+    // המשתמש כבר הקליד אישור סיסמה.
     public bool RegisterConfirmationTouched { get; set; }
 
-    /// <summary>בודקת שם משתמש וסיסמה באמצעות פונקציות האימות, מציגה הודעת שגיאה רק לשדה שהמשתמש התחיל למלא, ומחזירה אם הטופס תקין להפעלה. MainWindow משתמש בתוצאה כדי לעדכן את כפתור הכניסה.</summary>
-    /// <param name="username">שם המשתמש שנקלט או נשמר.</param>
-    /// <param name="password">סיסמה או גיבוב סיסמה, בהתאם לסוג הפרמטר ולשלב ההזדהות.</param>
-    /// <returns>ערך מסוג LoginValidation שמשמש את הקוד הקורא.</returns>
+    /// <summary>בודקת את טופס הכניסה. מחזירה הודעת שגיאה ואומרת אם מותר ללחוץ על „התחבר”.</summary>
+    /// <param name="username">שם המשתמש.</param>
+    /// <param name="password">הסיסמה שהוקלדה.</param>
     public LoginValidation EvaluateLogin(string? username, string? password)
     {
         var usernameError = ValidateUsername(username);
@@ -31,11 +34,9 @@ public sealed class AuthenticationViewModel
         return new LoginValidation(message, usernameError is null && passwordError is null);
     }
 
-    /// <summary>בודקת שם משתמש, סיסמה והתאמה בין הסיסמה לאישור. מחזירה רמזים ליד שדות שהמשתמש שינה, הודעת מצב ודגל CanSubmit עבור כפתור ההרשמה.</summary>
-    /// <param name="username">שם המשתמש שנקלט או נשמר.</param>
-    /// <param name="password">סיסמה או גיבוב סיסמה, בהתאם לסוג הפרמטר ולשלב ההזדהות.</param>
-    /// <param name="confirmation">טקסט שהפעולה משתמשת בו, כגון חיפוש, הודעה או ערך טופס.</param>
-    /// <returns>ערך מסוג RegistrationValidation שמשמש את הקוד הקורא.</returns>
+    /// <summary>בודקת את טופס ההרשמה. מחזירה הודעה לכל שדה ואומרת אם מותר ללחוץ על „יצירת חשבון”.</summary>
+    /// <param name="username">שם המשתמש.</param>
+    /// <param name="password">הסיסמה שהוקלדה.</param>
     public RegistrationValidation EvaluateRegistration(
         string? username, string? password, string? confirmation)
     {
@@ -62,8 +63,9 @@ public sealed class AuthenticationViewModel
             canSubmit);
     }
 
-    /// <summary>בודקת שהשם אינו ריק, באורך 3–30 תווים ומכיל אותיות אנגליות, ספרות או קו תחתון בלבד. מוחזרת הודעה אם אינו תקין ו־null אם עבר את הבדיקה; השרת מבצע בדיקה מקבילה לפני שמירה.</summary>
-    /// <param name="username">שם המשתמש שנקלט או נשמר.</param>
+    /// <summary>כללי שם המשתמש: 3 עד 30 תווים, רק אותיות באנגלית, ספרות וקו תחתון.
+    /// מחזירה הודעת שגיאה, או null אם השם תקין.</summary>
+    /// <param name="username">שם המשתמש.</param>
     /// <returns>הודעת שגיאה אם הבדיקה נכשלה, או null אם הנתונים תקינים.</returns>
     public static string? ValidateUsername(string? username)
     {
@@ -82,8 +84,8 @@ public sealed class AuthenticationViewModel
             : null;
     }
 
-    /// <summary>בודקת שסיסמה הוזנה ושאורכה 8–128 תווים. מחזירה הודעת שגיאה או null. זו בדיקת ממשק מקדימה; השירות מבצע בדיקה נוספת.</summary>
-    /// <param name="password">סיסמה או גיבוב סיסמה, בהתאם לסוג הפרמטר ולשלב ההזדהות.</param>
+    /// <summary>כללי הסיסמה: 8 עד 128 תווים. מחזירה הודעת שגיאה, או null אם היא תקינה.</summary>
+    /// <param name="password">הסיסמה שהוקלדה.</param>
     /// <returns>הודעת שגיאה אם הבדיקה נכשלה, או null אם הנתונים תקינים.</returns>
     public static string? ValidatePassword(string? password)
     {
@@ -98,10 +100,10 @@ public sealed class AuthenticationViewModel
     }
 }
 
-/// <summary>המחלקה LoginValidation מרכזת אחריות של ViewModel של WPF. רכיבים אחרים משתמשים בה כדי לבצע את פעולותיה ולחבר בין שכבות הפרויקט.</summary>
+/// <summary>תוצאת הבדיקה של טופס הכניסה: הודעה והאם אפשר לשלוח.</summary>
 public readonly record struct LoginValidation(string Message, bool CanSubmit);
 
-/// <summary>המחלקה RegistrationValidation מרכזת אחריות של ViewModel של WPF. רכיבים אחרים משתמשים בה כדי לבצע את פעולותיה ולחבר בין שכבות הפרויקט.</summary>
+/// <summary>תוצאת הבדיקה של טופס ההרשמה: הודעה לכל שדה והאם אפשר לשלוח.</summary>
 public readonly record struct RegistrationValidation(
     string? UsernameHint, string? PasswordHint, string? ConfirmationHint,
     string Message, bool CanSubmit);

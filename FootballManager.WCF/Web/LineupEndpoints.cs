@@ -1,23 +1,27 @@
-// מטרה: מאפשר למאמן לנהל תוכנית הרכב אישית ולהזמין המלצה.
-// מי משתמש: עורך ההרכבים באתר.
-// פעולות: טעינה, שמירה וניתוח לאחר בדיקות הרשאה והרכב.
-// תלויות: FootballManagerService, FootballFeed, LineupPlans ו־GeminiChatProvider.
+// מה הקובץ עושה: הכתובות של תכנון ההרכב באתר, והבדיקות של ההרכב.
+// התיקייה: Web = הכתובות שהאתר פונה אליהן (HTTP).
+// מי משתמש בו: lineup-planner.js. גם FootballManagerService.FootballHub.cs משתמש בבדיקת ההרכב שכאן.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Text.Json;
 using FootballManager.WCF.Services;
 
 namespace FootballManager.WCF.Web;
 
+/// <summary>טעינה, שמירה ועצת AI להרכב של מאמן.</summary>
 public static class LineupEndpoints
 {
+    // המערכים שאפשר לבחור.
     internal static readonly string[] Formations = ["4-3-3", "4-2-2-2", "4-4-2", "4-2-3-1", "3-5-2", "3-4-3", "5-3-2"];
 
-    /// <summary>מגדירה את נקודות הכניסה לתוכניות, שדורשות חשבון מאמן פעיל.</summary>
+    /// <summary>רושמת שלוש כתובות: GET טוען הרכב, PUT שומר הרכב, POST מבקש עצה מה־AI.</summary>
     public static void MapLineupPlans(this WebApplication app)
     {
         const string path = "/api/football/plans/{match:int}/{team:int}";
+        // טעינת ההרכב השמור.
         app.MapGet(path, (int match, int team, HttpContext context, FootballManagerService service, LineupPlans plans, CancellationToken token) =>
             ForManagerAsync(context, service, match, team, async owner =>
                 Results.Ok(new { plan = await plans.LoadAsync(owner, match, team, token) })));
+        // בדיקת ההרכב ואז שמירה.
         app.MapPut(path, (int match, int team, LineupPlan plan, HttpContext context, FootballManagerService service,
             FootballFeed feed, LineupPlans plans, CancellationToken token) =>
             ForManagerAsync(context, service, match, team, async owner =>
@@ -26,6 +30,7 @@ public static class LineupEndpoints
                 await plans.SaveAsync(owner, match, team, plan, token);
                 return Results.Ok(new { message = "תוכנית ההרכב נשמרה בחשבון שלך." });
             }));
+        // בדיקת ההרכב ואז בקשת עצה מה־AI.
         app.MapPost(path + "/advice", (int match, int team, LineupPlan plan, HttpContext context, FootballManagerService service,
             FootballFeed feed, GeminiChatProvider ai, CancellationToken token) =>
             ForManagerAsync(context, service, match, team, async _ =>
@@ -36,7 +41,8 @@ public static class LineupEndpoints
             }));
     }
 
-    /// <summary>מקבלת את מזהה הבעלים מהאסימון. שגיאת הרשאה חוזרת כ־401 או 403.</summary>
+    /// <summary>עוטפת כל פעולה כאן: מוודאת שהמשתמש מאמן, מפעילה את הפעולה והופכת שגיאות להודעות.
+    /// action הוא Delegate: הפעולה שתרוץ רק אם המשתמש מאמן.</summary>
     private static async Task<IResult> ForManagerAsync(HttpContext context, FootballManagerService service,
         int match, int team, Func<int, Task<IResult>> action)
     {
@@ -52,7 +58,7 @@ public static class LineupEndpoints
         { return Error(503, "לא ניתן לגשת לתוכנית ההרכב השמורה כרגע."); }
     }
 
-    /// <summary>מוודאת שהקבוצה שייכת למשחק, ושכל שחקן נבחר פעם אחת מתוך הסגל.</summary>
+    /// <summary>בודקת הרכב: מערך קיים, 11 פותחים, עד 12 מחליפים, בלי כפילויות, כולם מהסגל ושוער בעמדה הראשונה.</summary>
     internal static async Task<PlanData> CheckPlanAsync(FootballFeed feed, int match, int team, LineupPlan plan, CancellationToken token)
     {
         if (!Formations.Contains(plan.Formation) || plan.Starters?.Length != 11 || plan.Bench is null || plan.Bench.Length > 12)
@@ -61,6 +67,7 @@ public static class LineupEndpoints
         if (ids.Any(id => id <= 0) || ids.Distinct().Count() != ids.Length)
             throw new FootballFeedException(400, "כל שחקן יכול להופיע פעם אחת בלבד בהרכב או בספסל.");
 
+        // מוודאים שהקבוצה באמת משחקת במשחק הזה.
         var result = await feed.GetAsync($"fixtures?id={match}", TimeSpan.FromMinutes(15), token);
         var fixture = result.EnumerateArray().FirstOrDefault();
         var teams = Property(fixture, "teams");
@@ -69,6 +76,7 @@ public static class LineupEndpoints
         if (team != home && team != away || home <= 0 || away <= 0)
             throw new FootballFeedException(400, "הקבוצה שנבחרה אינה חלק מהמשחק.");
 
+        // מוודאים שכל השחקנים באמת בסגל.
         var squads = await feed.GetAsync($"players/squads?team={team}", TimeSpan.FromHours(1), token);
         var players = Array(Property(squads.EnumerateArray().FirstOrDefault(), "players"))
             .Select(p => new SquadPlayer(Int(p, "id"), Text(p, "name"), Text(p, "position")))
@@ -82,7 +90,7 @@ public static class LineupEndpoints
         return new(players, team == home ? away : home, Int(league, "id"), Int(league, "season"));
     }
 
-    /// <summary>מוסיפה נתוני שוער היריבה רק אם הספק פרסם הרכב, ונתוני עונה לכמה מועמדים.</summary>
+    /// <summary>אוספת ל־AI את הנתונים: ההרכב, הספסל והשוער של היריבה.</summary>
     private static async Task<string> CreateSnapshotAsync(FootballFeed feed, int match, PlanData data,
         LineupPlan plan, CancellationToken token)
     {
@@ -95,7 +103,7 @@ public static class LineupEndpoints
         var keeperId = Int(keeper, "id");
         var keeperStats = keeperId > 0 ? await StatsAsync(feed, data, keeperId, token) : null;
         var benchStats = new List<object>();
-        // מגבילים קריאות כדי לשמור על המכסה. מדובר בנתוני עונה, לא בתחזית של תוצאת המשחק.
+        // מביאים נתונים של עד שלושה חלוצים מהספסל, כדי לחסוך בקשות לספק.
         foreach (var id in plan.Bench.Where(id => IsAttacker(data.Players[id].Position)).Take(3))
             benchStats.Add(new { player = data.Players[id], statistics = await StatsAsync(feed, data, id, token) });
         return JsonSerializer.Serialize(new
@@ -109,7 +117,7 @@ public static class LineupEndpoints
         });
     }
 
-    /// <summary>קוראת נתוני עונה של שחקן אחד; כיסוי חסר נשמר כנתון חסר.</summary>
+    /// <summary>מביאה הופעות, שערים והצלות של שחקן בעונה. מחזירה null אם אין נתונים.</summary>
     private static async Task<object?> StatsAsync(FootballFeed feed, PlanData data, int player, CancellationToken token)
     {
         if (data.Season <= 0 || data.League <= 0) return null;
@@ -130,20 +138,29 @@ public static class LineupEndpoints
         catch (FootballFeedException) { return null; }
     }
 
-    /// <summary>קוראת ערך אופציונלי בלי להפוך חוסר נתון למחרוזת או למספר בדוי.</summary>
+    /// <summary>חמש פעולות עזר לקריאת JSON בבטחה. אם השדה חסר, אין קריסה. Property = שדה.</summary>
     private static JsonElement Property(JsonElement value, string key) =>
         value.ValueKind == JsonValueKind.Object && value.TryGetProperty(key, out var field) ? field : default;
 
+    // רשימה.
     private static IEnumerable<JsonElement> Array(JsonElement value) =>
         value.ValueKind == JsonValueKind.Array ? value.EnumerateArray().ToArray() : [];
+    // מספר, או null אם חסר.
     private static int? NullableInt(JsonElement value, string key) =>
         Property(value, key) is { ValueKind: JsonValueKind.Number } field && field.TryGetInt32(out var number) ? number : null;
+    // מספר, או 0 אם חסר.
     private static int Int(JsonElement value, string key) => NullableInt(value, key) ?? 0;
+    // טקסט, או טקסט ריק אם חסר.
     private static string Text(JsonElement value, string key) =>
         Property(value, key) is { ValueKind: JsonValueKind.String } field ? field.GetString() ?? "" : "";
+    // האם השחקן שוער.
     private static bool IsKeeper(string position) => position.Equals("Goalkeeper", StringComparison.OrdinalIgnoreCase) || position == "G";
+    // האם השחקן חלוץ.
     private static bool IsAttacker(string position) => position.Equals("Attacker", StringComparison.OrdinalIgnoreCase) || position == "F";
+    // קיצור לתשובת שגיאה עם קוד והודעה.
     private static IResult Error(int status, string message) => Results.Json(new { message }, statusCode: status);
+    // שחקן מהסגל: מספר, שם ועמדה.
     internal sealed record SquadPlayer(int Id, string Name, string Position);
+    // מה שהבדיקה מצאה: השחקנים, היריבה, הליגה והעונה.
     internal sealed record PlanData(Dictionary<int, SquadPlayer> Players, int Opponent, int League, int Season);
 }

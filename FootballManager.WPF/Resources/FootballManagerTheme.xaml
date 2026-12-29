@@ -1,17 +1,25 @@
 <!--
-מטרה: מגדיר צבעים וסגנונות משותפים למסכי WPF.
-מי משתמש: App.xaml וחלונות WPF.
-פעולות: Brushes וסגנונות כפתור ושדה.
-תלויות: ResourceDictionary של WPF.
+  מה הקובץ עושה: צבעים משותפים לכל המסכים. משנים צבע פעם אחת כאן, והוא משתנה בכל מקום.
+  התיקייה: Resources = צבעים ועיצוב שמשותפים לכל המסכים.
+  מי משתמש בו: MainWindow, MatchesWindow ו־Cycle4Window, דרך StaticResource.
+  סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- צבע הרקע של כל המסך. -->
     <SolidColorBrush x:Key="PageBrush" Color="#0B1421" />
+    <!-- צבע הרקע של לוחות בתוך המסך. -->
     <SolidColorBrush x:Key="PanelBrush" Color="#111F30" />
+    <!-- צבע לחלקים שצריכים לבלוט מעל הלוח. -->
     <SolidColorBrush x:Key="RaisedBrush" Color="#192A3E" />
+    <!-- צבע לקווים ולמסגרות. -->
     <SolidColorBrush x:Key="LineBrush" Color="#27394E" />
+    <!-- צבע הטקסט הרגיל. -->
     <SolidColorBrush x:Key="TextBrush" Color="#F3F6FA" />
+    <!-- צבע לטקסט משני, פחות בולט. -->
     <SolidColorBrush x:Key="MutedBrush" Color="#91A2B7" />
+    <!-- הצהוב של הכפתורים החשובים. -->
     <SolidColorBrush x:Key="AccentBrush" Color="#F4C928" />
+    <!-- ירוק להדגשות. -->
     <SolidColorBrush x:Key="GreenBrush" Color="#22A477" />
 </ResourceDictionary>

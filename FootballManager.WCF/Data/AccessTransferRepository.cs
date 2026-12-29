@@ -1,22 +1,23 @@
-// מטרה: קורא ושומר העברות בסבב 4.
-// מי משתמש: FootballManagerService.CycleFour.
-// פעולות: GetTransfers ופעולות שמירה ומחיקה.
-// תלויות: AccessDatabase, OleDb ו־TransferDto.
+// מה הקובץ עושה: כל הפעולות על טבלת ההעברות (Transfers).
+// התיקייה: Data = הקוד שמדבר עם מסד הנתונים Access.
+// מי משתמש בו: FootballManagerService.CycleFour.cs.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Data.OleDb;
 using FootballManager.Contracts;
 
 namespace FootballManager.WCF.Data;
 
-/// <summary>מאגר העברות C4 בטבלת Transfers. הוא ממיר בין שורות Access ל־TransferDto ומבצע INSERT, UPDATE ו־DELETE לפי מזהה.</summary>
+/// <summary>המחלקה שמדברת עם טבלת Transfers.</summary>
 public sealed class AccessTransferRepository(AccessDatabase database)
 {
-    /// <summary>פותחת חיבור למסד וקוראת את העברות השחקנים עם שמות השחקן והקבוצות לצורך תצוגה. כל רשומה הופכת ל־TransferDto. נקראת מתוך פעולת השליפה של שירות C4.</summary>
-    /// <returns>רשימת הרשומות שנשלפו.</returns>
+    /// <summary>מחזירה את ההעברות מהחדשה לישנה.</summary>
+    /// <returns>הרשימה שנמצאה.</returns>
     public List<TransferDto> GetTransfers()
     {
         // החיבור נוצר דרך רכיב המסד המרכזי ומשתחרר בסיום באמצעות using.
         using var connection = database.OpenConnection();
         using var command = connection.CreateCommand();
+        // בטבלה שמורים רק מספרים. ה־JOIN מביא גם את שם השחקן ואת שמות שתי הקבוצות.
         command.CommandText =
             "SELECT T.[TransferId], T.[PlayerId], T.[FromTeamId], T.[ToTeamId], " +
             "T.[TransferDate], T.[Price], P.[FirstName], P.[LastName], F.[Name], D.[Name] " +
@@ -27,6 +28,7 @@ public sealed class AccessTransferRepository(AccessDatabase database)
 
         using var reader = command.ExecuteReader();
         var transfers = new List<TransferDto>();
+        // הופכים כל שורה לאובייקט TransferDto.
         while (reader.Read())
         {
             transfers.Add(new TransferDto
@@ -46,9 +48,8 @@ public sealed class AccessTransferRepository(AccessDatabase database)
         return transfers;
     }
 
-    /// <summary>מוסיף העברה כשהמזהה 0 או מעדכן רשומה קיימת כשהמזהה אינו 0. פרמטרי OleDb מונעים חיבור ערכי טופס ישירות לתוך SQL. מחזיר true אם שורה אחת הושפעה.</summary>
-    /// <param name="transfer">נתוני העברת השחקן שעליהם פועלת הפעולה.</param>
-    /// <returns>true או false לפי הצלחת הבדיקה או השינוי.</returns>
+    /// <summary>שומרת העברה חדשה (INSERT) או מעדכנת קיימת (UPDATE). זה רישום בלבד: הסגלים של הקבוצות לא משתנים.</summary>
+    /// <param name="transfer">פרטי ההעברה.</param>
     public bool Save(TransferDto transfer)
     {
         using var connection = database.OpenConnection();
@@ -73,9 +74,8 @@ public sealed class AccessTransferRepository(AccessDatabase database)
         return command.ExecuteNonQuery() == 1;
     }
 
-    /// <summary>מוחקת שורה מטבלת Transfers לפי המזהה ומחזירה true אם נמצאה ונמחקה שורה אחת. קשרי המפתח הזר מתחייבים במסד Access.</summary>
-    /// <param name="transferId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <returns>true או false לפי הצלחת הבדיקה או השינוי.</returns>
+    /// <summary>מוחקת העברה לפי המספר שלה.</summary>
+    /// <param name="transferId">מספר ההעברה.</param>
     public bool Delete(int transferId)
     {
         using var connection = database.OpenConnection();

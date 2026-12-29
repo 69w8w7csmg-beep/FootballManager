@@ -1,20 +1,17 @@
-// מטרה: מחבר את חלון המשחקים ל־ViewModel.
-// מי משתמש: MainWindow ו־MatchesWindow.xaml.
-// פעולות: אתחול וסגירת החלון.
-// תלויות: MatchesViewModel ו־WcfServiceClient.
-// חלון המשחקים מציג נתונים ופקודות שמגיעים מ־MatchesViewModel.
+// מה הקובץ עושה: הקוד של חלון המשחקים. קצר, כי הלוגיקה נמצאת ב־MatchesViewModel.
+// התיקייה: Views = המסכים שהמשתמש רואה. לכל מסך יש קובץ xaml לעיצוב וקובץ xaml.cs לקוד.
+// זוג קבצים: MatchesWindow.xaml הוא העיצוב, הקובץ הזה הוא הקוד.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Windows;
 using FootballManager.WPF.Services;
 using FootballManager.WPF.ViewModels;
 
 namespace FootballManager.WPF.Views;
 
-/// <summary>חלון WPF למשחקים ותוצאות C3. הוא מציג נתוני MatchesViewModel ומשתמש בפקודות ה־ViewModel במקום SQL.</summary>
+/// <summary>חלון המשחקים והתוצאות. נפתח מ־MainWindow, לשחקן ולמאמן.</summary>
 public partial class MatchesWindow : Window
 {
-    /// <summary>מבצעת את שלב המערכת Matches Window באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה.</summary>
-    /// <param name="service">ערך מסוג WcfServiceClient שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="session">ערך מסוג AccountSessionViewModel שהפעולה צריכה כדי לבצע את תפקידה.</param>
+    /// <summary>יוצר את ה־ViewModel, מחבר אותו למסך דרך DataContext וטוען נתונים כשהחלון נפתח.</summary>
     public MatchesWindow(WcfServiceClient service, AccountSessionViewModel session)
     {
         InitializeComponent();
@@ -23,9 +20,7 @@ public partial class MatchesWindow : Window
         Loaded += async (_, _) => await model.InitializeAsync();
     }
 
-    /// <summary>מבצעת את שלב המערכת Confirm Delete באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה.</summary>
-    /// <param name="description">טקסט שהפעולה משתמשת בו, כגון חיפוש, הודעה או ערך טופס.</param>
-    /// <returns>true או false לפי הצלחת הבדיקה או השינוי.</returns>
+    /// <summary>מציגה חלון „למחוק?” ומחזירה true רק אם לחצו „כן”.</summary>
     private bool ConfirmDelete(string description) =>
         MessageBox.Show(this, $"למחוק את המשחק {description}?", "מחיקת משחק",
             MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No,

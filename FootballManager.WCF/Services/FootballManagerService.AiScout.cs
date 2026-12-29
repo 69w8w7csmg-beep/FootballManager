@@ -1,7 +1,7 @@
-// מטרה: מנתח שחקן מהמסד עבור Player בשרת.
-// מי משתמש: AiScoutViewModel דרך חוזה WCF.
-// פעולות: AnalyzePlayerAsync ובדיקת הרשאת הסקאוט.
-// תלויות: AccessFootballRepository ו־PlayerAnalysisProvider.
+// מה הקובץ עושה: החלק של השרת שמנתח שחקן מהמסד בעזרת AI. רק שחקן יכול להשתמש בו.
+// התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
+// מי משתמש בו: AiScoutViewModel ב־WPF.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Data.OleDb;
 using System.Net;
 using CoreWCF;
@@ -10,14 +10,15 @@ using FootballManager.Contracts;
 
 namespace FootballManager.WCF.Services;
 
-/// <summary>פעולת סקאוט AI בשרת. היא מאמתת Player, שולפת פרופיל ציבורי ממסד Access ורק אז פונה לספק החיצוני.</summary>
+/// <summary>המשך של מחלקת השרת. partial = אותה מחלקה בכמה קבצים.</summary>
 public sealed partial class FootballManagerService
 {
+    // הספק שמנתח. הטיפוס הוא המחלקה המופשטת, ובפועל זה Gemini.
     private readonly PlayerAnalysisProvider _playerAnalysis;
 
-    /// <summary>מבקשת ניתוח שחקן דרך חוזה WCF. השרת דוחה אורח בתשובת 401 ותפקידים אחרים ב־403 לפני שליפת הנתונים או שימוש בספק AI.</summary>
-    /// <param name="sessionToken">אסימון התחברות שמאפשר לשרת לזהות משתמש ותפקיד מתוך מסד הנתונים.</param>
-    /// <param name="playerId">מזהה השחקן שיש לנתח.</param>
+    /// <summary>בודקת הרשאה, מביאה את השחקן מהמסד, שולחת אותו ל־AI ומחזירה את הניתוח.</summary>
+    /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
+    /// <param name="playerId">מספר השחקן.</param>
     /// <returns>תשובת ניתוח או הודעת כשל ידידותית.</returns>
     public async Task<PlayerAnalysisResponseDto> AnalyzePlayerAsync(string sessionToken, int playerId)
     {
@@ -50,6 +51,7 @@ public sealed partial class FootballManagerService
                 Analysis = analysis
             };
         }
+        // כל סוג של תקלה מקבל הודעה משלו, והשרת ממשיך לעבוד.
         catch (PlayerAnalysisProviderException exception)
         {
             return new PlayerAnalysisResponseDto { Message = exception.Message };
@@ -68,8 +70,8 @@ public sealed partial class FootballManagerService
         }
     }
 
-    /// <summary>בודקת אסימון מול משתמש קיים ומתירה את סקאוט ה־AI לתפקיד Player בלבד. היא קובעת 401 לאורח ו־403 לתפקיד אחר.</summary>
-    /// <param name="token">אסימון התחברות שהשרת מנפיק בעת כניסה.</param>
+    /// <summary>בודקת הרשאה. לא מחובר = 401, מחובר שאינו שחקן = 403, שחקן = null (מותר).</summary>
+    /// <param name="token">האסימון של המשתמש המחובר.</param>
     /// <returns>הודעת דחייה אם המשתמש אינו מורשה, או null אם הוא Player פעיל.</returns>
     private string? AiScoutAccessError(string token)
     {

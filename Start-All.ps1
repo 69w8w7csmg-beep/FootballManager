@@ -1,8 +1,13 @@
+# מה הקובץ עושה: מפעיל את כל המערכת מקוד המקור: קודם השרת ואז לקוח ה־WPF.
+# התיקייה: התיקייה הראשית = קבצים שמפעילים את המערכת.
+# מי משתמש בו: Run-Ready.ps1, או מי שמפתח את הפרויקט.
+# סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 $ErrorActionPreference='Stop'
-# השרת והלקוח מופעלים כשני תהליכים נפרדים.
+# השרת והלקוח הם שתי תוכנות נפרדות.
 $serverScript=Join-Path $PSScriptRoot 'Start-Server.ps1'
 $running=$false
 try { $running=(Invoke-RestMethod 'http://localhost:5152/api/status' -TimeoutSec 2).databaseReady } catch { }
+# אם השרת לא פועל, מפעילים אותו ומחכים שיהיה מוכן.
 if(-not $running){
     $shell=(Get-Process -Id $PID).Path
     Start-Process -FilePath $shell -ArgumentList @('-NoProfile','-File',('"'+$serverScript+'"')) -WorkingDirectory $PSScriptRoot -WindowStyle Hidden
@@ -12,4 +17,5 @@ if(-not $running){
     }
     if(-not $running){throw 'FootballManager server did not start. Run Start-Server.ps1 to see the error.'}
 }
+# פותחים את הלקוח.
 & (Join-Path $PSScriptRoot 'Start-WPF.ps1')

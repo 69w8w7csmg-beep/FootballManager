@@ -1,18 +1,22 @@
-// מטרה: מציג סטטיסטיקה ועובדות על שחקן מהסגל הציבורי.
-// מי משתמש: גולשי עמוד ליגות והרכבים.
-// פעולות: דירוג עונתי, ביצועי משחקים אחרונים, אירועים ומצב פרסום ההרכב הבא.
-// תלויות: נתיבי הכדורגל בשרת והאירועים שמפרסם football.js.
+// מה הקובץ עושה: ביצועי שחקן ואירועי משחק בדף football.html.
+// התיקייה: FootballManager.Web = האתר: HTML למבנה, CSS לעיצוב ו־JavaScript לפעולות.
+// מציג רק נתונים שהספק פרסם. נתון חסר מוצג כחסר.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 (() => {
+  // קיצור למציאת אלמנט לפי ה־id שלו.
   const $ = id => document.getElementById(id);
+  // מה שזוכרים: הליגה, הסגל, המשחק ומספרי הטעינה.
   let catalog;
   let squad;
   let match;
   let version = 0;
   let eventsVersion = 0;
+  // סימנים של הספק: משחק שהסתיים.
   const finished = new Set(['FT', 'AET', 'PEN']);
+  // סימנים של הספק: משחק שעוד לא התחיל.
   const upcoming = new Set(['NS', 'TBD']);
 
-  /** קוראת נתונים מהשרת של הפרויקט, עם הודעת שגיאה בטוחה להצגה. */
+  // מביאה JSON מהשרת. אם הייתה שגיאה, זורקת את ההודעה.
   async function read(path) {
     const response = await fetch('/api/football/' + path);
     const data = await response.json();
@@ -20,12 +24,14 @@
     return data;
   }
 
+  // מנקה את הביצועים שהוצגו קודם.
   function clearPerformance() {
     version++;
     for (const id of ['performance-status', 'performance-season', 'performance-games', 'performance-next']) $(id).replaceChildren();
     $('performance-load').disabled = !squad?.players.length;
   }
 
+  // ממלאת את רשימת השחקנים אחרי שנטען סגל.
   function setSquad(value) {
     squad = value;
     const options = (squad?.players || []).map(player => new Option(player.name, player.id));
@@ -34,23 +40,26 @@
     clearPerformance();
   }
 
+  // מוסיפה שורה לרשימה.
   function item(list, text) {
     const row = document.createElement('li');
     row.textContent = text;
     $(list).append(row);
   }
 
+  // טקסט של משחק: תאריך ושתי הקבוצות.
   function fixtureLabel(fixture) {
     return `${new Date(fixture.fixture.date).toLocaleDateString('he-IL')} · ${fixture.teams.home.name} מול ${fixture.teams.away.name}`;
   }
 
-  /** מציגה רק נתוני שחקן שהספק פרסם. הופעות עבר משמשות להקשר, בלי להציג אותן כתחזית. */
+  // כפתור „הצג ביצועים”: דירוג עונתי, חמישה משחקים אחרונים וההרכב הבא.
   async function loadPerformance() {
     if (!squad || !catalog) return;
     clearPerformance();
     const request = version;
     const player = Number($('performance-player').value);
     const team = squad.team;
+    // המשחקים של הקבוצה: חמישה שהסתיימו ואחד עתידי.
     const fixtures = catalog.matches.filter(row => [row.teams.home.id, row.teams.away.id].includes(team));
     const recent = fixtures.filter(row => finished.has(row.fixture.status.short))
       .sort((a, b) => b.fixture.timestamp - a.fixture.timestamp).slice(0, 5);
@@ -59,6 +68,7 @@
     $('performance-load').disabled = true;
     $('performance-status').textContent = 'טוען נתוני שחקן מהשרת…';
     const query = new URLSearchParams({ player, league: catalog.league, season: catalog.season });
+    // כל הבקשות נשלחות ביחד. אם אחת נכשלה, השאר מוצגות.
     const [season, ...games] = await Promise.allSettled([
       read('player-season?' + query), ...recent.map(row => read('match-players/' + row.fixture.id)),
       next ? read('lineups/' + next.fixture.id) : Promise.resolve([])
@@ -83,6 +93,7 @@
         : result.status === 'rejected' ? 'נתוני המשחק לא נטענו.' : 'לא נמצאה רשומת ביצועים לשחקן במשחק זה.';
       item('performance-games', `${label} — ${details}`);
     });
+    // האם השחקן מופיע בהרכב שפורסם למשחק הבא.
     const listing = nextLineup.value?.find(row => row.team?.id === team);
     let status = next ? 'טרם פורסם הרכב לקבוצה למשחק הבא.' : 'אין משחק עתידי זמין בעונה שנבחרה.';
     if (nextLineup.status === 'rejected') status = 'בדיקת פרסום ההרכב נכשלה.';
@@ -96,7 +107,7 @@
     $('performance-load').disabled = false;
   }
 
-  /** טוענת אירועים שפורסמו למשחק הנבחר בלבד. */
+  // כפתור „אירועי המשחק”.
   async function loadEvents() {
     const request = ++eventsVersion;
     $('events-list').replaceChildren();
@@ -115,9 +126,11 @@
     }
   }
 
+  // מכאן: איזה פקד מפעיל איזו פעולה.
   $('filters').addEventListener('submit', () => { catalog = null; setSquad(null); });
   $('team').addEventListener('change', () => setSquad(null));
   $('performance-player').addEventListener('change', clearPerformance);
+  // football.js הודיע שנטענה ליגה, סגל או נבחר משחק.
   document.addEventListener('football-league-loaded', event => { catalog = event.detail; });
   document.addEventListener('football-squad-loaded', event => setSquad(event.detail));
   document.addEventListener('football-match-selected', event => {

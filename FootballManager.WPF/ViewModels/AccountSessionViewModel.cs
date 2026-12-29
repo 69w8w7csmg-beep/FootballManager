@@ -1,20 +1,22 @@
-// מטרה: שומר בזיכרון הלקוח את פרטי ההתחברות שאישר השרת.
-// מי משתמש: MainWindow, MatchesViewModel, Cycle4ContentViewModel וחלונות הבינה.
-// פעולות: Start ו־Clear של מצב Session.
-// תלויות: LoginResponseDto מהחוזה.
+// מה הקובץ עושה: זוכר מי מחובר עכשיו: אסימון, שם משתמש ותפקיד.
+// התיקייה: ViewModels = הנתונים והפעולות של המסכים, בלי העיצוב (MVVM).
+// מי משתמש בו: MainWindow וכל החלונות שנפתחים ממנו.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using FootballManager.Contracts;
 
 namespace FootballManager.WPF.ViewModels;
 
-/// <summary>אובייקט Session בצד WPF שמחזיק את שם המשתמש, Role ואסימון ההפעלה שהתקבלו מהשרת, ומנקה אותם ביציאה.</summary>
+/// <summary>פרטי ההתחברות הנוכחית. נשמרים רק בזיכרון ונעלמים כשסוגרים את התוכנה.</summary>
 public sealed class AccountSessionViewModel
 {
+    // האסימון שהשרת נתן בכניסה. שולחים אותו בכל בקשה כדי שהשרת ידע מי אנחנו.
     public string SessionToken { get; private set; } = string.Empty;
+    // שם המשתמש המחובר.
     public string Username { get; private set; } = string.Empty;
+    // התפקיד: Player, Manager או Admin.
     public string Role { get; private set; } = string.Empty;
 
-    /// <summary>מכינה או מאתחלת את רכיב המערכת המתואר בשם Start לפני השימוש בו. נקראת בקוד מתוך Login_Click.</summary>
-    /// <param name="login">אובייקט נתונים שמעביר מידע בין שכבות.</param>
+    /// <summary>שומרת את פרטי המשתמש אחרי כניסה מוצלחת.</summary>
     public void Start(LoginResponseDto login)
     {
         SessionToken = login.SessionToken;
@@ -22,7 +24,7 @@ public sealed class AccountSessionViewModel
         Role = login.Role;
     }
 
-    /// <summary>מסיימת או מנקה את המצב Clear כדי להחזיר את הרכיב למצב המתאים. נקראת בקוד מתוך Clear Player Form_Click, Clear Team Form_Click.</summary>
+    /// <summary>מוחקת את הפרטים בהתנתקות.</summary>
     public void Clear()
     {
         SessionToken = string.Empty;

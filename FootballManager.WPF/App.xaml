@@ -1,9 +1,10 @@
 <!--
-מטרה: מגדיר את כניסת WPF ואת משאבי היישום.
-מי משתמש: WPF בעת אתחול.
-פעולות: StartupUri ומיזוג משאבים.
-תלויות: MainWindow ו־FootballManagerTheme.
+  מה הקובץ עושה: נקודת הפתיחה של תוכנת ה־WPF. מגדיר איזו פעולה רצה כשהתוכנה נפתחת.
+  התיקייה: FootballManager.WPF = תוכנת הלקוח למחשב.
+  זוג קבצים: App.xaml הוא ההגדרות, App.xaml.cs הוא הקוד.
+  סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 -->
+<!-- Startup אומר ל־WPF להפעיל את OpenWorkspace שב־App.xaml.cs. שם נפתח החלון הראשון. -->
 <Application x:Class="FootballManager.WPF.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"

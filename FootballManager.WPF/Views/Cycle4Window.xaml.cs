@@ -1,7 +1,7 @@
-// מטרה: מקים חלון C4 ומחבר אותו לתצוגה ולפקודות.
-// מי משתמש: MainWindow ו־Cycle4Window.xaml.
-// פעולות: אתחול, אירועי בחירה וסגירת החלון.
-// תלויות: Cycle4ContentViewModel.
+// מה הקובץ עושה: הקוד של חלון ההעברות והסטטיסטיקות. קצר, כי הלוגיקה נמצאת ב־Cycle4ContentViewModel.
+// התיקייה: Views = המסכים שהמשתמש רואה. לכל מסך יש קובץ xaml לעיצוב וקובץ xaml.cs לקוד.
+// זוג קבצים: Cycle4Window.xaml הוא העיצוב, הקובץ הזה הוא הקוד.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Windows;
 using FootballManager.Contracts;
 using FootballManager.WPF.Services;
@@ -9,13 +9,10 @@ using FootballManager.WPF.ViewModels;
 
 namespace FootballManager.WPF.Views;
 
-/// <summary>חלון WPF שמציג למאמן את שתי יכולות C4: ניהול העברות וניהול סטטיסטיקות. פקודות Binding מחוברות ל־Cycle4ContentViewModel.</summary>
+/// <summary>חלון ההעברות והסטטיסטיקות. נפתח מ־MainWindow, ומוצג רק למאמן.</summary>
 public partial class Cycle4Window : Window
 {
-    /// <summary>מבצעת את שלב המערכת Cycle4Window באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה.</summary>
-    /// <param name="service">ערך מסוג WcfServiceClient שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="session">ערך מסוג AccountSessionViewModel שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="rememberTransfer">נתוני העברת השחקן שעליהם פועלת הפעולה.</param>
+    /// <summary>יוצר את ה־ViewModel, מחבר אותו למסך דרך DataContext וטוען נתונים כשהחלון נפתח.</summary>
     public Cycle4Window(
         WcfServiceClient service, AccountSessionViewModel session, Action<TransferDto> rememberTransfer)
     {
@@ -25,14 +22,10 @@ public partial class Cycle4Window : Window
         Loaded += async (_, _) => await model.InitializeAsync();
     }
 
-    /// <summary>מופעלת בעקבות אירוע ממשק המשתמש Close_Click ומחברת בין פעולת המשתמש לבין הטיפול במסך.</summary>
-    /// <param name="sender">ערך מסוג object שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="e">פרטי האירוע ש-WPF מוסר בעת הפעלת הפעולה.</param>
+    /// <summary>לחיצה על „חזרה”. סוגרת את החלון וחוזרת ל־MainWindow.</summary>
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
 
-    /// <summary>מבצעת את שלב המערכת Confirm Delete באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה.</summary>
-    /// <param name="description">טקסט שהפעולה משתמשת בו, כגון חיפוש, הודעה או ערך טופס.</param>
-    /// <returns>true או false לפי הצלחת הבדיקה או השינוי.</returns>
+    /// <summary>מציגה חלון „למחוק?” ומחזירה true רק אם לחצו „כן”.</summary>
     private bool ConfirmDelete(string description) =>
         MessageBox.Show(this, $"למחוק את {description}?", "אישור מחיקה",
             MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No,

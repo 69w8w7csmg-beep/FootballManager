@@ -1,24 +1,28 @@
-// מטרה: מבודד תורי שיחה לפי חשבון בזיכרון השרת.
-// מי משתמש: FootballManagerService.ChatAsync.
-// פעולות: ForUser מאתר או יוצר תור לפי UserId.
-// תלויות: ConcurrentDictionary ו־SemaphoreSlim.
+// מה הקובץ עושה: זוכר את השיחה של כל שחקן עם ה־AI, כדי שהוא יבין שאלות המשך.
+// התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
+// מי משתמש בו: FootballManagerService.AiChat.cs. השיחות נשמרות בזיכרון בלבד ונמחקות כשהשרת נסגר.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Collections.Concurrent;
 
 namespace FootballManager.WCF.Services;
 
-/// <summary>שומר שיחות בזיכרון השרת לפי מזהה משתמש ומסדר בקשות מקבילות של אותו משתמש.</summary>
+/// <summary>שומר שיחה נפרדת לכל משתמש.</summary>
 public sealed class AiChatHistoryStore
 {
+    // מילון: מספר המשתמש והשיחה שלו. Concurrent אומר שכמה בקשות יכולות להשתמש בו באותו זמן.
     private readonly ConcurrentDictionary<int, UserConversation> _conversations = new();
 
-    /// <summary>מחזיר את תור הצ׳אט השייך למזהה החשבון ויוצר תור ריק בפנייה הראשונה.</summary>
-    /// <param name="userId">מזהה המשתמש שנשלף או מתעדכן.</param>
-    /// <returns>מופע התור שמשויך למשתמש בזיכרון השרת.</returns>
+    /// <summary>מחזירה את השיחה של המשתמש. אם אין, יוצרת שיחה ריקה.</summary>
+    /// <param name="userId">מספר המשתמש.</param>
+    /// <returns>השיחה של המשתמש.</returns>
     public UserConversation ForUser(int userId) => _conversations.GetOrAdd(userId, _ => new UserConversation());
 
+    /// <summary>השיחה של משתמש אחד.</summary>
     public sealed class UserConversation
     {
+        // מנעול: רק שאלה אחת של אותו משתמש מטופלת בכל רגע.
         public SemaphoreSlim Gate { get; } = new(1, 1);
+        // השאלות והתשובות לפי הסדר.
         public List<AiChatTurn> Turns { get; } = [];
     }
 }

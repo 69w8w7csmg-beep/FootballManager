@@ -1,34 +1,40 @@
-// מטרה: מתרגם בקשות דפדפן לפעולות חוזה WCF באותו שרת.
-// מי משתמש: site.js, content.js ו־Program.
-// פעולות: MapFootballManagerWebApi, ProtectedResult וקריאת עוגיית Session.
-// תלויות: HttpContext, IFootballManagerService ו־FootballManagerService.
+// מה הקובץ עושה: הכתובות שהאתר פונה אליהן. כל כתובת קוראת לאותה פעולה בשרת שגם ה־WPF משתמש בה.
+// התיקייה: Web = הכתובות שהאתר פונה אליהן (HTTP).
+// מי משתמש בו: site.js ו־content.js.
+// GET = לקרוא נתונים, POST = לשמור או לבצע, DELETE = למחוק.
+// האסימון נשמר בעוגייה (cookie) בדפדפן, ולכן ה־JavaScript לא רואה אותו.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using FootballManager.Contracts;
 using FootballManager.WCF.Contracts;
 using FootballManager.WCF.Services;
 
 namespace FootballManager.WCF.Web;
 
-/// <summary>נקודות REST של האתר הקיים מ־C2. הן משתמשות באותו שירות משתמשים, ובסבב C4 לא מוסיפים להן מסכי תוכן.</summary>
+/// <summary>מחברת בין כתובות HTTP לבין הפעולות של FootballManagerService.</summary>
 public static class FootballManagerWebApi
 {
+    // השם של העוגייה ששומרת את האסימון.
     private const string SessionCookie = "fm_session";
 
-    /// <summary>מבצעת את שלב המערכת Map Football Manager Web Api באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה. נקראת בקוד מתוך אתחול.</summary>
-    /// <param name="app">ערך מסוג WebApplication שהפעולה צריכה כדי לבצע את תפקידה.</param>
+    /// <summary>רושמת את כל הכתובות. נקראת פעם אחת מ־Program.cs.</summary>
     public static void MapFootballManagerWebApi(this WebApplication app)
     {
+        // האם השרת והמסד מוכנים.
         app.MapGet("/api/status", (IServiceProvider services) =>
             Results.Ok(WithService(services, service => service.GetServiceStatus())));
 
+        // מי מחובר עכשיו.
         app.MapGet("/api/session", (HttpContext context, IServiceProvider services) =>
         {
             var result = WithService(services, service => service.GetCurrentSession(Token(context)));
             return result.Succeeded ? Results.Ok(PublicSession(result)) : Results.Unauthorized();
         });
 
+        // הרשמה.
         app.MapPost("/api/auth/register", (RegisterRequestDto request, IServiceProvider services) =>
             Results.Ok(WithService(services, service => service.Register(request))));
 
+        // התחברות. אם הצליחה, האסימון נשמר בעוגייה.
         app.MapPost("/api/auth/login", (LoginRequestDto request, HttpContext context, IServiceProvider services) =>
         {
             var result = WithService(services, service => service.Login(request));
@@ -39,6 +45,7 @@ public static class FootballManagerWebApi
 
             context.Response.Cookies.Append(SessionCookie, result.SessionToken, new CookieOptions
             {
+                // HttpOnly = קוד JavaScript לא יכול לקרוא את העוגייה. Strict = אתר אחר לא יכול לשלוח אותה.
                 HttpOnly = true,
                 Secure = context.Request.IsHttps,
                 SameSite = SameSiteMode.Strict,
@@ -49,6 +56,7 @@ public static class FootballManagerWebApi
             return Results.Ok(PublicSession(result));
         });
 
+        // התנתקות ומחיקת העוגייה.
         app.MapPost("/api/auth/logout", (HttpContext context, IServiceProvider services) =>
         {
             var result = WithService(services, service => service.Logout(Token(context)));
@@ -56,6 +64,7 @@ public static class FootballManagerWebApi
             return Results.Ok(result);
         });
 
+        // רשימת השחקנים, עם סינון. פתוח לכולם.
         app.MapGet("/api/players", (
             string? searchText,
             string? position,
@@ -65,54 +74,71 @@ public static class FootballManagerWebApi
                 service.GetPlayers(searchText ?? string.Empty, position ?? string.Empty,
                     minimumRating ?? 0, maximumRating ?? 100))));
 
+        // רשימת הקבוצות. פתוח לכולם.
         app.MapGet("/api/teams", (IServiceProvider services) =>
             Results.Ok(WithService(services, service => service.GetTeams())));
 
+        // הסגל של קבוצה. {teamId:int} הוא מספר שמגיע מתוך הכתובת.
         app.MapGet("/api/teams/{teamId:int}/roster", (int teamId, IServiceProvider services) =>
             Results.Ok(WithService(services, service => service.GetTeamRoster(teamId))));
 
+        // המועדפים של השחקן המחובר: הצגה, הוספה והסרה.
         app.MapGet("/api/favorites", (HttpContext context, IServiceProvider services) =>
             ProtectedResult(services, service => service.GetMyFavorites(Token(context))));
 
+        // הוספה למועדפים.
         app.MapPost("/api/favorites/{playerId:int}", (int playerId, HttpContext context, IServiceProvider services) =>
             ProtectedResult(services, service => service.AddFavorite(Token(context), playerId)));
 
+        // הסרה מהמועדפים.
         app.MapDelete("/api/favorites/{playerId:int}", (int playerId, HttpContext context, IServiceProvider services) =>
             ProtectedResult(services, service => service.RemoveFavorite(Token(context), playerId)));
 
+        // דף הניהול של האדמין: רשימת החשבונות.
         app.MapGet("/api/admin/users", (HttpContext context, IServiceProvider services) =>
             ProtectedResult(services, service => service.GetManagedUsers(Token(context))));
 
+        // האדמין יוצר חשבון.
         app.MapPost("/api/admin/users", (CreateManagedUserRequestDto request, HttpContext context, IServiceProvider services) =>
             ProtectedResult(services, service => service.CreateManagedUser(Token(context), request)));
 
+        // האדמין מוחק חשבון.
         app.MapDelete("/api/admin/users/{userId:int}", (int userId, HttpContext context, IServiceProvider services) =>
             ProtectedResult(services, service => service.DeleteManagedUser(Token(context), userId)));
 
+        // האדמין משנה תפקיד.
         app.MapPost("/api/admin/users/{userId:int}/role", (int userId, RoleChangeRequest request, HttpContext context, IServiceProvider services) =>
             ProtectedResult(services, service => service.UpdateUserRole(Token(context), userId, request.Role)));
 
+        // האדמין חוסם או מבטל חסימה.
         app.MapPost("/api/admin/users/{userId:int}/block", (int userId, BlockUserRequest request, HttpContext context, IServiceProvider services) =>
             ProtectedResult(services, service => service.SetUserBlocked(Token(context), userId, request.IsBlocked)));
 
+        // הפעולות של המאמן: שמירת שחקן.
         app.MapPost("/api/manager/players", (PlayerDto player, HttpContext context, IServiceProvider services) =>
             ProtectedResult(services, service => service.SavePlayer(Token(context), player)));
 
+        // מחיקת שחקן.
         app.MapDelete("/api/manager/players/{playerId:int}", (int playerId, HttpContext context, IServiceProvider services) =>
             ProtectedResult(services, service => service.DeletePlayer(Token(context), playerId)));
 
+        // שמירת קבוצה.
         app.MapPost("/api/manager/teams", (TeamDto team, HttpContext context, IServiceProvider services) =>
             ProtectedResult(services, service => service.SaveTeam(Token(context), team)));
 
+        // מחיקת קבוצה.
         app.MapDelete("/api/manager/teams/{teamId:int}", (int teamId, HttpContext context, IServiceProvider services) =>
             ProtectedResult(services, service => service.DeleteTeam(Token(context), teamId)));
 
+        // הוספת שחקן לסגל.
         app.MapPost("/api/manager/teams/{teamId:int}/players/{playerId:int}", (int teamId, int playerId, HttpContext context, IServiceProvider services) =>
             ProtectedResult(services, service => service.AddPlayerToTeam(Token(context), teamId, playerId)));
 
+        // הסרת שחקן מהסגל.
         app.MapDelete("/api/manager/teams/{teamId:int}/players/{playerId:int}", (int teamId, int playerId, HttpContext context, IServiceProvider services) =>
             ProtectedResult(services, service => service.RemovePlayerFromTeam(Token(context), teamId, playerId)));
 
+        // משחקים: הצגה, שמירה ומחיקה.
         app.MapGet("/api/matches", (HttpContext context, IServiceProvider services) =>
             ProtectedResult(services, service => service.GetMatches(Token(context), string.Empty, null)));
         app.MapPost("/api/matches", (MatchDto match, HttpContext context, IServiceProvider services) =>
@@ -120,6 +146,7 @@ public static class FootballManagerWebApi
         app.MapDelete("/api/matches/{id:int}", (int id, HttpContext context, IServiceProvider services) =>
             ProtectedResult(services, service => service.DeleteMatch(Token(context), id)));
 
+        // העברות: הצגה, שמירה ומחיקה.
         app.MapGet("/api/transfers", (HttpContext context, IServiceProvider services) =>
             ProtectedResult(services, service => service.GetTransfers(Token(context))));
         app.MapPost("/api/transfers", (TransferDto transfer, HttpContext context, IServiceProvider services) =>
@@ -127,6 +154,7 @@ public static class FootballManagerWebApi
         app.MapDelete("/api/transfers/{id:int}", (int id, HttpContext context, IServiceProvider services) =>
             ProtectedResult(services, service => service.DeleteTransfer(Token(context), id)));
 
+        // סטטיסטיקות: הצגה, שמירה ומחיקה.
         app.MapGet("/api/statistics", (HttpContext context, IServiceProvider services) =>
             ProtectedResult(services, service => service.GetPlayerStatistics(Token(context))));
         app.MapPost("/api/statistics", (PlayerStatisticDto statistic, HttpContext context, IServiceProvider services) =>
@@ -135,19 +163,16 @@ public static class FootballManagerWebApi
             ProtectedResult(services, service => service.DeletePlayerStatistic(Token(context), id)));
     }
 
-    /// <summary>מבצעת את שלב המערכת With Service באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה. נקראת בקוד מתוך Map Football Manager Web Api.</summary>
-    /// <param name="services">ערך מסוג IServiceProvider שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="action">ערך מסוג Func&lt;FootballManagerService, T&gt; שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <returns>ערך מסוג T שמשמש את הקוד הקורא.</returns>
+    /// <summary>מפעילה פעולה אחת בשרת ומחזירה את התוצאה. Func הוא Delegate: פעולה שמועברת כפרמטר.</summary>
     private static T WithService<T>(IServiceProvider services, Func<FootballManagerService, T> action)
     {
         using var scope = services.CreateScope();
         return action(scope.ServiceProvider.GetRequiredService<FootballManagerService>());
     }
 
-    /// <summary>מפעילה פעולה מוגנת של האתר, ומשיבה ב־JSON עם סטטוס ה־HTTP שבדיקת ההרשאות של השירות קבעה לאותה בקשה.</summary>
+    /// <summary>אותו דבר, אבל לפעולה שדורשת הרשאה. מחזירה גם את הקוד: 200, 401 או 403.</summary>
     /// <param name="services">ספק השירותים שממנו נוצר מופע חדש לבקשה.</param>
-    /// <param name="action">הפעולה שזקוקה לחשבון פעיל ולתפקיד המתאים.</param>
+    /// <param name="action">הפעולה שתרוץ אם יש הרשאה.</param>
     /// <returns>תשובת השירות עם הודעת המצב וקוד HTTP.</returns>
     private static IResult ProtectedResult<T>(IServiceProvider services, Func<IFootballManagerService, T> action)
     {
@@ -157,14 +182,10 @@ public static class FootballManagerWebApi
         return Results.Json(result, statusCode: (int)service.ResponseStatus);
     }
 
-    /// <summary>מבצעת את שלב המערכת Token באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה. נקראת בקוד מתוך Map Football Manager Web Api.</summary>
-    /// <param name="context">ערך מסוג HttpContext שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <returns>מחרוזת שמייצגת את תוצאת הפעולה.</returns>
+    /// <summary>קוראת את האסימון מהעוגייה.</summary>
     private static string Token(HttpContext context) => context.Request.Cookies[SessionCookie] ?? string.Empty;
 
-    /// <summary>מבצעת את שלב המערכת Public Session באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה. נקראת בקוד מתוך Map Football Manager Web Api.</summary>
-    /// <param name="result">אובייקט נתונים שמעביר מידע בין שכבות.</param>
-    /// <returns>אובייקט תשובה או נתונים לשכבה הקוראת.</returns>
+    /// <summary>עותק של התשובה בלי האסימון, כדי שהוא לא יגיע ל־JavaScript.</summary>
     private static LoginResponseDto PublicSession(LoginResponseDto result) => new()
     {
         Succeeded = result.Succeeded,
@@ -173,8 +194,8 @@ public static class FootballManagerWebApi
         Role = result.Role
     };
 
-    /// <summary>המחלקה RoleChangeRequest מרכזת אחריות של נקודות REST של האתר הקיים מ-C2. רכיבים אחרים משתמשים בה כדי לבצע את פעולותיה ולחבר בין שכבות הפרויקט.</summary>
+    /// <summary>מה שהאתר שולח כשמשנים תפקיד.</summary>
     public sealed record RoleChangeRequest(string Role);
-    /// <summary>המחלקה BlockUserRequest מרכזת אחריות של נקודות REST של האתר הקיים מ-C2. רכיבים אחרים משתמשים בה כדי לבצע את פעולותיה ולחבר בין שכבות הפרויקט.</summary>
+    /// <summary>מה שהאתר שולח כשחוסמים חשבון.</summary>
     public sealed record BlockUserRequest(bool IsBlocked);
 }

@@ -1,7 +1,8 @@
-// מטרה: מגדיר ממשק מחלקה לספק ניתוח שחקן בשרת.
-// מי משתמש: FootballManagerService ו־GeminiPlayerAnalysisProvider.
-// פעולות: AnalyzePlayerAsync ושגיאת PlayerAnalysisProviderException.
-// תלויות: PlayerDto מהספרייה המשותפת.
+// מה הקובץ עושה: מגדיר מה זה „ספק שמנתח שחקן”, ומכיל ספק אחד לדוגמה: OpenAI.
+// התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
+// מי משתמש בו: FootballManagerService.AiScout.cs. בפועל השרת משתמש ב־GeminiPlayerAnalysisProvider.
+// זו דוגמה לירושה ולפולימורפיזם: אותה פעולה, וכל ספק מבצע אותה אחרת.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -10,26 +11,30 @@ using Microsoft.Extensions.Configuration;
 
 namespace FootballManager.WCF.Services;
 
-/// <summary>מחלקת בסיס לשירותי ניתוח שחקנים. היא מגדירה פעולה משותפת שהשרת יכול להחליף במימוש שירות אחר.</summary>
+/// <summary>מחלקה מופשטת (abstract). אי אפשר ליצור ממנה אובייקט, רק לרשת ממנה.</summary>
 public abstract class PlayerAnalysisProvider
 {
-    /// <summary>מנתחת פרופיל שחקן ומחזירה טקסט להצגה. פרטי השחקן הם נתונים ציבוריים ממסד הפרויקט.</summary>
-    /// <param name="player">פרופיל השחקן שנשלף בשרת ממסד Access.</param>
-    /// <param name="cancellationToken">אסימון ביטול לשמירה על זמן תגובה מוגבל.</param>
+    /// <summary>כל ספק חייב לכתוב את הפעולה הזאת: מקבלת שחקן ומחזירה טקסט.</summary>
+    /// <param name="player">השחקן שנטען מהמסד.</param>
+    /// <param name="cancellationToken">מאפשר לעצור את הבקשה באמצע.</param>
     /// <returns>טקסט ניתוח בעברית.</returns>
     public abstract Task<string> AnalyzePlayerAsync(PlayerDto player, CancellationToken cancellationToken = default);
 }
 
-/// <summary>מימוש שרתי של ניתוח שחקנים באמצעות OpenAI Responses API. המפתח נקרא ממשתנה סביבה בשרת ונשלח רק מהשרת לספק.</summary>
+/// <summary>ספק של OpenAI. יורש מ־PlayerAnalysisProvider. כרגע השרת לא בוחר בו.</summary>
 public sealed class OpenAiPlayerAnalysisProvider : PlayerAnalysisProvider
 {
+    // השם של משתנה הסביבה שבו נמצא המפתח.
     private const string ApiKeyEnvironmentVariable = "FOOTBALLMANAGER_AI_API_KEY";
+    // הכתובת של OpenAI.
     private static readonly Uri Endpoint = new("https://api.openai.com/v1/responses");
+    // שולח את הבקשות לאינטרנט.
     private readonly HttpClient _httpClient;
+    // ההגדרות מ־appsettings.json.
     private readonly IConfiguration _configuration;
 
-    /// <summary>יוצרת ספק AI עם HttpClient מנוהל והגדרות שרת.</summary>
-    /// <param name="httpClient">לקוח HTTP שהוזרק באמצעות DI.</param>
+    /// <summary>מקבלת את הכלים שהיא צריכה ושומרת אותם.</summary>
+    /// <param name="httpClient">שולח בקשות לאינטרנט.</param>
     /// <param name="configuration">הגדרות WCF, כולל שם המודל האופציונלי.</param>
     public OpenAiPlayerAnalysisProvider(HttpClient httpClient, IConfiguration configuration)
     {
@@ -37,9 +42,9 @@ public sealed class OpenAiPlayerAnalysisProvider : PlayerAnalysisProvider
         _configuration = configuration;
     }
 
-    /// <summary>שולחת לספק החיצוני רק נתונים מקצועיים ציבוריים של השחקן, מחלצת את טקסט הניתוח ומחזירה שגיאות בניסוח בטוח.</summary>
-    /// <param name="player">שחקן שנשלף בצד השרת.</param>
-    /// <param name="cancellationToken">אסימון לביטול במקרה של timeout או סגירת הבקשה.</param>
+    /// <summary>שולחת את נתוני השחקן ל־OpenAI ומחזירה את הניתוח. override = כתיבה מחדש של הפעולה מהמחלקה שממנה יורשים.</summary>
+    /// <param name="player">השחקן שנטען מהמסד.</param>
+    /// <param name="cancellationToken">מאפשר לעצור את הבקשה באמצע.</param>
     /// <returns>ניתוח בעברית; במקרה של מפתח חסר, רשת לא זמינה או תשובה ריקה נזרקת שגיאה עם הודעה ידידותית.</returns>
     public override async Task<string> AnalyzePlayerAsync(PlayerDto player, CancellationToken cancellationToken = default)
     {
@@ -56,7 +61,7 @@ public sealed class OpenAiPlayerAnalysisProvider : PlayerAnalysisProvider
             model = "gpt-4.1-mini";
         }
 
-        // לא שולחים שם משתמש, Session או פרטים אישיים; רק נתונים מקצועיים שכבר מוצגים בפרופיל השחקן.
+        // שולחים רק גיל, עמדה וציונים. השם לא נשלח.
         var playerData = JsonSerializer.Serialize(new { player.Age, player.Position, player.Rating,
             player.Speed, player.Shooting, player.Passing, player.Defense });
         using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint);
@@ -77,6 +82,7 @@ public sealed class OpenAiPlayerAnalysisProvider : PlayerAnalysisProvider
                 "שירות הניתוח החיצוני אינו זמין כרגע. בדוק את הגדרות המפתח והחיבור ונסה שוב.");
         }
 
+        // קוראים את התשובה ומוציאים ממנה את הטקסט.
         var responseJson = await response.Content.ReadAsStringAsync(cancellationToken);
         try
         {
@@ -95,8 +101,8 @@ public sealed class OpenAiPlayerAnalysisProvider : PlayerAnalysisProvider
         }
     }
 
-    /// <summary>מחלצת טקסט מפלט Responses API, כולל המבנה המקונן של הודעות ותוכן.</summary>
-    /// <param name="root">שורש מסמך ה־JSON שחזר מהספק.</param>
+    /// <summary>מוצאת את הטקסט בתוך תשובת ה־JSON.</summary>
+    /// <param name="root">התשובה של הספק כ־JSON.</param>
     /// <returns>טקסט הניתוח, או מחרוזת ריקה אם אין טקסט.</returns>
     private static string ExtractAnalysisText(JsonElement root)
     {
@@ -136,10 +142,10 @@ public sealed class OpenAiPlayerAnalysisProvider : PlayerAnalysisProvider
     }
 }
 
-/// <summary>שגיאה מבוקרת שהספק משליך כשאין אפשרות להשלים ניתוח, עם הודעה שמותר להציג למשתמש.</summary>
+/// <summary>שגיאה שלנו, עם הודעה שמותר להציג למשתמש.</summary>
 public sealed class PlayerAnalysisProviderException : Exception
 {
-    /// <summary>יוצרת שגיאה עם הודעה ידידותית, בלי פרטי מפתח או תשובת ספק פנימית.</summary>
-    /// <param name="message">נוסח בטוח להצגה בלקוח.</param>
+    /// <summary>שומרת את ההודעה.</summary>
+    /// <param name="message">הודעה שמותר להציג למשתמש.</param>
     public PlayerAnalysisProviderException(string message) : base(message) { }
 }

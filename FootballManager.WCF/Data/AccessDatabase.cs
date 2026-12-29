@@ -1,7 +1,9 @@
-// מטרה: מקים את שמונה הטבלאות ופותח חיבור Access בשרת.
-// מי משתמש: Program ומאגרי Access.
-// פעולות: Initialize, EnsureTable ו־OpenConnection.
-// תלויות: OleDb, ACE 16 וקובץ FootballManager.accdb.
+// מה הקובץ עושה: יוצר את קובץ מסד הנתונים Access ואת הטבלאות, ופותח חיבור אליו.
+// התיקייה: Data = הקוד שמדבר עם מסד הנתונים Access.
+// מי משתמש בו: Program.cs בהפעלה, וכל מחלקות ה־Repository בתיקייה הזאת.
+// הטבלאות: Users, Teams, Players, TeamPlayers, Matches, PlayerStatistics, Transfers, Favorites.
+// PRIMARY KEY = מפתח ראשי, מספר שמזהה כל שורה. FOREIGN KEY = מפתח זר, קישור לשורה בטבלה אחרת. COUNTER = מספר שגדל לבד.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Data;
 using System.Data.OleDb;
 using System.Reflection;
@@ -9,15 +11,15 @@ using System.Runtime.InteropServices;
 
 namespace FootballManager.WCF.Data;
 
-/// <summary>רכיב תשתית שרת WCF שמחשב את נתיב קובץ Access, יוצר/מוודא את הטבלאות והאינדקסים, ופותח חיבורי OleDb. רק שכבת השרת משתמשת בו.</summary>
+/// <summary>החיבור למסד הנתונים. רק כאן כתוב איפה הקובץ נמצא ואיך מתחברים אליו.</summary>
 public sealed class AccessDatabase
 {
+    // המקום של קובץ המסד במחשב.
     private readonly string _databasePath;
+    // הטקסט שאומר ל־OleDb לאיזה קובץ להתחבר.
     private readonly string _connectionString;
 
-    /// <summary>מבצעת את שלב המערכת Access Database באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה.</summary>
-    /// <param name="configuration">ערך מסוג IConfiguration שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="environment">ערך מסוג IHostEnvironment שהפעולה צריכה כדי לבצע את תפקידה.</param>
+    /// <summary>קוראת מההגדרות איפה קובץ המסד. אם לא כתוב, משתמשת ב־Data/FootballManager.accdb.</summary>
     public AccessDatabase(IConfiguration configuration, IHostEnvironment environment)
     {
         var relativePath = configuration["AccessDatabase:Path"] ?? "Data/FootballManager.accdb";
@@ -26,13 +28,16 @@ public sealed class AccessDatabase
             $"Provider=Microsoft.ACE.OLEDB.16.0;Data Source={_databasePath};Persist Security Info=False;";
     }
 
+    // true אחרי שכל הטבלאות נבדקו.
     public bool IsReady { get; private set; }
 
+    // מאפשר למחלקות אחרות לדעת איפה המסד.
     public string DatabasePath => _databasePath;
 
-    /// <summary>נקראת בעת אתחול WCF. היא מוודאת שקובץ Access קיים, פותחת חיבור ומוודאת את Users, Teams, Players, TeamPlayers, Matches, PlayerStatistics, Transfers ו־Favorites יחד עם המפתחות והאינדקסים. בסיום IsReady מציין שהמסד מוכן; שגיאת ספק או מערכת הפעלה נזרקת ומדווחת באתחול השירות.</summary>
+    /// <summary>רצה בכל הפעלה של השרת. אם קובץ המסד חסר היא יוצרת אותו, ואם טבלה חסרה היא יוצרת אותה. נתונים קיימים לא נמחקים.</summary>
     public void Initialize()
     {
+        // Access עובד רק ב־Windows.
         if (!OperatingSystem.IsWindows())
         {
             throw new PlatformNotSupportedException("Access requires Windows and the Microsoft ACE OLE DB provider.");
@@ -40,6 +45,7 @@ public sealed class AccessDatabase
 
         Directory.CreateDirectory(Path.GetDirectoryName(_databasePath)!);
 
+        // אין קובץ? יוצרים קובץ חדש וריק.
         if (!File.Exists(_databasePath))
         {
             CreateAccessFile(_databasePath);
@@ -48,8 +54,7 @@ public sealed class AccessDatabase
         using var connection = new OleDbConnection(_connectionString);
         connection.Open();
 
-        // המשתמשים נשמרים עם PasswordHash ותפקיד; אורח אינו מקבל שורת Users.
-        // סבב 1: מפתח ראשי UserId. אין מפתחות זרים בטבלת החשבונות.
+        // טבלת המשתמשים. שומרת PasswordHash ולא את הסיסמה. CHECK מרשה רק שלושה תפקידים: Player, Manager, Admin.
         EnsureTable(connection, "Users",
             "CREATE TABLE [Users] (" +
             "[UserId] COUNTER CONSTRAINT [PK_Users] PRIMARY KEY, " +
@@ -58,10 +63,11 @@ public sealed class AccessDatabase
             "[Role] TEXT(10) NOT NULL, " +
             "[IsBlocked] YESNO NOT NULL, " +
             "CONSTRAINT [CK_Users_Role] CHECK ([Role] IN ('Player', 'Manager', 'Admin')))");
+        // מתאימים מסד ישן לגדלים החדשים, ומוודאים שאין שני משתמשים עם אותו שם.
         EnsureUserColumnSizes(connection);
         EnsureUsernameIndex(connection);
 
-        // סבב 2: קבוצות ותקציב, מפתח ראשי TeamId. הטבלה אינה מפנה לטבלה אחרת.
+        // טבלת הקבוצות: שם, מדינה, ליגה ותקציב.
         EnsureTable(connection, "Teams",
             "CREATE TABLE [Teams] (" +
             "[TeamId] COUNTER CONSTRAINT [PK_Teams] PRIMARY KEY, " +
@@ -70,7 +76,7 @@ public sealed class AccessDatabase
             "[League] TEXT(60) NOT NULL, " +
             "[Budget] CURRENCY NOT NULL)");
 
-        // סבב 2: פרופיל ודירוגי שחקן, מפתח ראשי PlayerId. השיוך לקבוצה נשמר בנפרד.
+        // טבלת השחקנים. CHECK בודק שכל ציון נמצא בין 0 ל־100.
         EnsureTable(connection, "Players",
             "CREATE TABLE [Players] (" +
             "[PlayerId] COUNTER CONSTRAINT [PK_Players] PRIMARY KEY, " +
@@ -88,8 +94,8 @@ public sealed class AccessDatabase
             "[Shooting] BETWEEN 0 AND 100 AND [Passing] BETWEEN 0 AND 100 AND " +
             "[Defense] BETWEEN 0 AND 100))");
 
-        // טבלת קישור זו מממשת קשר רבים-לרבים בין שחקנים לקבוצות.
-        // סבב 2: המפתח מורכב מ־TeamId ו־PlayerId, שהם גם מפתחות זרים ל־Teams ו־Players.
+        // טבלת הסגלים: איזה שחקן בקבוצה. טבלה מקשרת בין Teams ל־Players (קשר רבים לרבים).
+        // המפתח הוא שתי העמודות ביחד. ON DELETE CASCADE = אם מוחקים שחקן או קבוצה, השיוך נמחק לבד.
         EnsureTable(connection, "TeamPlayers",
             "CREATE TABLE [TeamPlayers] (" +
             "[TeamId] LONG NOT NULL, " +
@@ -100,7 +106,7 @@ public sealed class AccessDatabase
             "CONSTRAINT [FK_TeamPlayers_Teams] FOREIGN KEY ([TeamId]) REFERENCES [Teams] ([TeamId]) ON DELETE CASCADE, " +
             "CONSTRAINT [FK_TeamPlayers_Players] FOREIGN KEY ([PlayerId]) REFERENCES [Players] ([PlayerId]) ON DELETE CASCADE)");
 
-        // סבב 3: תאריך ותוצאה, מפתח ראשי MatchId. שני מפתחות זרים ל־Teams מפרידים בית וחוץ.
+        // טבלת המשחקים. קבוצת הבית וקבוצת החוץ הן שני מפתחות זרים לאותה טבלה, Teams.
         EnsureTable(connection, "Matches",
             "CREATE TABLE [Matches] (" +
             "[MatchId] COUNTER CONSTRAINT [PK_Matches] PRIMARY KEY, " +
@@ -112,8 +118,7 @@ public sealed class AccessDatabase
             "CONSTRAINT [FK_Matches_HomeTeam] FOREIGN KEY ([HomeTeamId]) REFERENCES [Teams] ([TeamId]), " +
             "CONSTRAINT [FK_Matches_AwayTeam] FOREIGN KEY ([AwayTeamId]) REFERENCES [Teams] ([TeamId]))");
 
-        // נתוני C4 תלויים בשחקן ובמשחק באמצעות Foreign Keys קיימים.
-        // מפתח ראשי StatisticId. ‏PlayerId מפנה ל־Players ו־MatchId מפנה ל־Matches.
+        // טבלת הסטטיסטיקות: מה שחקן אחד עשה במשחק אחד. מקושרת ל־Players ול־Matches.
         EnsureTable(connection, "PlayerStatistics",
             "CREATE TABLE [PlayerStatistics] (" +
             "[StatisticId] COUNTER CONSTRAINT [PK_PlayerStatistics] PRIMARY KEY, " +
@@ -126,8 +131,7 @@ public sealed class AccessDatabase
             "CONSTRAINT [FK_PlayerStatistics_Players] FOREIGN KEY ([PlayerId]) REFERENCES [Players] ([PlayerId]), " +
             "CONSTRAINT [FK_PlayerStatistics_Matches] FOREIGN KEY ([MatchId]) REFERENCES [Matches] ([MatchId]))");
 
-        // כל העברה מחוברת לשחקן ולקבוצת המקור והיעד.
-        // סבב 4: מפתח ראשי TransferId. ‏PlayerId מפנה ל־Players ושתי הקבוצות מפנות ל־Teams.
+        // טבלת ההעברות: איזה שחקן עבר, מאיזו קבוצה, לאיזו קבוצה, מתי ובכמה.
         EnsureTable(connection, "Transfers",
             "CREATE TABLE [Transfers] (" +
             "[TransferId] COUNTER CONSTRAINT [PK_Transfers] PRIMARY KEY, " +
@@ -140,7 +144,7 @@ public sealed class AccessDatabase
             "CONSTRAINT [FK_Transfers_FromTeam] FOREIGN KEY ([FromTeamId]) REFERENCES [Teams] ([TeamId]), " +
             "CONSTRAINT [FK_Transfers_ToTeam] FOREIGN KEY ([ToTeamId]) REFERENCES [Teams] ([TeamId]))");
 
-        // סבב 2: מועדף אישי. המפתח UserId ו־PlayerId גם מקשר ל־Users ול־Players ומונע כפילויות.
+        // טבלת המועדפים: טבלה מקשרת בין Users ל־Players.
         EnsureTable(connection, "Favorites",
             "CREATE TABLE [Favorites] (" +
             "[UserId] LONG NOT NULL, " +
@@ -149,11 +153,11 @@ public sealed class AccessDatabase
             "CONSTRAINT [FK_Favorites_Users] FOREIGN KEY ([UserId]) REFERENCES [Users] ([UserId]) ON DELETE CASCADE, " +
             "CONSTRAINT [FK_Favorites_Players] FOREIGN KEY ([PlayerId]) REFERENCES [Players] ([PlayerId]) ON DELETE CASCADE)");
 
+        // הכול מוכן.
         IsReady = true;
     }
 
-    /// <summary>פותחת חיבור OleDb לקובץ Access שהוגדר בתצורת השרת ומחזירה אותו למאגר שקרא לה. הקוד הקורא אחראי לסגור אותו, בדרך כלל באמצעות using.</summary>
-    /// <returns>ערך מסוג OleDbConnection שמשמש את הקוד הקורא.</returns>
+    /// <summary>פותחת חיבור חדש למסד. כל פעולה פותחת חיבור, משתמשת בו וסוגרת אותו (using).</summary>
     public OleDbConnection OpenConnection()
     {
         var connection = new OleDbConnection(_connectionString);
@@ -161,10 +165,7 @@ public sealed class AccessDatabase
         return connection;
     }
 
-    /// <summary>מכינה או מאתחלת את רכיב המערכת המתואר בשם Ensure Table לפני השימוש בו. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך Initialize.</summary>
-    /// <param name="connection">ערך מסוג OleDbConnection שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="tableName">טקסט שהפעולה משתמשת בו, כגון חיפוש, הודעה או ערך טופס.</param>
-    /// <param name="createSql">טקסט שהפעולה משתמשת בו, כגון חיפוש, הודעה או ערך טופס.</param>
+    /// <summary>בודקת אם הטבלה קיימת. אם לא, יוצרת אותה בפקודת CREATE TABLE.</summary>
     private static void EnsureTable(OleDbConnection connection, string tableName, string createSql)
     {
         var schema = connection.GetSchema("Tables");
@@ -182,18 +183,14 @@ public sealed class AccessDatabase
         }
     }
 
-    /// <summary>מכינה או מאתחלת את רכיב המערכת המתואר בשם Ensure User Column Sizes לפני השימוש בו. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך Initialize.</summary>
-    /// <param name="connection">ערך מסוג OleDbConnection שהפעולה צריכה כדי לבצע את תפקידה.</param>
+    /// <summary>בודקת את הגודל של שתי עמודות בטבלת Users.</summary>
     private static void EnsureUserColumnSizes(OleDbConnection connection)
     {
         EnsureTextColumnSize(connection, "Username", 30);
         EnsureTextColumnSize(connection, "Role", 10);
     }
 
-    /// <summary>מכינה או מאתחלת את רכיב המערכת המתואר בשם Ensure Text Column Size לפני השימוש בו. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך Ensure User Column Sizes.</summary>
-    /// <param name="connection">ערך מסוג OleDbConnection שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="columnName">טקסט שהפעולה משתמשת בו, כגון חיפוש, הודעה או ערך טופס.</param>
-    /// <param name="maximumLength">ערך מסוג int שהפעולה צריכה כדי לבצע את תפקידה.</param>
+    /// <summary>אם העמודה גדולה מהמותר, מקטינה אותה בפקודת ALTER TABLE.</summary>
     private static void EnsureTextColumnSize(OleDbConnection connection, string columnName, int maximumLength)
     {
         var columns = connection.GetSchema("Columns");
@@ -218,8 +215,7 @@ public sealed class AccessDatabase
         }
     }
 
-    /// <summary>מכינה או מאתחלת את רכיב המערכת המתואר בשם Ensure Username Index לפני השימוש בו. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך Initialize.</summary>
-    /// <param name="connection">ערך מסוג OleDbConnection שהפעולה צריכה כדי לבצע את תפקידה.</param>
+    /// <summary>יוצרת אינדקס ייחודי (UNIQUE), כדי שלא יהיו שני משתמשים עם אותו שם.</summary>
     private static void EnsureUsernameIndex(OleDbConnection connection)
     {
         var indexes = connection.GetSchema("Indexes");
@@ -238,8 +234,7 @@ public sealed class AccessDatabase
         }
     }
 
-    /// <summary>מבצעת את פעולת הנתונים Create Access File. בשרת נבדקים הנתונים וההרשאה לפי מימוש הפעולה. נקראת בקוד מתוך Initialize.</summary>
-    /// <param name="path">טקסט שהפעולה משתמשת בו, כגון חיפוש, הודעה או ערך טופס.</param>
+    /// <summary>יוצרת קובץ accdb ריק בעזרת ADOX, רכיב של Microsoft שמותקן עם Access.</summary>
     private static void CreateAccessFile(string path)
     {
         var catalogType = Type.GetTypeFromProgID("ADOX.Catalog");
@@ -264,6 +259,7 @@ public sealed class AccessDatabase
                     $"Provider=Microsoft.ACE.OLEDB.16.0;Data Source={path};"
                 });
         }
+        // משחררים את הרכיב גם אם הייתה שגיאה.
         finally
         {
             if (Marshal.IsComObject(catalog))

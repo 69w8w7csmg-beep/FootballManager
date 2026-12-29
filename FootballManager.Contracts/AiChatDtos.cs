@@ -1,26 +1,34 @@
-// מטרה: בקשה ותשובה לצ׳אט WPF.
-// מי משתמש: AiChatWindow ו־FootballManagerService.
-// פעולות: AiChatRequestDto ו־AiChatResponseDto.
-// תלויות: DataContract של WCF.
+// מה הקובץ עושה: מה שנשלח לצ׳אט ה־AI ומה שחוזר ממנו.
+// התיקייה: FootballManager.Contracts = מבני הנתונים שעוברים בין הלקוח לשרת (DTO).
+// מי משתמש בו: AiChatWindow בלקוח ו־FootballManagerService.AiChat.cs בשרת.
+// DataContract = מותר לשלוח את המחלקה דרך WCF. DataMember = השדה נשלח. Order = הסדר בהודעה.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Runtime.Serialization;
 
 namespace FootballManager.Contracts;
 
-/// <summary>בקשת צ'אט מהלקוח; זהות ותפקיד נגזרים מהאסימון בשרת.</summary>
+/// <summary>הבקשה: השאלה של השחקן.</summary>
 [DataContract(Namespace = "urn:footballmanager:contracts")]
 public sealed class AiChatRequestDto
 {
+    /// <summary>האסימון של המשתמש המחובר.</summary>
     [DataMember(Order = 1)] public string SessionToken { get; set; } = string.Empty;
+    /// <summary>השאלה שהמשתמש כתב.</summary>
     [DataMember(Order = 2)] public string Question { get; set; } = string.Empty;
+    /// <summary>true = להתחיל שיחה חדשה ולשכוח את הקודמת.</summary>
     [DataMember(Order = 3)] public bool ResetHistory { get; set; }
 }
 
-/// <summary>תשובת הצ'אט והודעה על הוספת מועדף, אם בוצעה.</summary>
+/// <summary>התשובה של השרת.</summary>
 [DataContract(Namespace = "urn:footballmanager:contracts")]
 public sealed class AiChatResponseDto
 {
+    /// <summary>האם הפעולה הצליחה.</summary>
     [DataMember(Order = 1)] public bool Succeeded { get; set; }
+    /// <summary>הודעה להצגה במסך.</summary>
     [DataMember(Order = 2)] public string Message { get; set; } = string.Empty;
+    /// <summary>התשובה של ה־AI.</summary>
     [DataMember(Order = 3)] public string Answer { get; set; } = string.Empty;
+    /// <summary>מספר השחקן שנוסף למועדפים. 0 = לא נוסף אף אחד.</summary>
     [DataMember(Order = 4)] public int AddedFavoritePlayerId { get; set; }
 }

@@ -1,3 +1,8 @@
+// מה הקובץ עושה: החלק של השרת שמטפל במסך הכדורגל האמיתי: כניסה, הרשמה, קבוצות, משחקים, סקאוט ותכנון הרכב.
+// התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
+// מי משתמש בו: workspace.js, שרץ בתוך ה־WPF, בדפדפן ובאפליקציה.
+// הרעיון: פעולה אחת בשרת, והשדה Action אומר מה לעשות. הנתונים מגיעים כטקסט JSON.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Net;
 using System.Text.Json;
 using FootballManager.Contracts;
@@ -5,31 +10,41 @@ using FootballManager.WCF.Data;
 
 namespace FootballManager.WCF.Services;
 
+/// <summary>המשך של מחלקת השרת. partial = אותה מחלקה בכמה קבצים.</summary>
 public sealed partial class FootballManagerService
 {
+    // נתונים אמיתיים מ־API-Football.
     private readonly FootballFeed _feed;
+    // הפרופילים השמורים.
     private readonly FootballProfiles _profiles;
+    // ההרכבים השמורים של המאמנים.
     private readonly LineupPlans _plans;
+    // ההגדרות מ־appsettings.json.
     private readonly IConfiguration _configuration;
+    // הליגות שמוצגות במערכת. המספר הוא המספר של הליגה אצל API-Football.
     private static readonly Dictionary<int, string> HubLeagues = new()
     { [383] = "ליגת העל", [39] = "פרמייר ליג", [140] = "לה ליגה", [135] = "סרייה א׳", [78] = "בונדסליגה", [61] = "ליג 1" };
+    // הגדרות הכתיבה ל־JSON.
     private static readonly JsonSerializerOptions HubJson = new(JsonSerializerDefaults.Web);
 
-    /// <summary>נקודת החוזה המשותפת ללקוחות. כל פעולה נבחרת מרשימה סגורה; אין העברת SQL או כתובת ספק מהמסך.</summary>
+    /// <summary>מקבלת בקשה, בודקת איזו פעולה ביקשו ומבצעת אותה. מחזירה קוד תשובה ונתוני JSON.</summary>
     public async Task<FootballHubResponseDto> FootballHubAsync(string sessionToken, FootballHubRequestDto request)
     {
         try
         {
+            // בקשה ריקה או ארוכה מדי נחסמת.
             if (request is null || request.PayloadJson is null || request.PayloadJson.Length > 24000)
                 return HubError(400, "הבקשה אינה תקינה.");
             using var document = JsonDocument.Parse(request.PayloadJson);
             var p = document.RootElement;
             if (p.ValueKind != JsonValueKind.Object) return HubError(400, "מבנה הבקשה אינו תקין.");
+            // שלוש פעולות עזר לקריאת הבקשה: N = מספר, S = טקסט, Ids = רשימת מספרים.
             int N(string key) => p.TryGetProperty(key, out var v) && v.TryGetInt32(out var n) ? n : 0;
             string S(string key) => p.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
             int[] Ids(string key) => p.TryGetProperty(key, out var a) && a.ValueKind == JsonValueKind.Array
                 ? a.EnumerateArray().Select(v => v.TryGetInt32(out var n) ? n : 0).ToArray() : [];
             var action = request.Action;
+            // הנתונים לפתיחת המסך: ליגות, עונה ומערכים. לא פונה לספק.
             if (action == "catalog") return HubOk(new
             {
                 leagues = HubLeagues.Select(x => new { id = x.Key, name = x.Value }),
@@ -37,6 +52,7 @@ public sealed partial class FootballManagerService
                 configured = !string.IsNullOrWhiteSpace(FootballFeed.ApiKey),
                 formations = Web.LineupEndpoints.Formations
             });
+            // כניסה. משתמשת באותה פעולת Login של השרת.
             if (action == "login")
             {
                 var login = Login(new LoginRequestDto { Username = S("username"), Password = S("password") });
@@ -45,6 +61,7 @@ public sealed partial class FootballManagerService
                 response.SessionToken = login.SessionToken;
                 return response;
             }
+            // הרשמה: בודקת תפקיד ופרופיל, יוצרת חשבון, שומרת פרופיל ומחברת את המשתמש מיד.
             if (action == "register")
             {
                 if (S("role") is not ("Player" or "Manager")) return HubError(400, "בחר שחקן או מאמן.");
@@ -58,8 +75,10 @@ public sealed partial class FootballManagerService
                 response.SessionToken = _sessions.Create(user.UserId);
                 return response;
             }
+            // התנתקות.
             if (action == "logout") { Logout(sessionToken); return HubOk(new { }); }
 
+            // שחקני הקבוצה בעונה שנבחרה. הספק מחזיר אותם בעמודים, ולכן קוראים עד 6 עמודים.
             if (action == "seasonSquad")
             {
                 ValidateHubSeason(N("league"), N("season"));
@@ -79,7 +98,7 @@ public sealed partial class FootballManagerService
                 return HubOk(new { players, truncated, season = N("season") });
             }
 
-            // נתוני הספק ציבוריים. פעולות אישיות דורשות חשבון, ובינה דורשת תפקיד מורשה.
+            // נתונים שפתוחים לכולם: קבוצות, משחקים, סגל, הרכבים, אירועים וביצועים. כאן בונים את הכתובת אצל הספק.
             if (action is "teams" or "fixtures" or "squad" or "lineups" or "events" or "performance" or "season")
             {
                 string path;
@@ -102,24 +121,30 @@ public sealed partial class FootballManagerService
                 };
                 return HubOk(await _feed.GetAsync(path, TimeSpan.FromMinutes(action is "teams" or "squad" or "season" ? 60 : 10), default));
             }
+            // מכאן והלאה צריך להיות מחובר.
             if (!TryGetAuthenticatedUser(sessionToken, out var account)) return HubError(401, "יש להתחבר לחשבון פעיל.");
+            // מחזירה מי מחובר ומה הפרופיל שלו.
             if (action == "session") return HubOk(new { account.Username, account.Role, profile = await _profiles.LoadAsync(account.UserId) });
+            // שומרת את הפרופיל אחרי בדיקה.
             if (action == "profile.save")
             {
                 var profile = await ValidateHubProfileAsync(p);
                 await _profiles.SaveAsync(account.UserId, profile);
                 return HubOk(profile, "הפרופיל נשמר.");
             }
+            // סקאוט AI: מביאה נתוני עונה של שחקן ומבקשת ניתוח. לשחקן ולמאמן.
             if (action == "scout")
             {
                 if (account.Role is not ("Player" or "Manager")) return HubError(403, "ניתוח שחקן זמין לשחקן ולמאמן.");
                 ValidateHubSeason(N("league"), N("season"));
                 var data = await _feed.GetAsync($"players?id={Positive(N("player"))}&team={Positive(N("team"))}&league={N("league")}&season={N("season")}", TimeSpan.FromHours(1), default);
+                // אין נתונים? לא מבקשים מה־AI להמציא.
                 if (data.GetArrayLength() == 0) return HubError(404, "אין נתוני שחקן לעונה ולקבוצה שנבחרו. לא הופק ניתוח מומצא.");
                 var prompt = "נתח את שחקן הכדורגל שבנתונים בלבד. הצג שם, עמדה, דקות, הופעות, דירוג ספק, שערים, בישולים, מסירות, תיקולים ושוערות כשקיימים. " +
                     "הפרד בין עובדות להערכה. אין להמציא ציוני מהירות, כוח, בעיטה או איכות. חוסר הוא נתון חסר. " + data.GetRawText();
                 return HubOk(new { answer = await _geminiChat.AnalyzeFootballAsync(prompt), source = "API-FOOTBALL", season = N("season") });
             }
+            // חדר המאמן: טעינת הרכב, שמירת הרכב והכנה למשחק. למאמן בלבד.
             if (action is "plan.load" or "plan.save" or "coach.prepare")
             {
                 if (account.Role != "Manager") return HubError(403, "הפעולה זמינה למאמן בלבד.");
@@ -131,8 +156,10 @@ public sealed partial class FootballManagerService
                 var fixture = fixtureRows[0];
                 var home = fixture.GetProperty("teams").GetProperty("home").GetProperty("id").GetInt32();
                 var away = fixture.GetProperty("teams").GetProperty("away").GetProperty("id").GetInt32();
+                // מאמן יכול לתכנן רק משחק של הקבוצה שלו.
                 if (profile.Team != home && profile.Team != away) return HubError(403, "יש לבחור משחק של הקבוצה שבפרופיל המאמן.");
                 if (action == "plan.load") return HubOk(new { plan = await _plans.LoadAsync(account.UserId, match, profile.Team, default) });
+                // בודקים את ההרכב מול הסגל האמיתי ורק אז שומרים.
                 if (action == "plan.save")
                 {
                     var plan = new LineupPlan(S("formation"), Ids("starters"), Ids("bench"));
@@ -140,7 +167,7 @@ public sealed partial class FootballManagerService
                     await _plans.SaveAsync(account.UserId, match, profile.Team, plan, default);
                     return HubOk(new { saved = true }, "ההרכב והספסל נשמרו.");
                 }
-                // משחק קודם נבחר ביחס לתאריך המשחק הנבחר, גם כשמוצגת עונה היסטורית.
+                // הכנה למשחק: אוספים את המשחק הקודם, היריבה והסגל, ושולחים הכול ל־AI.
                 var league = fixture.GetProperty("league").GetProperty("id").GetInt32();
                 var season = fixture.GetProperty("league").GetProperty("season").GetInt32();
                 var all = await _feed.GetAsync($"fixtures?team={profile.Team}&league={league}&season={season}", TimeSpan.FromMinutes(15), default);
@@ -160,6 +187,7 @@ public sealed partial class FootballManagerService
                 context["selectedLineupPlan"] = selectedPlan;
                 var opponent = profile.Team == home ? away : home;
                 var missing = new List<string>();
+                // נתון שלא הצלחנו להביא נרשם ברשימת החסרים, והפעולה ממשיכה.
                 async Task Optional(string name, string path)
                 {
                     try { context[name] = await _feed.GetAsync(path, TimeSpan.FromHours(1), default); }
@@ -178,6 +206,7 @@ public sealed partial class FootballManagerService
                 await Optional("opponentLineup", $"fixtures/lineups?fixture={match}");
                 context["seasonPlayersCoverage"] = "נתוני שחקני העונה כוללים את עמוד הספק הראשון בלבד; אין להסיק שזו רשימה מלאה של כל מועמד.";
                 context["missing"] = missing;
+                // ההוראות ל־AI: להשתמש רק בנתונים שנשלחו ולומר מה חסר.
                 var instruction = "הכן תוכנית הכנה למשחק הנבחר עבור המאמן: לקחים מהמשחק הקודם, טעויות שיש להן ראיות באירועים, חוזקות היריבה, " +
                     "בחירת חלוץ מול שוער היריבה על סמך נתונים בלבד, שלושה דגשי אימון ושאלות שנותרו פתוחות. " +
                     "אל תייחס אשמה או טעות לשחקן בלי ראיה. אם חסר שוער, אחוזי הצלות, הרכב או ביצועים ציין זאת. " +
@@ -186,8 +215,10 @@ public sealed partial class FootballManagerService
                     "היעזר בסגל הנוכחי ובביצועי שחקני הקבוצה. אם אין תוכנית, אל תמציא אחת ואל תטען שביצעת חילוף.";
                 return HubOk(new { answer = await _geminiChat.AnalyzeFootballAsync(instruction + JsonSerializer.Serialize(context)), missing });
             }
+            // שם פעולה שהשרת לא מכיר.
             return HubError(400, "הפעולה אינה מוכרת.");
         }
+        // כל שגיאה חוזרת ללקוח כהודעה ברורה, והשרת ממשיך לעבוד.
         catch (FootballFeedException error) { return HubError(error.Status, error.Message); }
         catch (GeminiChatException error) { return HubError((int)error.Status, error.Message); }
         catch (Exception error) when (error is JsonException or InvalidOperationException or KeyNotFoundException or FormatException)
@@ -196,7 +227,7 @@ public sealed partial class FootballManagerService
         { return HubError(503, "לא ניתן לגשת לפרטים השמורים כרגע."); }
     }
 
-    /// <summary>מאמתת בחירת קבוצה מול הספק ושומרת את שמה וסמלה מהמקור, לא מטקסט שסיפק הלקוח.</summary>
+    /// <summary>בודקת פרופיל לפני שמירה: אורך השם, ליגה, שהקבוצה באמת בליגה ושהשחקן באמת בסגל.</summary>
     private async Task<FootballProfile> ValidateHubProfileAsync(JsonElement p)
     {
         var name = p.GetProperty("displayName").GetString()?.Trim() ?? "";
@@ -224,10 +255,14 @@ public sealed partial class FootballManagerService
         return new(name, league, season, id, team.GetProperty("name").GetString() ?? "", team.GetProperty("logo").GetString() ?? "", player, leagues, favorites);
     }
 
+    /// <summary>בודקת שהליגה מוכרת ושהעונה הגיונית.</summary>
     private static void ValidateHubSeason(int league, int season)
     { if (!HubLeagues.ContainsKey(league) || season < 2000 || season > DateTime.UtcNow.Year) throw new FootballFeedException(400, "הליגה או העונה אינן תקינות."); }
+    /// <summary>בודקת שנבחר משהו (מספר גדול מ־0).</summary>
     private static int Positive(int id) => id > 0 ? id : throw new FootballFeedException(400, "יש לבחור רשומה.");
+    /// <summary>קיצור לתשובה מוצלחת עם נתונים.</summary>
     private static FootballHubResponseDto HubOk(object data, string message = "") => new() { DataJson = JsonSerializer.Serialize(data, HubJson), Message = message };
+    /// <summary>קיצור לתשובת שגיאה עם קוד והודעה.</summary>
     private FootballHubResponseDto HubError(int status, string message)
     {
         if (status is 401 or 403) SetAccessDenial((HttpStatusCode)status);

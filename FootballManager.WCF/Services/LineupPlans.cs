@@ -1,7 +1,8 @@
-// מטרה: שומר תוכניות פרטיות למשחק לפי חשבון מאמן.
-// מי משתמש: FootballFeedEndpoints אחרי בדיקת הרשאות.
-// פעולות: טעינת תוכנית ושמירה אטומית של תוכנית.
-// תלויות: JSON ונתיב מקומי של תהליך השרת.
+// מה הקובץ עושה: שומר את ההרכב שמאמן הכין למשחק.
+// התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
+// מי משתמש בו: FootballManagerService.FootballHub.cs ו־LineupEndpoints.cs.
+// ההרכב נשמר בקובץ JSON במחשב של השרת, ולא במסד Access.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -9,19 +10,24 @@ using FootballManager.WCF.Data;
 
 namespace FootballManager.WCF.Services;
 
+/// <summary>הרכב אחד: המערך (למשל 4-3-3), 11 פותחים ושחקני ספסל.</summary>
 public sealed record LineupPlan(string Formation, int[] Starters, int[] Bench);
 
+/// <summary>קורא ושומר הרכבים. קובץ אחד לכל מאמן, משחק וקבוצה.</summary>
 public sealed class LineupPlans(AccessDatabase database, IConfiguration configuration)
 {
+    // הגדרות הכתיבה ל־JSON.
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    // מנעול: רק שמירה אחת בכל רגע.
     private readonly SemaphoreSlim _writeGate = new(1);
 
+    // התיקייה של הקבצים.
     private readonly string _directory = Path.Combine(
         configuration["Lineups:Directory"] ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FootballManager", "Lineups"),
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(database.DatabasePath.ToUpperInvariant()))));
 
-    /// <summary>טוענת תוכנית לפי מזהה החשבון שנקבע בשרת, מזהה משחק ומזהה קבוצה.</summary>
+    /// <summary>קוראת הרכב שמור. מחזירה null אם המאמן עוד לא שמר הרכב למשחק.</summary>
     public async Task<LineupPlan?> LoadAsync(int owner, int match, int team, CancellationToken token)
     {
         var path = PathFor(owner, match, team);
@@ -31,7 +37,7 @@ public sealed class LineupPlans(AccessDatabase database, IConfiguration configur
         return await JsonSerializer.DeserializeAsync<LineupPlan>(stream, Json, token);
     }
 
-    /// <summary>כותבת לקובץ זמני ומחליפה את הקובץ לאחר כתיבה מלאה כדי למנוע תוכנית חלקית.</summary>
+    /// <summary>שומרת הרכב. קודם כותבת לקובץ זמני ורק אז מחליפה את הקובץ הקיים.</summary>
     public async Task SaveAsync(int owner, int match, int team, LineupPlan plan, CancellationToken token)
     {
         var path = PathFor(owner, match, team);
@@ -51,6 +57,6 @@ public sealed class LineupPlans(AccessDatabase database, IConfiguration configur
         }
     }
 
-    /// <summary>בונה שם מהמספרים שקבע השרת בלבד.</summary>
+    /// <summary>בונה את שם הקובץ: מאמן, משחק, קבוצה.</summary>
     private string PathFor(int owner, int match, int team) => Path.Combine(_directory, $"{owner}-{match}-{team}.json");
 }

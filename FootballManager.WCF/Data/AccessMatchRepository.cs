@@ -1,25 +1,23 @@
-// מטרה: קורא, שומר ומוחק משחקים בסבב 3.
-// מי משתמש: FootballManagerService.Matches.
-// פעולות: GetMatches, SaveMatch ו־DeleteMatch.
-// תלויות: AccessDatabase, OleDb ו־MatchDto.
-// שליפה, שמירה ומחיקה של משחקים בטבלת Matches במסד Access.
+// מה הקובץ עושה: כל הפעולות על טבלת המשחקים (Matches).
+// התיקייה: Data = הקוד שמדבר עם מסד הנתונים Access.
+// מי משתמש בו: FootballManagerService.Matches.cs.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Data.OleDb;
 using FootballManager.Contracts;
 
 namespace FootballManager.WCF.Data;
 
-/// <summary>מאגר משחקי C3 בטבלת Matches; שירות WCF משתמש בו לשליפה, שמירה ומחיקה תוך שמירת קשרי הקבוצות.</summary>
+/// <summary>המחלקה שמדברת עם טבלת Matches.</summary>
 public sealed class AccessMatchRepository(AccessDatabase database)
 {
-    /// <summary>שולפת או מסננת את הנתונים המתוארים בשם Get Matches ומחזירה את התוצאה לשכבה הקוראת. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך Get Matches, Get Matches Async.</summary>
-    /// <param name="searchText">טקסט שהפעולה משתמשת בו, כגון חיפוש, הודעה או ערך טופס.</param>
-    /// <param name="matchDate">נתוני משחק או סטטיסטיקה המוצגים או נשמרים.</param>
-    /// <returns>רשימת הרשומות שנשלפו.</returns>
+    /// <summary>מחזירה משחקים מהחדש לישן. אפשר לסנן לפי שם קבוצה ולפי תאריך.</summary>
+    /// <returns>הרשימה שנמצאה.</returns>
     public List<MatchDto> GetMatches(string? searchText, DateTime? matchDate)
     {
         using var connection = database.OpenConnection();
         using var command = connection.CreateCommand();
         var conditions = new List<string>();
+        // InStr מחפש את הטקסט בשם קבוצת הבית או בשם קבוצת החוץ.
         if (!string.IsNullOrWhiteSpace(searchText))
         {
             conditions.Add("(InStr(1, H.[Name], ?, 1) > 0 OR InStr(1, A.[Name], ?, 1) > 0)");
@@ -28,12 +26,14 @@ public sealed class AccessMatchRepository(AccessDatabase database)
             command.Parameters.AddWithValue("@AwaySearch", teamName);
         }
 
+        // אם נבחר תאריך, מחזירים רק את המשחקים של אותו יום.
         if (matchDate.HasValue)
         {
             conditions.Add("DateValue(M.[MatchDate]) = ?");
             command.Parameters.Add("@MatchDate", OleDbType.Date).Value = matchDate.Value.Date;
         }
 
+        // מחברים את Teams פעמיים: פעם אחת לשם קבוצת הבית (H) ופעם אחת לשם קבוצת החוץ (A).
         command.CommandText = "SELECT M.[MatchId], M.[HomeTeamId], M.[AwayTeamId], M.[MatchDate], " +
             "M.[HomeScore], M.[AwayScore], H.[Name], A.[Name] FROM " +
             "([Matches] AS M INNER JOIN [Teams] AS H ON M.[HomeTeamId] = H.[TeamId]) " +
@@ -43,6 +43,7 @@ public sealed class AccessMatchRepository(AccessDatabase database)
 
         using var reader = command.ExecuteReader();
         var matches = new List<MatchDto>();
+        // הופכים כל שורה לאובייקט MatchDto.
         while (reader.Read())
         {
             matches.Add(new MatchDto
@@ -55,9 +56,8 @@ public sealed class AccessMatchRepository(AccessDatabase database)
         return matches;
     }
 
-    /// <summary>מבצעת את פעולת הנתונים Save. בשרת נבדקים הנתונים וההרשאה לפי מימוש הפעולה. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך Save Transfer, Save Player Statistic.</summary>
-    /// <param name="match">נתוני משחק או סטטיסטיקה המוצגים או נשמרים.</param>
-    /// <returns>true או false לפי הצלחת הבדיקה או השינוי.</returns>
+    /// <summary>שומרת משחק. אם המספר שלו 0 הוא חדש (INSERT), אחרת מעדכנים אותו (UPDATE).</summary>
+    /// <param name="match">פרטי המשחק.</param>
     public bool Save(MatchDto match)
     {
         using var connection = database.OpenConnection();
@@ -77,9 +77,8 @@ public sealed class AccessMatchRepository(AccessDatabase database)
         return command.ExecuteNonQuery() == 1;
     }
 
-    /// <summary>מבצעת את פעולת הנתונים Delete. בשרת נבדקים הנתונים וההרשאה לפי מימוש הפעולה. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך Delete Transfer, Delete Player Statistic.</summary>
-    /// <param name="matchId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <returns>true או false לפי הצלחת הבדיקה או השינוי.</returns>
+    /// <summary>מוחקת משחק. המסד חוסם מחיקה של משחק שיש לו סטטיסטיקה.</summary>
+    /// <param name="matchId">מספר המשחק.</param>
     public bool Delete(int matchId)
     {
         using var connection = database.OpenConnection();

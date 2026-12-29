@@ -1,7 +1,8 @@
-// מטרה: קורא מחלון Android לאותו חוזה SOAP/WCF שמשמש את WPF.
-// מי משתמש: MainPage של לקוח Android.
-// פעולות: CallAsync מקודד בקשה, בודק HTTP וקורא את ה־DTO שבתשובה.
-// תלויות: HttpClient, חוזי FootballManager.Contracts וגישור adb reverse.
+// מה הקובץ עושה: המקום היחיד באפליקציה שמדבר עם השרת. בונה הודעת SOAP, שולח אותה וקורא את התשובה.
+// התיקייה: Services = הקוד שמדבר עם השרת.
+// מי משתמש בו: MainPage ו־FootballWorkspacePage.
+// ב־WPF יש ספרייה מוכנה ל־WCF. כאן ההודעה נבנית בקוד שלנו.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Net;
 using System.Runtime.Serialization;
 using System.Text;
@@ -10,9 +11,10 @@ using FootballManager.Contracts;
 
 namespace FootballManager.AndroidClient.Services;
 
+/// <summary>הלקוח של שרת ה־WCF באפליקציה.</summary>
 public sealed class WcfClient(HttpClient http)
 {
-    /// <summary>ממירה חסימת HTTP של החוזה לתשובה שהמסך יכול להציג בלי לאבד את ההבחנה בין 401 ל־403.</summary>
+    /// <summary>שולחת פעולה של מסך הכדורגל האמיתי. הופכת 401 ו־403 להודעה בעברית.</summary>
     public async Task<FootballHubResponseDto> FootballHubAsync(string token, FootballHubRequestDto request)
     {
         try { return await CallAsync<FootballHubResponseDto>("FootballHub", ("sessionToken", token), ("request", request)); }
@@ -22,31 +24,36 @@ public sealed class WcfClient(HttpClient http)
                 ? "נדרשת התחברות פעילה." : "אין לחשבון הרשאה לפעולה זו." };
         }
     }
-    // הכתובת המקומית מתאימה ל־AllowedHosts של השרת ומועברת מהמכשיר דרך adb reverse.
+    // הכתובת של השרת. בטלפון מחובר בכבל, Start-MAUI.ps1 מחבר את הפורט 5152 של הטלפון למחשב.
     private static readonly Uri Address = new("http://localhost:5152/FootballManagerService");
+    // שמות קבועים שחייבים להופיע בהודעת SOAP.
     private static readonly XNamespace Soap = "http://schemas.xmlsoap.org/soap/envelope/";
+    // השם של השירות שלנו. זהה לשם שכתוב ב־IFootballManagerService.
     private static readonly XNamespace Service = "urn:footballmanager:services";
+    // השם שמאפשר לכתוב שערך הוא ריק (nil).
     private static readonly XNamespace Xsi = "http://www.w3.org/2001/XMLSchema-instance";
 
-    /// <summary>שולח את הפרמטרים לפי סדרם בחוזה וקורא את תשובת WCF. השרת קובע 401 בלי התחברות ו־403 בלי הרשאה.</summary>
-    /// <typeparam name="T">DTO התשובה שמוגדר בחוזה.</typeparam>
+    /// <summary>שולחת כל פעולה לשרת לפי השם שלה, ומחזירה תשובה מהסוג T. &lt;T&gt; הוא טיפוס גנרי: פעולה אחת לכל סוגי התשובות.</summary>
     /// <param name="operation">שם הפעולה בחוזה ה־SOAP.</param>
     /// <param name="arguments">שמות פרמטרים וערכים לפי חוזה WCF.</param>
     /// <returns>ה־DTO שחזר מהשירות. דחיית HTTP מועברת למסך כ־WcfRequestException.</returns>
     public async Task<T> CallAsync<T>(string operation, params (string Name, object? Value)[] arguments)
     {
-        // השמות ומרחבי השמות של מעטפת SOAP תואמים ל־BasicHttpBinding של השרת.
+        // בונים את הודעת ה־XML: מעטפה, גוף, שם הפעולה והפרמטרים.
         var payload = new XElement(Soap + "Envelope",
             new XElement(Soap + "Body", new XElement(Service + operation, arguments.Select(WriteArgument))));
         using var request = new HttpRequestMessage(HttpMethod.Post, Address);
+        // SOAPAction אומר לשרת איזו פעולה מבקשים.
         request.Headers.TryAddWithoutValidation("SOAPAction", $"\"{Service}/IFootballManagerService/{operation}\"");
         request.Content = new StringContent(payload.ToString(SaveOptions.DisableFormatting), Encoding.UTF8, "text/xml");
         using var response = await http.SendAsync(request);
+        // קוד שגיאה, למשל 401 או 403.
         if (!response.IsSuccessStatusCode)
         {
             throw new WcfRequestException(response.StatusCode);
         }
 
+        // מוציאים את התוצאה מתוך ה־XML והופכים אותה לאובייקט.
         var envelope = XElement.Parse(await response.Content.ReadAsStringAsync());
         var result = envelope.Element(Soap + "Body")?.Element(Service + (operation + "Response"))
             ?.Element(Service + (operation + "Result"));
@@ -59,7 +66,7 @@ public sealed class WcfClient(HttpClient http)
             : throw new SerializationException("סוג התשובה של WCF אינו תואם.");
     }
 
-    /// <summary>מקודד ערך פשוט או DTO עם שם שמוגדר לפרמטר בחוזה.</summary>
+    /// <summary>הופכת פרמטר אחד ל־XML.</summary>
     /// <param name="argument">שם פרמטר WCF והערך שמקודד עבורו.</param>
     private static XElement WriteArgument((string Name, object? Value) argument)
     {
@@ -72,8 +79,7 @@ public sealed class WcfClient(HttpClient http)
         };
     }
 
-    /// <summary>שומר על שמות ושדות DataContract בזמן כתיבת אובייקט SOAP.</summary>
-    /// <param name="name">שם המאפיין, או הערך שמתקבל מהשדה בהתאם לפעולה.</param>
+    /// <summary>הופכת אובייקט שלם (DTO) ל־XML.</summary>
     /// <param name="value">הערך הראשוני לתצוגה.</param>
     private static XElement WriteDto(XName name, object value)
     {
@@ -84,8 +90,9 @@ public sealed class WcfClient(HttpClient http)
     }
 }
 
-/// <summary>מחזיקה את קוד ה־HTTP שחזר מהשרת, כדי שמסך Android יציג מה קרה לבקשה.</summary>
+/// <summary>שגיאה ששומרת את קוד ה־HTTP של השרת.</summary>
 public sealed class WcfRequestException(HttpStatusCode status) : Exception
 {
+    // הקוד שחזר מהשרת.
     public HttpStatusCode Status { get; } = status;
 }

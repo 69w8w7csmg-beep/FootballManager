@@ -1,7 +1,7 @@
-// מטרה: מנהל העברות וסטטיסטיקות בסבב 4 בשרת.
-// מי משתמש: Cycle4ContentViewModel ומתאם האתר.
-// פעולות: GetTransfers, SaveTransfer ופעולות הסטטיסטיקות.
-// תלויות: AccessTransferRepository, AccessPlayerStatisticRepository ואימות חשבון.
+// מה הקובץ עושה: החלק של השרת שמטפל בהעברות ובסטטיסטיקות. רק מאמן יכול להשתמש בו.
+// התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
+// מי משתמש בו: Cycle4Window ב־WPF והאתר, דרך IFootballManagerService.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Data.OleDb;
 using System.Net;
 using CoreWCF;
@@ -10,15 +10,15 @@ using FootballManager.Contracts;
 
 namespace FootballManager.WCF.Services;
 
-/// <summary>מימוש חוזה SOAP/WCF בצד השרת. הוא מקבל DTOs מהלקוח, מאמת חשבונות ו־Session, בודק הרשאות ושולח פעולות למאגרי Access; שכבת WPF אינה פונה למסד.</summary>
+/// <summary>המשך של מחלקת השרת. partial = אותה מחלקה בכמה קבצים.</summary>
 public sealed partial class FootballManagerService
 {
-    /// <summary>מופעלת כאשר WcfServiceClient מבקש את רשימת ההעברות. השרת מזהה את המשתמש מתוך sessionToken, מתיר גישה רק למאמן, קורא למאגר Access ומחזיר את הרשומות. למשתמש לא מחובר נקבע 401, לסוג אחר נקבע 403, ושגיאת Access מוחזרת כהודעת כשל.</summary>
-    /// <param name="sessionToken">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
-    /// <returns>תוצאת שליפה ורשימת העברות כאשר הבקשה הצליחה.</returns>
+    /// <summary>מחזירה את רשימת ההעברות.</summary>
+    /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
+    /// <returns>רשימת ההעברות, או הודעת שגיאה.</returns>
     public TransfersResponseDto GetTransfers(string sessionToken)
     {
-        // השרת בודק את המשתמש וה־Role מתוך האסימון לפני כל גישה לתוכן.
+        // קודם כול בודקים הרשאה. אם אסור, מפסיקים כאן.
         var denial = CycleFourAccessError(sessionToken);
         if (denial is not null) return new TransfersResponseDto { Message = denial };
 
@@ -37,10 +37,10 @@ public sealed partial class FootballManagerService
         }
     }
 
-    /// <summary>מופעלת בעקבות שמירת העברה דרך חוזה WCF. תחילה נבדקת הרשאת Manager, אחר כך מזהי השחקן והקבוצות, תאריך ומחיר. מזהה 0 מוסיף רשומה ומזהה קיים מעדכן אותה; המאגר שומר ב־Access והתוצאה מוחזרת ללקוח. OleDbException הופכת להודעת כשל.</summary>
-    /// <param name="sessionToken">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
-    /// <param name="transfer">נתוני העברת השחקן שעליהם פועלת הפעולה.</param>
-    /// <returns>תוצאת הצלחה והודעה להצגה.</returns>
+    /// <summary>שומרת העברה. בודקת ששתי הקבוצות שונות, שהתאריך תקין ושהמחיר אינו שלילי. הסגלים לא משתנים.</summary>
+    /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
+    /// <param name="transfer">פרטי ההעברה.</param>
+    /// <returns>האם הפעולה הצליחה, והודעה להצגה.</returns>
     public OperationResultDto SaveTransfer(string sessionToken, TransferDto transfer)
     {
         // הרשאה נבדקת בשרת, כך שהלקוח אינו יכול לבחור לעצמו תפקיד.
@@ -69,10 +69,10 @@ public sealed partial class FootballManagerService
         }
     }
 
-    /// <summary>מופעלת כאשר לקוח Manager מבקש למחוק העברה. השרת בודק את האסימון ואת התפקיד, מאמת מזהה חיובי, ומעביר את המחיקה למאגר Access. התשובה מציינת הצלחה, רשומה חסרה או שגיאת מסד.</summary>
-    /// <param name="sessionToken">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
-    /// <param name="transferId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <returns>תוצאת הצלחה והודעה להצגה.</returns>
+    /// <summary>מוחקת העברה.</summary>
+    /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
+    /// <param name="transferId">מספר ההעברה.</param>
+    /// <returns>האם הפעולה הצליחה, והודעה להצגה.</returns>
     public OperationResultDto DeleteTransfer(string sessionToken, int transferId)
     {
         var denial = CycleFourAccessError(sessionToken);
@@ -91,9 +91,9 @@ public sealed partial class FootballManagerService
         }
     }
 
-    /// <summary>מופעלת כאשר WcfServiceClient מבקש את סטטיסטיקות המשחק. השרת בודק שהמשתמש המחובר הוא Manager, קורא את הנתונים דרך מאגר Access ומחזיר DTO של הרשומות. כשל הרשאה או שגיאת מסד מוחזרים כהודעת שירות.</summary>
-    /// <param name="sessionToken">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
-    /// <returns>תוצאת שליפה ורשימת סטטיסטיקות כאשר הבקשה הצליחה.</returns>
+    /// <summary>מחזירה את הסטטיסטיקות.</summary>
+    /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
+    /// <returns>רשימת הסטטיסטיקות, או הודעת שגיאה.</returns>
     public PlayerStatisticsResponseDto GetPlayerStatistics(string sessionToken)
     {
         var denial = CycleFourAccessError(sessionToken);
@@ -114,10 +114,10 @@ public sealed partial class FootballManagerService
         }
     }
 
-    /// <summary>מופעלת לשמירת סטטיסטיקה חדשה או לעדכון קיימת. השרת בודק הרשאת Manager, מזהי שחקן ומשחק, שערים, בישולים, דקות ודירוג 0–100. לאחר מכן הוא שומר ב־Access ומחזיר תוצאה; שגיאת קשר או OleDbException מוחזרת כהודעת כשל.</summary>
-    /// <param name="sessionToken">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
-    /// <param name="statistic">נתוני הסטטיסטיקה ששייכים לשחקן ולמשחק.</param>
-    /// <returns>תוצאת הצלחה והודעה להצגה.</returns>
+    /// <summary>שומרת סטטיסטיקה. בודקת שהמספרים אינם שליליים ושהדירוג בין 0 ל־100.</summary>
+    /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
+    /// <param name="statistic">פרטי הסטטיסטיקה.</param>
+    /// <returns>האם הפעולה הצליחה, והודעה להצגה.</returns>
     public OperationResultDto SavePlayerStatistic(string sessionToken, PlayerStatisticDto statistic)
     {
         // ההרשאה נבדקת גם כאן, ללא קשר לבדיקות הכפתור במסך.
@@ -144,10 +144,10 @@ public sealed partial class FootballManagerService
         }
     }
 
-    /// <summary>מופעלת כאשר Manager מבקש למחוק רשומת סטטיסטיקה. השרת מאמת משתמש והרשאה, בודק מזהה, ומבקש מהמאגר למחוק. התשובה מפרטת הצלחה, היעדר רשומה או שגיאת Access.</summary>
-    /// <param name="sessionToken">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
-    /// <param name="statisticId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <returns>תוצאת הצלחה והודעה להצגה.</returns>
+    /// <summary>מוחקת סטטיסטיקה.</summary>
+    /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
+    /// <param name="statisticId">מספר הסטטיסטיקה.</param>
+    /// <returns>האם הפעולה הצליחה, והודעה להצגה.</returns>
     public OperationResultDto DeletePlayerStatistic(string sessionToken, int statisticId)
     {
         var denial = CycleFourAccessError(sessionToken);
@@ -166,8 +166,8 @@ public sealed partial class FootballManagerService
         }
     }
 
-    /// <summary>משותפת לכל שש פעולות C4. היא מאתרת משתמש לפי sessionToken; אורח מקבל 401, Manager ממשיך, ו־Player או Admin מקבלים 403. את ה־Role היא קוראת מרשומת המשתמש שבשרת ולא מנתון שהלקוח שולח.</summary>
-    /// <param name="token">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
+    /// <summary>בודקת הרשאה. לא מחובר = 401, מחובר שאינו מאמן = 403, מאמן = null (מותר).</summary>
+    /// <param name="token">האסימון של המשתמש המחובר.</param>
     /// <returns>הודעת שגיאה אם הבדיקה נכשלה, או null אם הנתונים תקינים.</returns>
     private string? CycleFourAccessError(string token)
     {

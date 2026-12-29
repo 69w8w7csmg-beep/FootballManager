@@ -1,29 +1,32 @@
-// מטרה: שומר מיפוי מאסימון התחברות לחשבון בשרת.
-// מי משתמש: FootballManagerService.
-// פעולות: יצירת אסימון, חיפושו וביטולו.
-// תלויות: ConcurrentDictionary ומחולל אקראי להצפנה.
+// מה הקובץ עושה: זוכר מי מחובר עכשיו. לכל משתמש מחובר יש אסימון (token).
+// התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
+// מי משתמש בו: FootballManagerService בהתחברות, בהתנתקות ובכל בקשה שדורשת הרשאה.
+// האסימונים נשמרים בזיכרון. אם השרת נסגר, כולם צריכים להתחבר מחדש.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Collections.Concurrent;
 
 namespace FootballManager.WCF.Services;
 
-/// <summary>מאגר זמני בצד שרת של אסימוני Session. הוא יוצר אסימון אקראי, מחזיר את המשתמש שלו עד תפוגה ומוחק אותו ביציאה או כשאינו תקף.</summary>
+/// <summary>רשימת החיבורים הפעילים.</summary>
 public sealed class LoginSessionStore
 {
+    // חיבור תקף 8 שעות. אחר כך צריך להתחבר שוב.
     private static readonly TimeSpan SessionLifetime = TimeSpan.FromHours(8);
+    // מילון: האסימון, ולמי הוא שייך.
     private readonly ConcurrentDictionary<string, SessionInfo> _sessions = new();
 
-    /// <summary>יוצרת אסימון אקראי בן 32 בתים, מקשרת אותו ל־UserId וקובעת לו תפוגה של שמונה שעות. שירות Login מחזיר אותו ללקוח לאחר אימות מוצלח.</summary>
-    /// <param name="userId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <returns>מחרוזת שמייצגת את תוצאת הפעולה.</returns>
+    /// <summary>יוצרת אסימון אקראי אחרי התחברות מוצלחת, ושומרת למי הוא שייך ומתי הוא נגמר.</summary>
+    /// <param name="userId">מספר המשתמש.</param>
     public string Create(int userId)
     {
+        // 32 בתים אקראיים. אי אפשר לנחש אותם.
         var token = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
         _sessions[token] = new SessionInfo(userId, DateTimeOffset.UtcNow.Add(SessionLifetime));
         return token;
     }
 
-    /// <summary>מחפשת Session לפי אסימון, מסירה אותו אם פג תוקפו ומחזירה UserId פעיל או null. שירות WCF טוען לפי המזהה את החשבון והתפקיד ממסד הנתונים.</summary>
-    /// <param name="token">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
+    /// <summary>מקבלת אסימון ומחזירה את מספר המשתמש. מחזירה null אם האסימון לא קיים או שנגמר הזמן שלו.</summary>
+    /// <param name="token">האסימון של המשתמש המחובר.</param>
     /// <returns>מזהה אם נמצא, או null אם אין תוצאה.</returns>
     public int? FindUserId(string? token)
     {
@@ -41,8 +44,8 @@ public sealed class LoginSessionStore
         return session.UserId;
     }
 
-    /// <summary>מסירה אסימון Session כאשר המשתמש מתנתק או כשהשירות מגלה שהחשבון אינו תקף. אם האסימון ריק, לא מתבצע שינוי.</summary>
-    /// <param name="token">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
+    /// <summary>מוחקת את האסימון. משמשת בהתנתקות.</summary>
+    /// <param name="token">האסימון של המשתמש המחובר.</param>
     public void Remove(string? token)
     {
         if (!string.IsNullOrWhiteSpace(token))
@@ -51,6 +54,6 @@ public sealed class LoginSessionStore
         }
     }
 
-    /// <summary>המחלקה SessionInfo מרכזת אחריות של שירות WCF בצד השרת. רכיבים אחרים משתמשים בה כדי לבצע את פעולותיה ולחבר בין שכבות הפרויקט.</summary>
+    /// <summary>מה ששומרים על כל חיבור: מספר המשתמש והזמן שבו החיבור נגמר.</summary>
     private sealed record SessionInfo(int UserId, DateTimeOffset ExpiresAt);
 }

@@ -1,26 +1,26 @@
-// מטרה: קורא ושומר שחקנים, קבוצות, סגלים ומועדפים בסבב 2.
-// מי משתמש: FootballManagerService ופקודת SeedDemoContent.
-// פעולות: GetPlayers, GetTeams, GetFavorites ופעולות השמירה.
-// תלויות: AccessDatabase ו־OleDb.
-// גישה לנתוני הכדורגל ויצירת נתוני הדגמה עקביים למסכי WPF ולמסד Access.
+// מה הקובץ עושה: כל הפעולות על שחקנים, קבוצות, סגלים ומועדפים במסד הנתונים.
+// התיקייה: Data = הקוד שמדבר עם מסד הנתונים Access.
+// מי משתמש בו: FootballManagerService.
+// סימן השאלה בתוך ה־SQL הוא פרמטר. הערך נשלח בנפרד מהפקודה, וכך משתמש לא יכול להכניס SQL משלו (SQL Injection).
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Data.OleDb;
 using FootballManager.Contracts;
 
 namespace FootballManager.WCF.Data;
 
-/// <summary>מאגר נתוני Players, Teams, TeamPlayers ו־Favorites. הוא מבצע פעולות Access עבור שירות WCF ומחזיר DTOs ללקוח.</summary>
+/// <summary>המחלקה שמדברת עם הטבלאות Players, Teams, TeamPlayers ו־Favorites.</summary>
 public sealed class AccessFootballRepository
 {
+    // ממנו פותחים חיבור למסד.
     private readonly AccessDatabase _database;
 
-    /// <summary>מבצעת את שלב המערכת Access Football Repository באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה.</summary>
-    /// <param name="database">ערך מסוג AccessDatabase שהפעולה צריכה כדי לבצע את תפקידה.</param>
+    /// <summary>מקבלת את החיבור למסד ושומרת אותו.</summary>
     public AccessFootballRepository(AccessDatabase database)
     {
         _database = database;
     }
 
-    /// <summary>קוראת מטבלת Players ב־Access לפי טווח דירוג, ובמידת הצורך גם לפי שם ועמדה. ממיינת את התוצאה לפי שם משפחה ואז שם פרטי.</summary>
+    /// <summary>מחזירה שחקנים לפי הסינון שהמשתמש בחר: שם, עמדה וטווח דירוג.</summary>
     /// <param name="searchText">חלק משם פרטי או שם משפחה. ערך ריק מבטל את מסנן השם.</param>
     /// <param name="position">העמדה המדויקת כפי שהיא נשמרת במסד. ערך ריק מציג את כל העמדות.</param>
     /// <param name="minimumRating">גבול הדירוג התחתון, כולל.</param>
@@ -28,6 +28,7 @@ public sealed class AccessFootballRepository
     /// <returns>אובייקט PlayerDto לכל שורה תואמת. אם לא נמצאה התאמה מתקבלת רשימה ריקה.</returns>
     public IReadOnlyList<PlayerDto> GetPlayers(string searchText, string position, int minimumRating, int maximumRating)
     {
+        // בונים את התנאים של WHERE. הדירוג תמיד קיים, ושאר התנאים נוספים רק אם המשתמש מילא אותם.
         var conditions = new List<string> { "[Rating] BETWEEN ? AND ?" };
         using var connection = _database.OpenConnection();
         using var command = new OleDbCommand();
@@ -36,6 +37,7 @@ public sealed class AccessFootballRepository
         command.Parameters.AddWithValue("@MinimumRating", minimumRating);
         command.Parameters.AddWithValue("@MaximumRating", maximumRating);
 
+        // LIKE עם אחוז משני הצדדים מוצא את הטקסט בכל מקום בשם.
         if (!string.IsNullOrWhiteSpace(searchText))
         {
             // הסוגריים מחילים את טווח הדירוג גם על התאמה לשם פרטי וגם על התאמה לשם משפחה.
@@ -45,6 +47,7 @@ public sealed class AccessFootballRepository
             command.Parameters.AddWithValue("@LastNameSearch", searchPattern);
         }
 
+        // סינון לפי עמדה. השם חייב להיות זהה לערך שבמסד, למשל Goalkeeper.
         if (!string.IsNullOrWhiteSpace(position))
         {
             conditions.Add("[Position] = ?");
@@ -58,6 +61,7 @@ public sealed class AccessFootballRepository
 
         using var reader = command.ExecuteReader();
         var players = new List<PlayerDto>();
+        // עוברים על השורות אחת אחת והופכים כל שורה לשחקן.
         while (reader.Read())
         {
             players.Add(ReadPlayer(reader));
@@ -66,8 +70,8 @@ public sealed class AccessFootballRepository
         return players;
     }
 
-    /// <summary>שירות הסקאוט טוען את הפרופיל העדכני לפי המזהה שנבחר במסך. פרמטר OleDb קושר את המזהה לשאילתה.</summary>
-    /// <param name="playerId">המפתח הראשי בטבלת השחקנים.</param>
+    /// <summary>מחפשת שחקן אחד לפי המספר שלו. מחזירה null אם אין כזה.</summary>
+    /// <param name="playerId">מספר השחקן.</param>
     /// <returns>הפרופיל הציבורי או null אם השחקן נמחק.</returns>
     public PlayerDto? FindPlayer(int playerId)
     {
@@ -80,7 +84,7 @@ public sealed class AccessFootballRepository
         return reader.Read() ? ReadPlayer(reader) : null;
     }
 
-    /// <summary>מבצעת את שלב המערכת Seed Demo Content באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה. נקראת בקוד מתוך אתחול.</summary>
+    /// <summary>מכניסה נתוני דוגמה: 3 קבוצות, 12 שחקנים וסגלים. מה שכבר קיים לא נוסף שוב.</summary>
     public void SeedDemoContent()
     {
         var teams = new[]
@@ -89,6 +93,7 @@ public sealed class AccessFootballRepository
             new TeamDto { Name = "הפועל חיפה", Country = "ישראל", League = "ליגת העל", Budget = 980000m },
             new TeamDto { Name = "בני סכנין", Country = "ישראל", League = "ליגת העל", Budget = 760000m }
         };
+        // גרסה ישנה שמרה את השמות באנגלית. כאן הם מתחלפים לשמות בעברית.
         var previousNames = new[] { "Maccabi Netanya", "Hapoel Haifa", "Bnei Sakhnin" };
         for (var index = 0; index < teams.Length; index++)
         {
@@ -140,6 +145,7 @@ public sealed class AccessFootballRepository
 
         var allTeams = GetTeams();
         var allPlayers = GetPlayers(string.Empty, string.Empty, 0, 100);
+        // מי משחק באיזו קבוצה.
         var assignments = new[]
         {
             (Team: "מכבי נתניה", Players: new[] { "Noam Levi", "Omer Cohen", "Daniel Mizrahi", "Eitan Barak" }),
@@ -161,8 +167,8 @@ public sealed class AccessFootballRepository
         }
     }
 
-    /// <summary>שולפת או מסננת את הנתונים המתוארים בשם Get Teams ומחזירה את התוצאה לשכבה הקוראת. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך Seed Demo Content, Get Teams.</summary>
-    /// <returns>רשימת הרשומות שנשלפו.</returns>
+    /// <summary>מחזירה את כל הקבוצות לפי סדר האלף־בית.</summary>
+    /// <returns>הרשימה שנמצאה.</returns>
     public IReadOnlyList<TeamDto> GetTeams()
     {
         using var connection = _database.OpenConnection();
@@ -179,9 +185,9 @@ public sealed class AccessFootballRepository
         return teams;
     }
 
-    /// <summary>שולפת או מסננת את הנתונים המתוארים בשם Get Team Roster ומחזירה את התוצאה לשכבה הקוראת. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך Seed Demo Content, Get Team Roster.</summary>
-    /// <param name="teamId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <returns>רשימת הרשומות שנשלפו.</returns>
+    /// <summary>מחזירה את השחקנים של קבוצה אחת. INNER JOIN מחבר בין Players ל־TeamPlayers.</summary>
+    /// <param name="teamId">מספר הקבוצה.</param>
+    /// <returns>הרשימה שנמצאה.</returns>
     public IReadOnlyList<PlayerDto> GetTeamRoster(int teamId)
     {
         using var connection = _database.OpenConnection();
@@ -202,9 +208,9 @@ public sealed class AccessFootballRepository
         return players;
     }
 
-    /// <summary>שולפת או מסננת את הנתונים המתוארים בשם Get Favorites ומחזירה את התוצאה לשכבה הקוראת. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך Get My Favorites.</summary>
-    /// <param name="userId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <returns>רשימת הרשומות שנשלפו.</returns>
+    /// <summary>מחזירה את המועדפים של משתמש אחד. INNER JOIN מחבר בין Players ל־Favorites.</summary>
+    /// <param name="userId">מספר המשתמש.</param>
+    /// <returns>הרשימה שנמצאה.</returns>
     public IReadOnlyList<PlayerDto> GetFavorites(int userId)
     {
         using var connection = _database.OpenConnection();
@@ -225,9 +231,8 @@ public sealed class AccessFootballRepository
         return players;
     }
 
-    /// <summary>מבצעת את פעולת הנתונים Save Player. בשרת נבדקים הנתונים וההרשאה לפי מימוש הפעולה. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך Seed Demo Content, Save Player.</summary>
-    /// <param name="player">נתוני השחקן או מזהה השחקן.</param>
-    /// <returns>true או false לפי הצלחת הבדיקה או השינוי.</returns>
+    /// <summary>שומרת שחקן. אם המספר שלו 0 הוא חדש (INSERT), אחרת מעדכנים אותו (UPDATE).</summary>
+    /// <param name="player">פרטי השחקן.</param>
     public bool SavePlayer(PlayerDto player)
     {
         using var connection = _database.OpenConnection();
@@ -254,9 +259,8 @@ public sealed class AccessFootballRepository
         return command.ExecuteNonQuery() == 1;
     }
 
-    /// <summary>מבצעת את פעולת הנתונים Delete Player. בשרת נבדקים הנתונים וההרשאה לפי מימוש הפעולה. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך Delete Player, Map Football Manager Web Api.</summary>
-    /// <param name="playerId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <returns>true או false לפי הצלחת הבדיקה או השינוי.</returns>
+    /// <summary>מוחקת שחקן. המסד חוסם מחיקה של שחקן שיש לו סטטיסטיקה או העברה.</summary>
+    /// <param name="playerId">מספר השחקן.</param>
     public bool DeletePlayer(int playerId)
     {
         using var connection = _database.OpenConnection();
@@ -265,9 +269,8 @@ public sealed class AccessFootballRepository
         return command.ExecuteNonQuery() == 1;
     }
 
-    /// <summary>מבצעת את פעולת הנתונים Save Team. בשרת נבדקים הנתונים וההרשאה לפי מימוש הפעולה. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך Seed Demo Content, Save Team.</summary>
-    /// <param name="team">נתוני הקבוצה או מזהה הקבוצה.</param>
-    /// <returns>true או false לפי הצלחת הבדיקה או השינוי.</returns>
+    /// <summary>שומרת קבוצה. אם המספר שלה 0 היא חדשה (INSERT), אחרת מעדכנים אותה (UPDATE).</summary>
+    /// <param name="team">פרטי הקבוצה.</param>
     public bool SaveTeam(TeamDto team)
     {
         using var connection = _database.OpenConnection();
@@ -295,9 +298,8 @@ public sealed class AccessFootballRepository
         return command.ExecuteNonQuery() == 1;
     }
 
-    /// <summary>מבצעת את פעולת הנתונים Delete Team. בשרת נבדקים הנתונים וההרשאה לפי מימוש הפעולה. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך Delete Team, Map Football Manager Web Api.</summary>
-    /// <param name="teamId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <returns>true או false לפי הצלחת הבדיקה או השינוי.</returns>
+    /// <summary>מוחקת קבוצה. המסד חוסם מחיקה של קבוצה שמופיעה במשחק או בהעברה.</summary>
+    /// <param name="teamId">מספר הקבוצה.</param>
     public bool DeleteTeam(int teamId)
     {
         using var connection = _database.OpenConnection();
@@ -306,9 +308,9 @@ public sealed class AccessFootballRepository
         return command.ExecuteNonQuery() == 1;
     }
 
-    /// <summary>מבצעת את פעולת הנתונים Add Favorite. בשרת נבדקים הנתונים וההרשאה לפי מימוש הפעולה. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך Add Favorite, Map Football Manager Web Api.</summary>
-    /// <param name="userId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <param name="playerId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
+    /// <summary>מוסיפה שורה לטבלת המועדפים: המשתמש והשחקן.</summary>
+    /// <param name="userId">מספר המשתמש.</param>
+    /// <param name="playerId">מספר השחקן.</param>
     public void AddFavorite(int userId, int playerId)
     {
         using var connection = _database.OpenConnection();
@@ -320,10 +322,9 @@ public sealed class AccessFootballRepository
         command.ExecuteNonQuery();
     }
 
-    /// <summary>מבצעת את פעולת הנתונים Remove Favorite. בשרת נבדקים הנתונים וההרשאה לפי מימוש הפעולה. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך Remove Favorite, Map Football Manager Web Api.</summary>
-    /// <param name="userId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <param name="playerId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <returns>true או false לפי הצלחת הבדיקה או השינוי.</returns>
+    /// <summary>מוחקת את השורה מהמועדפים. השחקן עצמו נשאר.</summary>
+    /// <param name="userId">מספר המשתמש.</param>
+    /// <param name="playerId">מספר השחקן.</param>
     public bool RemoveFavorite(int userId, int playerId)
     {
         using var connection = _database.OpenConnection();
@@ -335,9 +336,9 @@ public sealed class AccessFootballRepository
         return command.ExecuteNonQuery() == 1;
     }
 
-    /// <summary>מבצעת את פעולת הנתונים Add Player To Team. בשרת נבדקים הנתונים וההרשאה לפי מימוש הפעולה. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך Seed Demo Content, Add Player To Team.</summary>
-    /// <param name="teamId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <param name="playerId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
+    /// <summary>מוסיפה שחקן לסגל, עם תאריך ההתחלה של היום.</summary>
+    /// <param name="teamId">מספר הקבוצה.</param>
+    /// <param name="playerId">מספר השחקן.</param>
     public void AddPlayerToTeam(int teamId, int playerId)
     {
         using var connection = _database.OpenConnection();
@@ -350,10 +351,9 @@ public sealed class AccessFootballRepository
         command.ExecuteNonQuery();
     }
 
-    /// <summary>מבצעת את פעולת הנתונים Remove Player From Team. בשרת נבדקים הנתונים וההרשאה לפי מימוש הפעולה. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך Remove Player From Team, Map Football Manager Web Api.</summary>
-    /// <param name="teamId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <param name="playerId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <returns>true או false לפי הצלחת הבדיקה או השינוי.</returns>
+    /// <summary>מוחקת את השיוך של השחקן לקבוצה. השחקן עצמו נשאר.</summary>
+    /// <param name="teamId">מספר הקבוצה.</param>
+    /// <param name="playerId">מספר השחקן.</param>
     public bool RemovePlayerFromTeam(int teamId, int playerId)
     {
         using var connection = _database.OpenConnection();
@@ -365,9 +365,8 @@ public sealed class AccessFootballRepository
         return command.ExecuteNonQuery() == 1;
     }
 
-    /// <summary>מבצעת את פעולת הנתונים Add Player Values. בשרת נבדקים הנתונים וההרשאה לפי מימוש הפעולה. בגוף הפעולה: ניגשת למסד Access באמצעות OleDb. נקראת בקוד מתוך Save Player.</summary>
-    /// <param name="command">ערך מסוג OleDbCommand שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <param name="player">נתוני השחקן או מזהה השחקן.</param>
+    /// <summary>ממלאת את הפרמטרים של שחקן. הסדר חייב להיות כמו הסדר של סימני השאלה ב־SQL.</summary>
+    /// <param name="player">פרטי השחקן.</param>
     private static void AddPlayerValues(OleDbCommand command, PlayerDto player)
     {
         command.Parameters.AddWithValue("@FirstName", player.FirstName);
@@ -381,9 +380,7 @@ public sealed class AccessFootballRepository
         command.Parameters.AddWithValue("@Defense", player.Defense);
     }
 
-    /// <summary>שולפת או מסננת את הנתונים המתוארים בשם Read Player ומחזירה את התוצאה לשכבה הקוראת. נקראת בקוד מתוך Get Players, Get Team Roster.</summary>
-    /// <param name="reader">ערך מסוג OleDbDataReader שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <returns>אובייקט תשובה או נתונים לשכבה הקוראת.</returns>
+    /// <summary>הופכת שורה מהמסד לאובייקט PlayerDto.</summary>
     private static PlayerDto ReadPlayer(OleDbDataReader reader) => new()
     {
         PlayerId = Convert.ToInt32(reader["PlayerId"]),
@@ -398,9 +395,7 @@ public sealed class AccessFootballRepository
         Defense = Convert.ToInt32(reader["Defense"])
     };
 
-    /// <summary>שולפת או מסננת את הנתונים המתוארים בשם Read Team ומחזירה את התוצאה לשכבה הקוראת. נקראת בקוד מתוך Get Teams.</summary>
-    /// <param name="reader">ערך מסוג OleDbDataReader שהפעולה צריכה כדי לבצע את תפקידה.</param>
-    /// <returns>אובייקט תשובה או נתונים לשכבה הקוראת.</returns>
+    /// <summary>הופכת שורה מהמסד לאובייקט TeamDto.</summary>
     private static TeamDto ReadTeam(OleDbDataReader reader) => new()
     {
         TeamId = Convert.ToInt32(reader["TeamId"]),

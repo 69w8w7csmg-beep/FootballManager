@@ -1,8 +1,7 @@
-// מטרה: מנהל משחקים ותוצאות בסבב 3 בשרת.
-// מי משתמש: שלושת הלקוחות דרך IFootballManagerService.
-// פעולות: GetMatches, SaveMatch, DeleteMatch ובדיקת הרשאה.
-// תלויות: AccessMatchRepository וזיהוי Session.
-// הרשאות משחקים: Player קורא, Manager קורא וכותב, אורח מקבל 401 ואדמין מקבל 403.
+// מה הקובץ עושה: החלק של השרת שמטפל במשחקים ובתוצאות.
+// התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
+// מי משתמש בו: MatchesWindow ב־WPF, האתר והאפליקציה, דרך IFootballManagerService.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Data.OleDb;
 using System.Net;
 using CoreWCF;
@@ -11,14 +10,12 @@ using FootballManager.Contracts;
 
 namespace FootballManager.WCF.Services;
 
-/// <summary>מימוש חוזה SOAP/WCF בצד השרת. הוא מקבל DTOs מהלקוח, מאמת חשבונות ו־Session, בודק הרשאות ושולח פעולות למאגרי Access; שכבת WPF אינה פונה למסד.</summary>
+/// <summary>המשך של מחלקת השרת. partial = אותה מחלקה בכמה קבצים.</summary>
 public sealed partial class FootballManagerService
 {
-    /// <summary>שולפת או מסננת את הנתונים המתוארים בשם Get Matches ומחזירה את התוצאה לשכבה הקוראת. נקראת בקוד מתוך Get Matches, Get Matches Async.</summary>
-    /// <param name="sessionToken">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
-    /// <param name="searchText">טקסט שהפעולה משתמשת בו, כגון חיפוש, הודעה או ערך טופס.</param>
+    /// <summary>מחזירה משחקים. שחקן ומאמן יכולים לצפות.</summary>
+    /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
     /// <param name="matchDate">תאריך לסינון, או null לקבלת משחקים מכל התאריכים.</param>
-    /// <returns>אובייקט תשובה או נתונים לשכבה הקוראת.</returns>
     public MatchesResponseDto GetMatches(string sessionToken, string searchText, DateTime? matchDate)
     {
         var denial = MatchAccessError(sessionToken, write: false);
@@ -29,10 +26,10 @@ public sealed partial class FootballManagerService
         return new MatchesResponseDto { Succeeded = true, Matches = _matches.GetMatches(searchText, matchDate) };
     }
 
-    /// <summary>שומר תאריך, קבוצות ותוצאה עבור מאמן. השרת מחזיר 401 ללא כניסה ו־403 לתפקיד אחר.</summary>
-    /// <param name="sessionToken">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
-    /// <param name="match">נתוני משחק, כולל תאריך, מזהי הקבוצות ושערים.</param>
-    /// <returns>תוצאת הצלחה והודעה להצגה.</returns>
+    /// <summary>שומרת משחק ותוצאה. מאמן בלבד. בודקת ששתי הקבוצות שונות והתוצאה תקינה.</summary>
+    /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
+    /// <param name="match">פרטי המשחק: תאריך, שתי הקבוצות והשערים.</param>
+    /// <returns>האם הפעולה הצליחה, והודעה להצגה.</returns>
     public OperationResultDto SaveMatch(string sessionToken, MatchDto match)
     {
         var denial = MatchAccessError(sessionToken, write: true);
@@ -56,10 +53,10 @@ public sealed partial class FootballManagerService
         }
     }
 
-    /// <summary>מוחק משחק לפי מזהה עבור מאמן. השרת מחזיר 401 בלי כניסה ו־403 לתפקיד אחר.</summary>
-    /// <param name="sessionToken">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
-    /// <param name="matchId">המזהה המספרי של הרשומה או הקשר המבוקש.</param>
-    /// <returns>תוצאת הצלחה והודעה להצגה.</returns>
+    /// <summary>מוחקת משחק. מאמן בלבד.</summary>
+    /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
+    /// <param name="matchId">מספר המשחק.</param>
+    /// <returns>האם הפעולה הצליחה, והודעה להצגה.</returns>
     public OperationResultDto DeleteMatch(string sessionToken, int matchId)
     {
         var denial = MatchAccessError(sessionToken, write: true);
@@ -69,15 +66,15 @@ public sealed partial class FootballManagerService
         {
             return _matches.Delete(matchId) ? Success("המשחק נמחק.") : Failure("המשחק לא נמצא.");
         }
+        // המסד חסם את המחיקה, כי יש סטטיסטיקה שמקושרת למשחק.
         catch (OleDbException)
         {
             return Failure("המשחק לא נמחק. לא ניתן למחוק משחק המקושר לסטטיסטיקה של שחקן.");
         }
     }
 
-    /// <summary>מבצעת את שלב המערכת Match Access Error באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה. בגוף הפעולה: בודקת זהות והרשאות בשרת. נקראת בקוד מתוך Get Matches, Save Match.</summary>
-    /// <param name="token">אסימון ההפעלה של המשתמש; השרת מזהה בעזרתו את המשתמש ואינו מסתמך על Role שנשלח מהלקוח.</param>
-    /// <param name="write">דגל המציין אם המצב או הפעולה מופעלים.</param>
+    /// <summary>בודקת הרשאה. צפייה: שחקן או מאמן. שינוי (write): מאמן בלבד. מחזירה null אם מותר.</summary>
+    /// <param name="token">האסימון של המשתמש המחובר.</param>
     /// <returns>הודעת שגיאה אם הבדיקה נכשלה, או null אם הנתונים תקינים.</returns>
     private string? MatchAccessError(string token, bool write)
     {

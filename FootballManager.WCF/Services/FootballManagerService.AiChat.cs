@@ -1,22 +1,25 @@
-// מטרה: מנהל שיחה ומועדפים בשרת עבור Player.
-// מי משתמש: AiChatWindow דרך חוזה WCF.
-// פעולות: ChatAsync, איפוס ובדיקת שם לפני הוספה.
-// תלויות: AiChatHistoryStore, GeminiChatProvider ו־AccessFootballRepository.
+// מה הקובץ עושה: החלק של השרת שמטפל בצ׳אט עם ה־AI. רק שחקן יכול להשתמש בו.
+// התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
+// מי משתמש בו: AiChatWindow ב־WPF.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Data.OleDb;
 using System.Net;
 using FootballManager.Contracts;
 
 namespace FootballManager.WCF.Services;
 
-/// <summary>צ'אט AI דרך חוזה WCF; בודק זהות בשרת, שולף נתונים מ־Access ושומר היסטוריה לפי משתמש.</summary>
+/// <summary>המשך של מחלקת השרת. partial = אותה מחלקה בכמה קבצים.</summary>
 public sealed partial class FootballManagerService
 {
+    // החיבור ל־AI.
     private readonly GeminiChatProvider _geminiChat;
+    // השיחות השמורות.
     private readonly AiChatHistoryStore _chatHistory;
 
-    /// <summary>מטפלת בשאלה או באיפוס שיחה. רק Player מחובר רשאי לבצע את הפעולה.</summary>
+    /// <summary>מקבלת שאלה, שולחת ל־AI ומחזירה תשובה. אם המשתמש ביקש להוסיף שחקן למועדפים, השרת מוסיף אותו.</summary>
     public async Task<AiChatResponseDto> ChatAsync(AiChatRequestDto request)
     {
+        // לא מחובר: 401. מחובר שאינו שחקן: 403. שאלה קצרה או ארוכה מדי: 400.
         if (request is null || !TryGetAuthenticatedUser(request.SessionToken, out var user))
         {
             SetAccessDenial(HttpStatusCode.Unauthorized);
@@ -34,10 +37,12 @@ public sealed partial class FootballManagerService
             return new AiChatResponseDto { Message = "400 Bad Request · יש להזין שאלה באורך 3 עד 1000 תווים." };
         }
 
+        // מחכים שהשאלה הקודמת של אותו משתמש תסתיים.
         var conversation = _chatHistory.ForUser(user.UserId);
         await conversation.Gate.WaitAsync();
         try
         {
+            // בקשה למחוק את השיחה.
             if (request.ResetHistory && question.Length == 0)
             {
                 conversation.Turns.Clear();
@@ -45,17 +50,19 @@ public sealed partial class FootballManagerService
             }
             try
             {
+                // נותנים ל־AI את רשימת השחקנים מהמסד, כדי שלא ימציא שמות.
                 var players = _football.GetPlayers(string.Empty, string.Empty, 0, 100);
                 var favorites = _football.GetFavorites(user.UserId);
                 var history = request.ResetHistory ? [] : conversation.Turns.ToList();
                 var result = await _geminiChat.AskAsync(question, history, players, favorites);
                 var addedId = 0;
-                // פלט המודל הוא הצעה בלבד. השרת מאמת מזהה קיים, בקשה מפורשת ובעלות לפני שינוי Access.
+                // השרת לא סומך על ה־AI. הוא בודק בעצמו איזה שחקן הוזכר בשאלה או בתשובה הקודמת.
                 var mentionedPlayers = FindMentionedPlayers(players, question);
                 if (mentionedPlayers.Count == 0 && history.LastOrDefault(turn => !turn.IsUser) is { } previousReply)
                     mentionedPlayers = FindMentionedPlayers(players, previousReply.Text);
                 var asksToAdd = question.Contains("מועדפ", StringComparison.OrdinalIgnoreCase) &&
                     new[] { "הוסף", "תוסיף", "להוסיף", "הוסיפ" }.Any(word => question.Contains(word, StringComparison.Ordinal));
+                // מוסיפים רק אם: המשתמש ביקש, הוזכר שחקן אחד בלבד, זה אותו שחקן, והוא עוד לא במועדפים.
                 if (result.FavoritePlayerId > 0 &&
                     asksToAdd &&
                     mentionedPlayers.Count == 1 && mentionedPlayers[0].PlayerId == result.FavoritePlayerId &&
@@ -67,6 +74,7 @@ public sealed partial class FootballManagerService
                 if (request.ResetHistory) conversation.Turns.Clear();
                 conversation.Turns.Add(new AiChatTurn(true, question));
                 conversation.Turns.Add(new AiChatTurn(false, result.Answer));
+                // שומרים רק את 20 ההודעות האחרונות.
                 if (conversation.Turns.Count > 20) conversation.Turns.RemoveRange(0, conversation.Turns.Count - 20);
                 return new AiChatResponseDto
                 {
@@ -87,12 +95,12 @@ public sealed partial class FootballManagerService
                 return new AiChatResponseDto { Message = "503 Service Unavailable · מסד הנתונים אינו זמין כרגע." };
             }
         }
+        // משחררים את המנעול גם אם הייתה שגיאה.
         finally { conversation.Gate.Release(); }
     }
 
-    /// <summary>מזהה שמות מלאים שמופיעים בטקסט ומחזיר את רשומות השחקנים שתואמות להם.</summary>
+    /// <summary>מוצאת אילו שחקנים מוזכרים בטקסט לפי השם המלא.</summary>
     /// <param name="players">רשומות שחקנים שנטענו מהקטלוג.</param>
-    /// <param name="text">הטקסט לעיבוד או להצגה.</param>
     private static List<PlayerDto> FindMentionedPlayers(IEnumerable<PlayerDto> players, string text) =>
         players.Where(player => text.Contains($"{player.FirstName} {player.LastName}",
             StringComparison.OrdinalIgnoreCase)).ToList();

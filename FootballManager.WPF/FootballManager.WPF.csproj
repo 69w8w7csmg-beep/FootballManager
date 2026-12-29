@@ -1,5 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    מה הקובץ עושה: הגדרות הפרויקט: סוג התוכנה, גרסת .NET והספריות שמשתמשים בהן.
+    התיקייה: FootballManager.WPF = תוכנת הלקוח למחשב.
+    סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
+  -->
   <PropertyGroup>
+    <!-- התוכנה היא חלון ולא שורת פקודה, והיא עובדת עם .NET 9 על Windows. -->
     <OutputType>WinExe</OutputType>
     <TargetFramework>net9.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
@@ -7,14 +13,18 @@
     <UseWPF>true</UseWPF>
   </PropertyGroup>
   <ItemGroup>
+    <!-- WebView2 מציג דף אינטרנט בתוך חלון WPF. System.ServiceModel.Http מאפשר לדבר עם שרת WCF. -->
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
     <PackageReference Include="System.ServiceModel.Http" Version="8.1.2" />
+    <!-- חיבור לפרויקט Contracts, כדי שהלקוח והשרת ישתמשו באותם מבני נתונים. -->
     <ProjectReference Include="..\FootballManager.Contracts\FootballManager.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- תמונת המגרש שמוצגת במסך הבית של האורח. נמצאת בתיקייה Images. -->
     <Resource Include="Images\football-pitch.png" />
   </ItemGroup>
   <ItemGroup>
+    <!-- מעתיק לתוכנה את דפי workspace של האתר, כדי שהחלון הראשון יוכל להציג אותם. -->
     <Content Include="..\FootballManager.Web\workspace.*" Link="Workspace\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

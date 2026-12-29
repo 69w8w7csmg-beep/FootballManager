@@ -1,9 +1,11 @@
-// מטרה: מציג עורך לתוכנית הרכב של מאמן עבור משחק מהקטלוג.
-// מי משתמש: חשבון Manager שמחובר לאתר.
-// פעולות: פתיחת תוכנית, בחירת פותחים וספסל, חילוף, שמירה ובקשת המלצה.
-// תלויות: football.js ונתיבי plans בשרת.
+// מה הקובץ עושה: תכנון הרכב של מאמן בדף football.html: בחירת שחקנים, חילוף, שמירה ועצת AI.
+// התיקייה: FootballManager.Web = האתר: HTML למבנה, CSS לעיצוב ו־JavaScript לפעולות.
+// מוצג רק למאמן מחובר. הקוד של השרת נמצא ב־LineupEndpoints.cs.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 (() => {
+  // קיצור למציאת אלמנט לפי ה־id שלו.
   const $ = id => document.getElementById(id);
+  // מה שזוכרים: המשחק, הסגל, המערכים, הכתובת בשרת, מספר הטעינה והאם עובדים עכשיו.
   let match = null;
   let squad = [];
   let validFormations = [];
@@ -11,7 +13,7 @@
   let version = 0;
   let busy = false;
 
-  /** קוראת לשרת הפרויקט ומשתמשת בהודעת ה־HTTP שהשרת החזיר. */
+  // שולחת בקשה לשרת ומחזירה את התשובה.
   async function request(url, method = 'GET', data) {
     const options = { method };
     if (data) {
@@ -24,7 +26,7 @@
     return body;
   }
 
-  /** מחליפה את קבוצות הבחירה למשחק הנבחר ומסירה תצוגה של משחק קודם. */
+  // נבחר משחק אחר: מנקה את העורך ומציגה את שתי הקבוצות לבחירה.
   function setMatch(next) {
     match = next ?? null;
     version++;
@@ -38,7 +40,7 @@
     $('plan-open').disabled = !match || busy;
   }
 
-  /** יוצרת שדה בחירה מתוך הסגל. השרת בודק שוב שחקנים כפולים ושוער. */
+  // בונה רשימה נפתחת לעמדה אחת. בעמדת השוער מוצגים רק שוערים.
   function playerSelect(title, value, isKeeper) {
     const label = document.createElement('label');
     label.textContent = title;
@@ -52,12 +54,12 @@
     return label;
   }
 
-  /** מזהה שוער מתוך שם העמדה שהספק מחזיר. */
+  // האם השחקן שוער.
   function isGoalkeeper(player) {
     return String(player.position).toLowerCase() === 'goalkeeper';
   }
 
-  /** מציגה את שמות העמדות לפי החלוקה של המערך. */
+  // בונה 11 רשימות לפי המערך: שוער, הגנה, קישור והתקפה.
   function renderStarters(values) {
     const lines = $('plan-formation').value.split('-').map(Number);
     const names = ['שוער'];
@@ -70,18 +72,19 @@
     $('plan-starters').replaceChildren(...names.map((name, i) => playerSelect(name, values[i], i === 0)));
   }
 
-  /** מחזירה את הנתונים כפי שהם נראים בעורך. */
+  // קוראת מה נבחר ברשימות.
   function values(id) {
     return Array.from($(id).querySelectorAll('select'), field => Number(field.value));
   }
 
-  /** מאפשרת פעולה רק כשיש הרכב מלא וללא כפילויות. */
+  // מדליקה את הכפתורים רק כשיש 11 פותחים בלי כפילויות.
   function updateActions() {
     const starters = values('plan-starters');
     const bench = values('plan-bench');
     const selected = [...starters, ...bench].filter(Boolean);
     const valid = starters.length === 11 && starters.every(Boolean) && new Set(selected).size === selected.length;
     $('plan-save').disabled = $('plan-advice').disabled = busy || !valid;
+    // ממלאת את רשימות החילוף.
     const addSwapOptions = (id, group) => {
       const selectedIndex = $(id).value;
       $(id).replaceChildren(new Option('בחר', ''), ...group.flatMap((playerId, index) => {
@@ -96,7 +99,7 @@
     $('plan-swap').disabled = busy || !bench.some(Boolean);
   }
 
-  /** פותחת תוכנית מהשרת וטוענת גם סגל עדכני לקבוצה שבמשחק. */
+  // כפתור „פתח תוכנית”: טוענת את ההרכב השמור ואת הסגל.
   async function openPlan() {
     if (busy || !match || !$('plan-team').value) return;
     const team = $('plan-team').value;
@@ -132,7 +135,7 @@
     }
   }
 
-  /** מעבירה פותח לספסל ומחליף לעמדה. השינוי נשמר רק בלחיצה על שמירה. */
+  // כפתור „בצע חילוף בתוכנית”. שוער אפשר להחליף רק בשוער.
   function swapPlayers() {
     const out = $('swap-out').value;
     const incoming = $('swap-in').value;
@@ -153,7 +156,7 @@
     $('plan-status').textContent = 'החילוף מוכן. שמור את התוכנית כדי לעדכן את החשבון.';
   }
 
-  /** שולחת את אותה תוכנית לשמירה או לבינה. המלצה מוצגת כטקסט בלבד. */
+  // שמירה או עצת AI. advice=false שומר (PUT), ו־advice=true מבקש עצה (POST).
   async function submit(advice) {
     if (!path || busy || $('plan-save').disabled) return;
     const currentVersion = version;
@@ -177,7 +180,7 @@
     }
   }
 
-  /** בודקת איזו תצוגה לפתוח לפי התפקיד שהשרת מחזיר. */
+  // בודקת אם המשתמש מאמן. רק אז מציגה את הכלים.
   async function initialize() {
     try {
       const session = await request('/api/session');
@@ -190,13 +193,16 @@
     } catch { /* התצוגה הציבורית נשארת זמינה גם ללא התחברות. */ }
   }
 
+  // football.js הודיע שנבחר משחק.
   document.addEventListener('football-match-selected', event => setMatch(event.detail));
+  // קבוצה אחרת: מנקים את העורך.
   $('plan-team').addEventListener('change', () => {
     version++; path = '';
     $('plan-editor').hidden = true;
     $('plan-status').textContent = '';
     $('plan-answer').textContent = '';
   });
+  // מכאן: איזה פקד מפעיל איזו פעולה.
   $('plan-open').addEventListener('click', openPlan);
   $('plan-formation').addEventListener('change', () => {
     renderStarters(values('plan-starters')); updateActions();

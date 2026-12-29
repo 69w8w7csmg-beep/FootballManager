@@ -1,14 +1,19 @@
-// מטרה: מחבר את דף הבית, החשבון והדשבורדים באתר לשירות.
-// מי משתמש: index.html ודפדפן המשתמש.
-// פעולות: בדיקת קלט, התחברות, טעינת תוכן וניהול משתמשים.
-// תלויות: FootballManagerWebApi ו־DOM.
+// מה הקובץ עושה: הפעולות של index.html: ניווט, כניסה, הרשמה, שחקנים, קבוצות ואזור אישי.
+// התיקייה: FootballManager.Web = האתר: HTML למבנה, CSS לעיצוב ו־JavaScript לפעולות.
+// הדרך של כל לחיצה: כפתור, פעולה כאן, api, השרת (FootballManagerWebApi.cs), ובחזרה למסך.
+// הבדיקות כאן נועדו לנוחות בלבד. השרת בודק שוב את הנתונים ואת ההרשאות.
+// סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 (() => {
+  // קיצור למציאת אלמנט בדף, למשל $('#logout').
   const $ = (selector) => document.querySelector(selector);
+  // מה שהדף זוכר: מי מחובר, השחקנים, הקבוצות והחשבונות.
   const state = { user: null, players: [], teams: [], adminUsers: [], adminSection: 'users' };
+  // שמות התפקידים בעברית.
   const roleLabels = { Guest: 'אורח', Player: 'שחקן', Manager: 'מאמן', Admin: 'מנהל מערכת' };
+  // הופכת סימנים מיוחדים לטקסט רגיל, כדי שמשתמש לא יוכל להכניס קוד לדף (XSS).
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
-  /** שולח בקשה לנתיב שהאתר מארח ומחזיר גוף JSON, אם השרת החזיר אותו. */
+  // שולחת בקשה לשרת ומחזירה JSON. אם השרת החזיר שגיאה, זורקת הודעה.
   async function api(url, options = {}) {
     const response = await fetch(url, { credentials: 'same-origin', headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }, ...options });
     const payload = response.status === 204 ? {} : await response.json().catch(() => ({}));
@@ -16,13 +21,13 @@
     return payload;
   }
 
-  /** מציג הודעת מצב בטופס או בדשבורד ומסמן שגיאה כשנדרש. */
+  // מציגה הודעה במקום המתאים. הודעת שגיאה מוצגת בצבע אחר.
   function setMessage(selector, message, error = false) {
     const el = $(selector); if (!el) return;
     el.textContent = message || ''; el.classList.toggle('error', error);
   }
 
-  /** מחליף את התצוגה הפעילה וטוען נתונים למסך שדורש אותם. */
+  // הניווט: מציגה מסך אחד ומסתירה את השאר. אם צריך, טוענת נתונים.
   function showView(name) {
     document.querySelectorAll('.view').forEach((view) => view.classList.toggle('active', view.id === `view-${name}`));
     document.querySelectorAll('.nav-link').forEach((button) => button.classList.toggle('active', button.dataset.view === name));
@@ -32,7 +37,7 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  /** מציג את מצב החשבון והתפקיד שקיבל הלקוח מן השרת. */
+  // מעדכנת את הסרגל: שם המשתמש, ואילו כפתורים להציג.
   function updateAccountBar() {
     const loggedIn = Boolean(state.user);
     $('#account-label').textContent = loggedIn ? `${state.user.username} · ${roleLabels[state.user.role] || state.user.role}` : 'אורח';
@@ -42,13 +47,13 @@
     $('#dashboard-open').classList.toggle('hidden', !loggedIn);
   }
 
-  /** בונה כרטיס משדות שחקן. פעולת המועדפים מוצגת לפי המסך. */
+  // בונה כרטיס של שחקן. כפתור המועדפים מוצג רק לשחקן מחובר.
   function playerCard(player, allowFavorite = false) {
     const favorite = allowFavorite ? `<button class="mini-button favorite-button" data-favorite="${player.playerId}">＋ הוסף למועדפים</button>` : '';
     return `<article class="player-card"><span class="rating">${esc(player.rating)}</span><h3>${esc(player.firstName)} ${esc(player.lastName)}</h3><div class="player-meta">${esc(player.position)} · גיל ${esc(player.age)}</div><div class="player-stats"><span>מהירות ${esc(player.speed)}</span><span>מסירה ${esc(player.passing)}</span><span>הגנה ${esc(player.defense)}</span></div>${favorite}</article>`;
   }
 
-  /** קורא שחקנים מהשרת לפי טקסט ועמדה ומרענן את רשימת הכרטיסים. */
+  // מביאה שחקנים לפי החיפוש והעמדה ומציגה כרטיסים.
   async function loadPlayers() {
     const box = $('#players-list'); box.innerHTML = '<p class="muted">טוען נתונים…</p>';
     const params = new URLSearchParams();
@@ -61,7 +66,7 @@
     } catch (error) { box.innerHTML = ''; setMessage('#players-message', error.message, true); }
   }
 
-  /** טוען את הקבוצות ומציג אותן לבחירה. */
+  // מביאה את הקבוצות ומציגה כרטיסים.
   async function loadTeams() {
     const box = $('#teams-list'); box.innerHTML = '<p class="muted">טוען נתונים…</p>';
     try {
@@ -71,7 +76,7 @@
     } catch (error) { box.innerHTML = ''; setMessage('#teams-message', error.message, true); }
   }
 
-  /** מקבל מזהה קבוצה ומציג את הסגל שהשירות מחזיר. */
+  // לחיצה על קבוצה: מביאה את הסגל שלה.
   async function loadRoster(teamId) {
     const team = state.teams.find((item) => item.teamId === Number(teamId));
     if (!team) return;
@@ -81,7 +86,7 @@
     $('#roster-list').innerHTML = (result.players || []).length ? result.players.map((player) => playerCard(player, false)).join('') : '<p class="muted">אין שחקנים בסגל הפעיל של הקבוצה.</p>';
   }
 
-  /** טוען את החלק האישי לפי סוג החשבון הפעיל. */
+  // פותחת את האזור האישי ומציגה רק את החלק של התפקיד המחובר.
   async function loadDashboard() {
     if (!state.user) return showView('home');
     $('#dashboard-title').textContent = `שלום, ${state.user.username}`;
@@ -92,7 +97,7 @@
     if (state.user.role === 'Admin') await loadAdminUsers();
   }
 
-  /** טוען מהשרת רק מועדפים של החשבון בעוגיית ההתחברות. */
+  // מביאה את המועדפים של השחקן המחובר.
   async function loadFavorites() {
     try {
       const result = await api('/api/favorites');
@@ -100,7 +105,7 @@
     } catch (error) { $('#favorites-list').innerHTML = `<p class="muted">${esc(error.message)}</p>`; }
   }
 
-  /** טוען שחקנים וקבוצות לפקדי המאמן. */
+  // מביאה למאמן את השחקנים והקבוצות. Promise.all שולח את שתי הבקשות ביחד.
   async function loadManagerTools() {
     try {
       const [playerResult, teamResult] = await Promise.all([api('/api/players'), api('/api/teams')]);
@@ -111,7 +116,7 @@
     } catch (error) { setMessage('#manager-message', error.message, true); }
   }
 
-  /** מסדר את תצוגת ניהול המשתמשים לפי הכרטיס שבחר האדמין. */
+  // מציגה את אזור האדמין לפי הכרטיס שנבחר.
   function renderUsers() {
     const users = state.adminUsers;
     $('#admin-users-count').textContent = `${users.length} חשבונות במערכת`;
@@ -136,13 +141,13 @@
     $('#admin-section-body').innerHTML = userTable(visible, state.adminSection === 'users', false);
   }
 
-  /** בונה טבלה מרשימת משתמשים וכולל פעולות לפי מצב התצוגה. */
+  // בונה את טבלת החשבונות עם הכפתורים: שינוי תפקיד, חסימה ומחיקה.
   function userTable(users, actions, copy) {
     if (!users.length) return '<p class="muted">אין חשבונות להצגה.</p>';
     return `<div class="table-scroll"><table class="data-table"><thead><tr><th>שם משתמש</th><th>תפקיד</th><th>מצב</th><th>${actions ? 'פעולות' : (copy ? 'כלי עזר' : '')}</th></tr></thead><tbody>${users.map((user) => `<tr><td>${esc(user.username)}</td><td>${esc(roleLabels[user.role] || user.role)}</td><td><span class="badge ${user.isBlocked ? 'blocked' : ''}">${user.isBlocked ? 'חסום' : 'פעיל'}</span></td><td>${actions ? `<div class="table-actions"><select class="mini-role" data-user-role="${user.userId}" aria-label="תפקיד חדש"><option value="Player" ${user.role === 'Player' ? 'selected' : ''}>Player</option><option value="Manager" ${user.role === 'Manager' ? 'selected' : ''}>Manager</option><option value="Admin" ${user.role === 'Admin' ? 'selected' : ''}>Admin</option></select><button class="mini-button" data-save-role="${user.userId}">עדכן</button><button class="mini-button" data-toggle-block="${user.userId}" data-blocked="${user.isBlocked}">${user.isBlocked ? 'שחרר' : 'חסום'}</button><button class="mini-button danger" data-delete-user="${user.userId}">מחק</button></div>` : copy ? `<button class="mini-button" data-copy-user="${esc(user.username)}">העתק שם</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
   }
 
-  /** מבקש רשימת חשבונות מהשרת. הפעולה מוגבלת לאדמין. */
+  // מביאה את החשבונות מהשרת. לאדמין בלבד.
   async function loadAdminUsers() {
     try {
       const result = await api('/api/admin/users');
@@ -151,12 +156,12 @@
     } catch (error) { setMessage('#dashboard-message', error.message, true); }
   }
 
-  /** מפעיל את כפתור הכניסה רק כששם החשבון והסיסמה תקינים. */
+  // מדליקה את כפתור הכניסה רק כשהשדות מלאים.
   function validateLogin() {
     $('#login-submit').disabled = !($('#login-username').value.trim().length >= 3 && $('#login-password').value.length >= 8);
   }
 
-  /** בודק את שדות ההרשמה ואת התאמת אימות הסיסמה לפני השליחה. */
+  // בודקת את טופס ההרשמה תוך כדי הקלדה ומציגה הערות.
   function validateRegistration() {
     const username = $('#register-username').value.trim(); const password = $('#register-password').value; const confirm = $('#register-confirm').value;
     const usernameValid = /^[A-Za-z0-9_]{3,30}$/.test(username);
@@ -169,51 +174,66 @@
     $('#register-submit').disabled = !(usernameValid && passwordValid && confirmValid);
   }
 
+  // מאזין אחד לכל הלחיצות בדף. בודקים על מה לחצו ומפעילים את הפעולה המתאימה.
   document.addEventListener('click', async (event) => {
+    // כפתור ניווט: עובר למסך שכתוב ב־data-view.
     const viewButton = event.target.closest('[data-view]');
     if (viewButton) { showView(viewButton.dataset.view); return; }
     if (event.target.closest('#login-open')) { showView('login'); return; }
     if (event.target.closest('#register-open,#hero-register,#switch-register')) { showView('register'); return; }
     if (event.target.closest('#switch-login')) { showView('login'); return; }
+    // כפתור העין: מציג או מסתיר את הסיסמה.
     const eye = event.target.closest('[data-toggle-password]');
     if (eye) { const input = $(`#${eye.dataset.togglePassword}`); input.type = input.type === 'password' ? 'text' : 'password'; return; }
     if (event.target.closest('#player-search-button')) { loadPlayers(); return; }
+    // כרטיס קבוצה: פותח את הסגל.
     const teamCard = event.target.closest('[data-team]');
     if (teamCard) { try { await loadRoster(teamCard.dataset.team); } catch (error) { setMessage('#teams-message', error.message, true); } return; }
+    // „הוסף למועדפים”. אורח עובר למסך הכניסה.
     const favorite = event.target.closest('[data-favorite]');
     if (favorite) {
       if (!state.user) return showView('login');
       const result = await api(`/api/favorites/${favorite.dataset.favorite}`, { method: 'POST', body: '{}' });
       setMessage('#players-message', result.message, !result.succeeded); if (result.succeeded) favorite.textContent = '✓ נוסף'; return;
     }
+    // הסרה מהמועדפים.
     const removeFavorite = event.target.closest('[data-remove-favorite]');
     if (removeFavorite) { const result = await api(`/api/favorites/${removeFavorite.dataset.removeFavorite}`, { method: 'DELETE' }); setMessage('#dashboard-message', result.message, !result.succeeded); await loadFavorites(); return; }
+    // כרטיס באזור האדמין.
     const adminTab = event.target.closest('[data-admin-section]');
     if (adminTab) { state.adminSection = adminTab.dataset.adminSection; document.querySelectorAll('.admin-card').forEach((card) => card.classList.toggle('selected', card === adminTab)); renderUsers(); return; }
     if (event.target.closest('#admin-refresh')) { await loadAdminUsers(); return; }
+    // חסימת חשבון או ביטול חסימה.
     const block = event.target.closest('[data-toggle-block]');
     if (block) { const result = await api(`/api/admin/users/${block.dataset.toggleBlock}/block`, { method: 'POST', body: JSON.stringify({ isBlocked: block.dataset.blocked !== 'true' }) }); setMessage('#admin-message', result.message, !result.succeeded); await loadAdminUsers(); return; }
+    // שמירת תפקיד חדש.
     const saveRole = event.target.closest('[data-save-role]');
     if (saveRole) { const role = document.querySelector(`[data-user-role="${saveRole.dataset.saveRole}"]`).value; const result = await api(`/api/admin/users/${saveRole.dataset.saveRole}/role`, { method: 'POST', body: JSON.stringify({ role }) }); setMessage('#admin-message', result.message, !result.succeeded); await loadAdminUsers(); return; }
+    // מחיקת חשבון. קודם שואלים אם בטוחים.
     const deleteUser = event.target.closest('[data-delete-user]');
     if (deleteUser) { const user = state.adminUsers.find((item) => item.userId === Number(deleteUser.dataset.deleteUser)); if (!confirm(`למחוק את החשבון ${user?.username || ''}?`)) return; const result = await api(`/api/admin/users/${deleteUser.dataset.deleteUser}`, { method: 'DELETE' }); setMessage('#admin-message', result.message, !result.succeeded); await loadAdminUsers(); return; }
+    // המאמן מוחק שחקן. קודם שואלים אם בטוחים.
     const deletePlayer = event.target.closest('[data-delete-player]');
     if (deletePlayer) { if (!confirm('למחוק את רשומת השחקן?')) return; const result = await api(`/api/manager/players/${deletePlayer.dataset.deletePlayer}`, { method: 'DELETE' }); setMessage('#manager-message', result.message, !result.succeeded); await loadManagerTools(); return; }
+    // העתקת שם משתמש.
     const copyUser = event.target.closest('[data-copy-user]');
     if (copyUser) { await navigator.clipboard?.writeText(copyUser.dataset.copyUser); copyUser.textContent = 'הועתק'; return; }
+    // המאמן מוסיף שחקן לסגל.
     if (event.target.closest('#manager-assign')) {
       const team = $('#manager-team-select').value, player = $('#manager-player-select').value;
       if (!team || !player) return setMessage('#manager-message', 'בחר קבוצה ושחקן.', true);
       const result = await api(`/api/manager/teams/${team}/players/${player}`, { method: 'POST', body: '{}' }); setMessage('#manager-message', result.message, !result.succeeded); return;
     }
+    // התנתקות וחזרה לבית.
     if (event.target.closest('#logout')) {
       await api('/api/auth/logout', { method: 'POST', body: '{}' }); state.user = null; updateAccountBar(); showView('home');
     }
   });
 
+  // כל הקלדה בטפסים מפעילה בדיקה.
   $('#login-username').addEventListener('input', validateLogin); $('#login-password').addEventListener('input', validateLogin);
   $('#register-username').addEventListener('input', validateRegistration); $('#register-password').addEventListener('input', validateRegistration); $('#register-confirm').addEventListener('input', validateRegistration);
-  /** מעדכן את לחצני טופסי הניהול לפי התווים, האורך והטווחים המותרים. */
+  // בודקת את הטפסים של האדמין ושל המאמן ומדליקה את הכפתורים שלהם.
   function validateManagementForms() {
     const admin = $('#admin-create-form');
     const username = $('#admin-new-username').value.trim();
@@ -228,9 +248,11 @@
   $('#admin-create-form').addEventListener('input', validateManagementForms);
   $('#manager-player-form').addEventListener('input', validateManagementForms);
   validateManagementForms();
+  // Enter בתיבת החיפוש מחפש, וגם בחירת עמדה.
   $('#player-search').addEventListener('keydown', (event) => { if (event.key === 'Enter') loadPlayers(); });
   $('#position-filter').addEventListener('change', loadPlayers);
 
+  // שליחת טופס הכניסה. השרת שומר את האסימון בעוגייה, והדף עובר לאזור האישי.
   $('#login-form').addEventListener('submit', async (event) => {
     event.preventDefault(); $('#login-submit').disabled = true;
     try {
@@ -241,6 +263,7 @@
     finally { validateLogin(); }
   });
 
+  // שליחת טופס ההרשמה. אחרי הצלחה עוברים למסך הכניסה.
   $('#register-form').addEventListener('submit', async (event) => {
     event.preventDefault(); $('#register-submit').disabled = true;
     try {
@@ -251,6 +274,7 @@
     finally { validateRegistration(); }
   });
 
+  // האדמין יוצר חשבון.
   $('#admin-create-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     try {
@@ -260,6 +284,7 @@
     finally { validateManagementForms(); }
   });
 
+  // המאמן מוסיף שחקן.
   $('#manager-player-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     try {
@@ -269,7 +294,7 @@
     finally { validateManagementForms(); }
   });
 
-  /** בודק אם קיימת התחברות מהדפדפן ומעדכן את מצב המסך. */
+  // מה שקורה כשהדף נפתח: בודקים שהשרת פועל ומי מחובר.
   async function initialize() {
     try {
       const status = await api('/api/status'); $('#service-status').innerHTML = `<i class="live-dot"></i> ${status.databaseReady ? 'WCF ו־Access מחוברים' : 'המסד אינו זמין'}`;
