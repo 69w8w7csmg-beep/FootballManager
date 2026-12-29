@@ -7,7 +7,7 @@
 נדרשים .NET 9 SDK ו־Microsoft ACE OLE DB 16.0 בגרסת 64 סיביות. מחלצים את קוד המקור לתיקייה מקומית שיש בה הרשאת כתיבה. מתיקיית הפתרון מפעילים ב־PowerShell:
 
 ```powershell
-dotnet build .\FootballManager.WPF.sln
+dotnet build .\_SLN\FootballManager.WPF.sln
 .\Start-Server.ps1
 ```
 

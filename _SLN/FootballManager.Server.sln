@@ -3,9 +3,9 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FootballManager.WCF", "FootballManager.WCF\FootballManager.WCF.csproj", "{DF0D53C4-7D3E-4D1F-A54B-F509C62CCEDC}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FootballManager.WCF", "..\FootballManager.WCF\FootballManager.WCF.csproj", "{DF0D53C4-7D3E-4D1F-A54B-F509C62CCEDC}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FootballManager.Contracts", "FootballManager.Contracts\FootballManager.Contracts.csproj", "{804C8CC9-FAEB-4DF0-814B-AE4F4F371387}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FootballManager.Contracts", "..\FootballManager.Contracts\FootballManager.Contracts.csproj", "{804C8CC9-FAEB-4DF0-814B-AE4F4F371387}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

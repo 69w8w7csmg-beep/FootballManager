@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="../FootballManager.WPF/FootballManager.WPF.csproj" />
+  <Project Path="../FootballManager.Contracts/FootballManager.Contracts.csproj" />
+</Solution>

@@ -39,6 +39,7 @@
 
 | תיקייה | תפקיד |
 |---|---|
+| `_SLN` | כל קובצי ה־Solution. מכאן פותחים את הפרויקט ב־Visual Studio |
 | `FootballManager.WCF` | השרת: חוזה השירות, הלוגיקה, ההרשאות והגישה ל־Access |
 | `FootballManager.Contracts` | מחלקות DTO משותפות לשרת וללקוחות |
 | `FootballManager.WPF` | לקוח Windows: `Views`, `ViewModels`, `Services`, `Models`, `Resources`, `Images` |
@@ -46,17 +47,17 @@
 | `FootballManager.Android` | לקוח Android ב־MAUI |
 | `tests` | בדיקות אוטומטיות |
 | `learning` | שיעורים ומפת קוד ללימוד |
-| `docs` | תיעוד של שלבים קודמים |
+| `docs` | תיעוד של שלבים קודמים ופירוט השינויים |
 | `packages` | חבילות קוד מקור מ־01/12/2026 |
 | `submissions` | קובצי ההגשה של כל סבב ושלב |
 
-לכל חלק יש קובץ Solution משלו: `FootballManager.Server.sln`, `FootballManager.WPF.sln`, `FootballManager.MAUI.sln` ו־`FootballManager.Shared.sln`. הקובץ `FootballManager.All.sln` פותח את כל הפרויקטים יחד.
+קובצי ה־Solution נמצאים בתיקייה [`_SLN`](_SLN). לכל חלק יש קובץ משלו: `FootballManager.Server.sln`, `FootballManager.WPF.sln`, `FootballManager.MAUI.sln` ו־`FootballManager.Shared.sln`. הקובץ `FootballManager.All.sln` פותח את כל הפרויקטים יחד.
 
 ## תיעוד והגשות
 
 - [ספר הפרויקט, שלב 10](submissions/stage10/Yaniv%20Banino,%20FootballManager,%20Stage%2010.docx), לפי גרסת הקוד `358b854`
 - [שיעורים ומפת הקוד](learning/README.md)
-- [פירוט השינויים מ־01/12/2026](UPGRADE-2026-12-01.md)
+- [פירוט השינויים מ־01/12/2026](docs/UPGRADE-2026-12-01.md)
 - [תיעוד שלב 9](docs/README-stage9.md)
 - הגשות קודמות: [סבב 2](submissions/cycle2), [סבב 3](submissions/cycle3), [סבב 4](submissions/cycle4), [שלב 8](submissions/stage8), [שלב 9](submissions/stage9)
 
