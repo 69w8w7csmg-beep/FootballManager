@@ -1,6 +1,13 @@
 // מה הקובץ עושה: החלק של השרת שמטפל במשחקים ובתוצאות.
 // התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
 // מי משתמש בו: MatchesWindow ב־WPF, האתר והאפליקציה, דרך IFootballManagerService.
+// מושגים שחובה לדעת בקובץ הזה:
+// - מחלקה חלקית (partial) = מחלקה אחת שמחולקת לכמה קבצים. בזמן הבנייה הם מתחברים למחלקה אחת.
+// - אימות והרשאה (authentication, authorization) = אימות: מי אתה. הרשאה: מה מותר לך לעשות.
+// - קוד תשובה (status code) = מספר שאומר מה קרה לבקשה: 200 הצליחה, 400 לא תקינה, 401 לא מחובר, 403 אין הרשאה.
+// - בדיקת תקינות (validation) = בודקים שהקלט הגיוני לפני שמשתמשים בו. בלקוח זה לנוחות, ובשרת זה לאבטחה.
+// - מפתח זר (Foreign Key) = עמודה שמצביעה על רשומה בטבלה אחרת. המסד לא מרשה להצביע על רשומה שלא קיימת.
+// - חריגה (exception) = שגיאה בזמן ריצה. try מנסה, catch מטפל בשגיאה, finally רץ תמיד.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Data.OleDb;
 using System.Net;
@@ -10,12 +17,12 @@ using FootballManager.Contracts;
 
 namespace FootballManager.WCF.Services;
 
-/// <summary>המשך של מחלקת השרת. partial = אותה מחלקה בכמה קבצים.</summary>
+/// <summary>מחלקה חלקית (partial): ההמשך של FootballManagerService: המשחקים והתוצאות.</summary>
 public sealed partial class FootballManagerService
 {
     /// <summary>מחזירה משחקים. שחקן ומאמן יכולים לצפות.</summary>
     /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
-    /// <param name="matchDate">תאריך לסינון, או null לקבלת משחקים מכל התאריכים.</param>
+    /// <param name="matchDate">התאריך לסינון, או null לכל התאריכים.</param>
     public MatchesResponseDto GetMatches(string sessionToken, string searchText, DateTime? matchDate)
     {
         var denial = MatchAccessError(sessionToken, write: false);
@@ -66,16 +73,16 @@ public sealed partial class FootballManagerService
         {
             return _matches.Delete(matchId) ? Success("המשחק נמחק.") : Failure("המשחק לא נמצא.");
         }
-        // המסד חסם את המחיקה, כי יש סטטיסטיקה שמקושרת למשחק.
+        // חריגה מהמסד: המפתח הזר חסם את המחיקה, כי יש סטטיסטיקה שמקושרת למשחק.
         catch (OleDbException)
         {
             return Failure("המשחק לא נמחק. לא ניתן למחוק משחק המקושר לסטטיסטיקה של שחקן.");
         }
     }
 
-    /// <summary>בודקת הרשאה. צפייה: שחקן או מאמן. שינוי (write): מאמן בלבד. מחזירה null אם מותר.</summary>
+    /// <summary>בדיקת הרשאה (authorization). צפייה: שחקן או מאמן. שינוי (write): מאמן בלבד. מחזירה null אם מותר.</summary>
     /// <param name="token">האסימון של המשתמש המחובר.</param>
-    /// <returns>הודעת שגיאה אם הבדיקה נכשלה, או null אם הנתונים תקינים.</returns>
+    /// <returns>הודעת שגיאה, או null אם הכול תקין.</returns>
     private string? MatchAccessError(string token, bool write)
     {
         HttpStatusCode status;

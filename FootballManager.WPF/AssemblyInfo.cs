@@ -6,6 +6,6 @@ using System.Windows;
 
 [assembly: ThemeInfo(
     ResourceDictionaryLocation.None,            // אין מילון ערכת נושא ספציפי לכל עמוד.
-                                                // משאבים חסרים יחפשו במילון הכללי של היישום.
-    ResourceDictionaryLocation.SourceAssembly   // המילון הכללי נמצא בהרכבת היישום.
+                                                // משאב (Resource) שלא נמצא בחלון יחפשו בתוכנה עצמה.
+    ResourceDictionaryLocation.SourceAssembly   // העיצובים המשותפים נמצאים בתוך התוכנה עצמה.
 )]

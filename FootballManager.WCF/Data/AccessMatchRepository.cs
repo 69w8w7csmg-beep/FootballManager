@@ -1,13 +1,18 @@
 // מה הקובץ עושה: כל הפעולות על טבלת המשחקים (Matches).
 // התיקייה: Data = הקוד שמדבר עם מסד הנתונים Access.
 // מי משתמש בו: FootballManagerService.Matches.cs.
+// מושגים שחובה לדעת בקובץ הזה:
+// - Repository = מחלקה שכל תפקידה לדבר עם טבלאות במסד. שאר הקוד לא כותב SQL.
+// - SQL ו־CRUD = SQL היא השפה של מסד הנתונים: INSERT מוסיף, SELECT קורא, UPDATE מעדכן, DELETE מוחק. ארבע הפעולות יחד נקראות CRUD.
+// - פרמטר ו־SQL Injection = סימן השאלה בשאילתה הוא פרמטר. הערך נשלח בנפרד, ולכן משתמש לא יכול להכניס פקודת SQL דרך שדה קלט.
+// - JOIN = מחבר בשאילתה כמה טבלאות לפי המפתח, למשל כדי להציג שם של קבוצה ולא מספר.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Data.OleDb;
 using FootballManager.Contracts;
 
 namespace FootballManager.WCF.Data;
 
-/// <summary>המחלקה שמדברת עם טבלת Matches.</summary>
+/// <summary>Repository: המחלקה שכותבת SQL על טבלת Matches.</summary>
 public sealed class AccessMatchRepository(AccessDatabase database)
 {
     /// <summary>מחזירה משחקים מהחדש לישן. אפשר לסנן לפי שם קבוצה ולפי תאריך.</summary>
@@ -33,7 +38,7 @@ public sealed class AccessMatchRepository(AccessDatabase database)
             command.Parameters.Add("@MatchDate", OleDbType.Date).Value = matchDate.Value.Date;
         }
 
-        // מחברים את Teams פעמיים: פעם אחת לשם קבוצת הבית (H) ופעם אחת לשם קבוצת החוץ (A).
+        // JOIN מחבר את Teams פעמיים: פעם אחת לשם קבוצת הבית (H) ופעם אחת לשם קבוצת החוץ (A).
         command.CommandText = "SELECT M.[MatchId], M.[HomeTeamId], M.[AwayTeamId], M.[MatchDate], " +
             "M.[HomeScore], M.[AwayScore], H.[Name], A.[Name] FROM " +
             "([Matches] AS M INNER JOIN [Teams] AS H ON M.[HomeTeamId] = H.[TeamId]) " +
@@ -43,7 +48,7 @@ public sealed class AccessMatchRepository(AccessDatabase database)
 
         using var reader = command.ExecuteReader();
         var matches = new List<MatchDto>();
-        // הופכים כל שורה לאובייקט MatchDto.
+        // reader עובר על התוצאות רשומה אחרי רשומה. כל רשומה הופכת לעצם מסוג MatchDto.
         while (reader.Read())
         {
             matches.Add(new MatchDto
@@ -77,7 +82,7 @@ public sealed class AccessMatchRepository(AccessDatabase database)
         return command.ExecuteNonQuery() == 1;
     }
 
-    /// <summary>מוחקת משחק. המסד חוסם מחיקה של משחק שיש לו סטטיסטיקה.</summary>
+    /// <summary>פקודת DELETE: מוחקת משחק. המפתח הזר חוסם מחיקה של משחק שיש לו סטטיסטיקה.</summary>
     /// <param name="matchId">מספר המשחק.</param>
     public bool Delete(int matchId)
     {

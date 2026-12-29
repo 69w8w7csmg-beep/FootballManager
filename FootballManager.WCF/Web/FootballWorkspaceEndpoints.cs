@@ -1,13 +1,18 @@
 // מה הקובץ עושה: הכתובת שדרכה workspace.js עובד כשהוא רץ בדפדפן.
 // התיקייה: Web = הכתובות שהאתר פונה אליהן (HTTP).
 // מי משתמש בו: workspace.js. בתוך WPF ובאפליקציה הוא עובר דרך WCF ולא דרך הכתובת הזאת.
+// מושגים שחובה לדעת בקובץ הזה:
+// - HTTP = הדרך שבה לקוח שולח בקשה (request) והשרת מחזיר תשובה (response). GET קורא, POST שולח, PUT שומר, DELETE מוחק.
+// - נקודת קצה (Endpoint) = כתובת בשרת שמבצעת פעולה אחת, למשל הכתובת של רשימת השחקנים.
+// - עוגייה (cookie) = ערך קטן שהדפדפן שומר ושולח לשרת בכל בקשה. HttpOnly אומר ש־JavaScript לא יכול לקרוא אותה.
+// - אסימון (token) = טקסט אקראי שהשרת נותן אחרי התחברות. הלקוח שולח אותו בכל בקשה, במקום הסיסמה.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using FootballManager.Contracts;
 using FootballManager.WCF.Services;
 
 namespace FootballManager.WCF.Web;
 
-/// <summary>מחברת בין הדפדפן לבין הפעולה FootballHubAsync.</summary>
+/// <summary>מחלקה סטטית (static): מחברת בין הדפדפן לבין הפעולה FootballHubAsync.</summary>
 public static class FootballWorkspaceEndpoints
 {
     /// <summary>רושמת את הכתובת /api/workspace. נקראת פעם אחת מ־Program.cs.</summary>

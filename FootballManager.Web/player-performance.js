@@ -1,9 +1,15 @@
 // מה הקובץ עושה: ביצועי שחקן ואירועי משחק בדף football.html.
 // התיקייה: FootballManager.Web = האתר: HTML למבנה, CSS לעיצוב ו־JavaScript לפעולות.
 // מציג רק נתונים שהספק פרסם. נתון חסר מוצג כחסר.
+// מושגים שחובה לדעת בקובץ הזה:
+// - DOM = הדף כמו שהקוד רואה אותו. JavaScript משנה את ה־DOM, והמסך מתעדכן מיד.
+// - מאזין לאירוע (event listener) = פעולה שרצה כשקורה משהו בדף, למשל לחיצה או שליחת טופס.
+// - fetch = שולחת בקשת HTTP לשרת בלי לטעון את הדף מחדש.
+// - Promise = תשובה שתגיע בהמשך. await מחכה לה, ו־Promise.all מחכה לכמה תשובות ביחד.
+// - מצב (state) = מה שהדף זוכר כרגע: מי מחובר, מה נבחר ואילו נתונים נטענו.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 (() => {
-  // קיצור למציאת אלמנט לפי ה־id שלו.
+  // קיצור למציאת רכיב לפי ה־id שלו.
   const $ = id => document.getElementById(id);
   // מה שזוכרים: הליגה, הסגל, המשחק ומספרי הטעינה.
   let catalog;
@@ -126,11 +132,11 @@
     }
   }
 
-  // מכאן: איזה פקד מפעיל איזו פעולה.
+  // מאזין לאירוע (event listener): מכאן: איזה פקד מפעיל איזו פעולה.
   $('filters').addEventListener('submit', () => { catalog = null; setSquad(null); });
   $('team').addEventListener('change', () => setSquad(null));
   $('performance-player').addEventListener('change', clearPerformance);
-  // football.js הודיע שנטענה ליגה, סגל או נבחר משחק.
+  // מאזין לאירוע (event listener): football.js הודיע שנטענה ליגה, סגל או נבחר משחק.
   document.addEventListener('football-league-loaded', event => { catalog = event.detail; });
   document.addEventListener('football-squad-loaded', event => setSquad(event.detail));
   document.addEventListener('football-match-selected', event => {

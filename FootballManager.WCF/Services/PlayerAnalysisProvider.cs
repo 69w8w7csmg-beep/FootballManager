@@ -2,6 +2,13 @@
 // התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
 // מי משתמש בו: FootballManagerService.AiScout.cs. בפועל השרת משתמש ב־GeminiPlayerAnalysisProvider.
 // זו דוגמה לירושה ולפולימורפיזם: אותה פעולה, וכל ספק מבצע אותה אחרת.
+// מושגים שחובה לדעת בקובץ הזה:
+// - מחלקה מופשטת (abstract class) = מחלקה שאי אפשר ליצור ממנה עצם. היא קיימת כדי שירשו ממנה.
+// - ירושה (inheritance) = מחלקה מקבלת את מה שיש במחלקה אחרת ומוסיפה עליו. בקוד: נקודתיים אחרי שם המחלקה.
+// - פולימורפיזם (polymorphism) = קוראים לאותה פעולה, וכל מחלקה יורשת מבצעת אותה בדרך שלה.
+// - דריסה (override) = המחלקה היורשת כותבת מחדש פעולה של מחלקת הבסיס.
+// - חריגה (exception) = שגיאה בזמן ריצה. try מנסה, catch מטפל בשגיאה, finally רץ תמיד.
+// - מפתח API ומשתנה סביבה = המפתח מזהה אותנו אצל שירות חיצוני. הוא נשמר בהגדרות Windows (environment variable) ולא בקוד.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -11,13 +18,13 @@ using Microsoft.Extensions.Configuration;
 
 namespace FootballManager.WCF.Services;
 
-/// <summary>מחלקה מופשטת (abstract). אי אפשר ליצור ממנה אובייקט, רק לרשת ממנה.</summary>
+/// <summary>מחלקה מופשטת (abstract): מחלקת הבסיס של כל ספקי הניתוח. אי אפשר ליצור ממנה עצם, רק לרשת ממנה.</summary>
 public abstract class PlayerAnalysisProvider
 {
-    /// <summary>כל ספק חייב לכתוב את הפעולה הזאת: מקבלת שחקן ומחזירה טקסט.</summary>
+    /// <summary>פעולה מופשטת: אין לה קוד כאן, וכל מחלקה יורשת חייבת לכתוב אותה. מקבלת שחקן ומחזירה טקסט.</summary>
     /// <param name="player">השחקן שנטען מהמסד.</param>
     /// <param name="cancellationToken">מאפשר לעצור את הבקשה באמצע.</param>
-    /// <returns>טקסט ניתוח בעברית.</returns>
+    /// <returns>הניתוח בעברית.</returns>
     public abstract Task<string> AnalyzePlayerAsync(PlayerDto player, CancellationToken cancellationToken = default);
 }
 
@@ -33,19 +40,19 @@ public sealed class OpenAiPlayerAnalysisProvider : PlayerAnalysisProvider
     // ההגדרות מ־appsettings.json.
     private readonly IConfiguration _configuration;
 
-    /// <summary>מקבלת את הכלים שהיא צריכה ושומרת אותם.</summary>
+    /// <summary>פעולה בונה (constructor): מקבלת את הכלים שהיא צריכה ושומרת אותם.</summary>
     /// <param name="httpClient">שולח בקשות לאינטרנט.</param>
-    /// <param name="configuration">הגדרות WCF, כולל שם המודל האופציונלי.</param>
+    /// <param name="configuration">ההגדרות מ־appsettings.json.</param>
     public OpenAiPlayerAnalysisProvider(HttpClient httpClient, IConfiguration configuration)
     {
         _httpClient = httpClient;
         _configuration = configuration;
     }
 
-    /// <summary>שולחת את נתוני השחקן ל־OpenAI ומחזירה את הניתוח. override = כתיבה מחדש של הפעולה מהמחלקה שממנה יורשים.</summary>
+    /// <summary>דריסה (override): שולחת את נתוני השחקן ל־OpenAI ומחזירה את הניתוח. זו הגרסה של OpenAI לאותה פעולה (פולימורפיזם).</summary>
     /// <param name="player">השחקן שנטען מהמסד.</param>
     /// <param name="cancellationToken">מאפשר לעצור את הבקשה באמצע.</param>
-    /// <returns>ניתוח בעברית; במקרה של מפתח חסר, רשת לא זמינה או תשובה ריקה נזרקת שגיאה עם הודעה ידידותית.</returns>
+    /// <returns>הניתוח בעברית. אם אין מפתח או אין תשובה, נזרקת חריגה עם הודעה ברורה.</returns>
     public override async Task<string> AnalyzePlayerAsync(PlayerDto player, CancellationToken cancellationToken = default)
     {
         var apiKey = Environment.GetEnvironmentVariable(ApiKeyEnvironmentVariable);
@@ -103,7 +110,7 @@ public sealed class OpenAiPlayerAnalysisProvider : PlayerAnalysisProvider
 
     /// <summary>מוצאת את הטקסט בתוך תשובת ה־JSON.</summary>
     /// <param name="root">התשובה של הספק כ־JSON.</param>
-    /// <returns>טקסט הניתוח, או מחרוזת ריקה אם אין טקסט.</returns>
+    /// <returns>הניתוח, או טקסט ריק.</returns>
     private static string ExtractAnalysisText(JsonElement root)
     {
         if (root.ValueKind != JsonValueKind.Object ||
@@ -142,10 +149,10 @@ public sealed class OpenAiPlayerAnalysisProvider : PlayerAnalysisProvider
     }
 }
 
-/// <summary>שגיאה שלנו, עם הודעה שמותר להציג למשתמש.</summary>
+/// <summary>סוג חריגה משלנו. יורשת מ־Exception, עם הודעה שמותר להציג למשתמש.</summary>
 public sealed class PlayerAnalysisProviderException : Exception
 {
-    /// <summary>שומרת את ההודעה.</summary>
+    /// <summary>פעולה בונה (constructor): שומרת את ההודעה.</summary>
     /// <param name="message">הודעה שמותר להציג למשתמש.</param>
     public PlayerAnalysisProviderException(string message) : base(message) { }
 }

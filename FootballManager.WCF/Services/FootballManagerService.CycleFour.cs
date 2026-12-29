@@ -1,6 +1,12 @@
 // מה הקובץ עושה: החלק של השרת שמטפל בהעברות ובסטטיסטיקות. רק מאמן יכול להשתמש בו.
 // התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
 // מי משתמש בו: Cycle4Window ב־WPF והאתר, דרך IFootballManagerService.
+// מושגים שחובה לדעת בקובץ הזה:
+// - מחלקה חלקית (partial) = מחלקה אחת שמחולקת לכמה קבצים. בזמן הבנייה הם מתחברים למחלקה אחת.
+// - אימות והרשאה (authentication, authorization) = אימות: מי אתה. הרשאה: מה מותר לך לעשות.
+// - קוד תשובה (status code) = מספר שאומר מה קרה לבקשה: 200 הצליחה, 400 לא תקינה, 401 לא מחובר, 403 אין הרשאה.
+// - בדיקת תקינות (validation) = בודקים שהקלט הגיוני לפני שמשתמשים בו. בלקוח זה לנוחות, ובשרת זה לאבטחה.
+// - DTO (Data Transfer Object) = מחלקה שרק מעבירה נתונים בין הלקוח לשרת, בלי לוגיקה.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Data.OleDb;
 using System.Net;
@@ -10,7 +16,7 @@ using FootballManager.Contracts;
 
 namespace FootballManager.WCF.Services;
 
-/// <summary>המשך של מחלקת השרת. partial = אותה מחלקה בכמה קבצים.</summary>
+/// <summary>מחלקה חלקית (partial): ההמשך של FootballManagerService: ההעברות והסטטיסטיקות.</summary>
 public sealed partial class FootballManagerService
 {
     /// <summary>מחזירה את רשימת ההעברות.</summary>
@@ -43,10 +49,10 @@ public sealed partial class FootballManagerService
     /// <returns>האם הפעולה הצליחה, והודעה להצגה.</returns>
     public OperationResultDto SaveTransfer(string sessionToken, TransferDto transfer)
     {
-        // הרשאה נבדקת בשרת, כך שהלקוח אינו יכול לבחור לעצמו תפקיד.
+        // קודם הרשאה (authorization). התפקיד נלקח מהמסד, ולכן הלקוח לא יכול לבחור לעצמו תפקיד.
         var denial = CycleFourAccessError(sessionToken);
         if (denial is not null) return Failure(denial);
-        // בודקים קלט לפני שמנסים לכתוב למסד, כולל קשר בין הקבוצות.
+        // אחר כך בדיקת תקינות (validation) של הנתונים.
         if (transfer is null || transfer.TransferId < 0 || transfer.PlayerId <= 0 ||
             transfer.FromTeamId <= 0 || transfer.ToTeamId <= 0 ||
             transfer.FromTeamId == transfer.ToTeamId)
@@ -58,7 +64,7 @@ public sealed partial class FootballManagerService
 
         try
         {
-            // אותו מאגר מבדיל בין הוספה לעדכון לפי TransferId.
+            // ה־Repository מוסיף או מעדכן לפי TransferId.
             return _transfers.Save(transfer)
                 ? Success(transfer.TransferId == 0 ? "ההעברה נוספה ונשמרה." : "פרטי ההעברה עודכנו ונשמרו.")
                 : Failure("ההעברה לא נמצאה.");
@@ -120,10 +126,10 @@ public sealed partial class FootballManagerService
     /// <returns>האם הפעולה הצליחה, והודעה להצגה.</returns>
     public OperationResultDto SavePlayerStatistic(string sessionToken, PlayerStatisticDto statistic)
     {
-        // ההרשאה נבדקת גם כאן, ללא קשר לבדיקות הכפתור במסך.
+        // קודם הרשאה (authorization), גם אם הכפתור במסך מוסתר.
         var denial = CycleFourAccessError(sessionToken);
         if (denial is not null) return Failure(denial);
-        // שדות מספריים ויחסי FK נבדקים בשרת לפני שמירת ה־DTO.
+        // אחר כך בדיקת תקינות (validation): נבחרו שחקן ומשחק, והמספרים בטווח.
         if (statistic is null || statistic.StatisticId < 0 || statistic.PlayerId <= 0 || statistic.MatchId <= 0)
             return Failure("יש לבחור שחקן ומשחק קיימים.");
         if (statistic.Goals is < 0 or > short.MaxValue ||
@@ -166,9 +172,9 @@ public sealed partial class FootballManagerService
         }
     }
 
-    /// <summary>בודקת הרשאה. לא מחובר = 401, מחובר שאינו מאמן = 403, מאמן = null (מותר).</summary>
+    /// <summary>בדיקת הרשאה (authorization). לא מחובר = 401, מחובר שאינו מאמן = 403, מאמן = null (מותר).</summary>
     /// <param name="token">האסימון של המשתמש המחובר.</param>
-    /// <returns>הודעת שגיאה אם הבדיקה נכשלה, או null אם הנתונים תקינים.</returns>
+    /// <returns>הודעת שגיאה, או null אם הכול תקין.</returns>
     private string? CycleFourAccessError(string token)
     {
         HttpStatusCode status;

@@ -3,6 +3,17 @@
 // זוג קבצים: MainWindow.xaml הוא העיצוב (מה רואים), MainWindow.xaml.cs הוא הקוד (מה קורה).
 // סוגי הניווט כאן: החלפת אזור באותו חלון (Visibility), לשוניות (TabControl) ופתיחת חלון חדש (ShowDialog).
 // הדרך של כל פעולה: כפתור במסך, הפעולה כאן, WcfServiceClient, השרת, Access, ובחזרה למסך.
+// מושגים שחובה לדעת בקובץ הזה:
+// - Code-behind = הקובץ xaml.cs. בו נמצא הקוד שרץ כשהמשתמש לוחץ או מקליד.
+// - מטפל באירוע (event handler) = הפעולה שרצה כשקורה אירוע. Click מחבר בין לחיצה על כפתור לבין הפעולה.
+// - ניווט (navigation) = מעבר בין מסכים. כאן שלושה סוגים: החלפת אזור (Visibility), לשוניות (TabControl) וחלון חדש (ShowDialog).
+// - חלון מודאלי (modal) = חלון שנפתח עם ShowDialog. חייבים לסגור אותו לפני שחוזרים לחלון הקודם.
+// - async ו־await = מחכים לפעולה ארוכה, כמו פנייה לשרת, בלי לתקוע את התוכנה. Task הוא הפעולה שמחכים לה.
+// - DTO (Data Transfer Object) = מחלקה שרק מעבירה נתונים בין הלקוח לשרת, בלי לוגיקה.
+// - אימות והרשאה (authentication, authorization) = אימות: מי אתה. הרשאה: מה מותר לך לעשות.
+// - אסימון (token) = טקסט אקראי שהשרת נותן אחרי התחברות. הלקוח שולח אותו בכל בקשה, במקום הסיסמה.
+// - בדיקת תקינות (validation) = בודקים שהקלט הגיוני לפני שמשתמשים בו. בלקוח זה לנוחות, ובשרת זה לאבטחה.
+// - חריגה (exception) = שגיאה בזמן ריצה. try מנסה, catch מטפל בשגיאה, finally רץ תמיד.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Windows;
 using System.Windows.Controls;
@@ -14,7 +25,8 @@ using FootballManager.WPF.ViewModels;
 
 namespace FootballManager.WPF.Views;
 
-/// <summary>החלון הראשי. יש בו ארבעה אזורים, ובכל רגע מוצג אחד: בית האורח, כניסה והרשמה, תוכן, ודשבורד.</summary>
+/// <summary>מחלקה חלקית (partial): החלון הראשי. יורש מ־Window. יש בו ארבעה אזורים, ובכל רגע
+/// מוצג אחד: בית האורח, כניסה והרשמה, תוכן, ודשבורד.</summary>
 public partial class MainWindow : Window
 {
     // החיבור לשרת.
@@ -37,18 +49,18 @@ public partial class MainWindow : Window
     private bool _syncingRegisterPassword;
     // כנ״ל, לאישור הסיסמה.
     private bool _syncingRegisterConfirmation;
-    // קיצור לאסימון של המשתמש המחובר.
+    // קיצור לאסימון (token) של המשתמש המחובר.
     private string _sessionToken => _session.SessionToken;
-    // קיצור לתפקיד של המשתמש המחובר.
+    // קיצור לתפקיד (role) של המשתמש המחובר.
     private string _currentRole => _session.Role;
     // קיצור לשם המשתמש המחובר.
     private string _currentUsername => _session.Username;
 
-    /// <summary>פותח את החלון: טוען את העיצוב, מציג את משחקי האורח ובודק את הטפסים בפעם הראשונה.</summary>
+    /// <summary>פעולה בונה (constructor): פותחת את החלון: טוענת את ה־XAML, מציגה את משחקי האורח ובודקת את הטפסים בפעם הראשונה.</summary>
     public MainWindow()
     {
         _favorites = new FavoritesViewModel(_serviceClient);
-        // טוען את MainWindow.xaml ויוצר את כל הפקדים שבו.
+        // קורא את MainWindow.xaml ויוצר את כל הפקדים שבו. בלי השורה הזאת החלון ריק.
         InitializeComponent();
         ApplyMatchFilter("All");
         UpdateLoginValidation();
@@ -73,29 +85,31 @@ public partial class MainWindow : Window
             ? RegisterConfirmPasswordTextBox.Text
             : RegisterConfirmPasswordBox.Password;
 
-    /// <summary>לחיצה על „התחברות” או „כניסת מאמן”. עוברת לאזור הכניסה, לשונית 0.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „התחברות” או „כניסת מאמן”. עוברת לאזור הכניסה, לשונית 0.</summary>
     private void OpenLogin_Click(object sender, RoutedEventArgs e) => OpenAuthentication(0);
 
-    /// <summary>לחיצה על „משחקים ותוצאות” בדשבורד. פותחת את החלון MatchesWindow.
-    /// ShowDialog אומר שאי אפשר לחזור לחלון הראשי עד שסוגרים את החלון שנפתח.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „משחקים ותוצאות” בדשבורד. ניווט לחלון
+    /// חדש: יוצרת עצם מסוג MatchesWindow ומציגה אותו.
+    /// ShowDialog פותח חלון מודאלי: אי אפשר לחזור לחלון הראשי עד שסוגרים אותו.</summary>
     private void OpenMatches_Click(object sender, RoutedEventArgs e) =>
         new MatchesWindow(_serviceClient, _session) { Owner = this }.ShowDialog();
 
-    /// <summary>לחיצה על „העברות וסטטיסטיקות”. פותחת את Cycle4Window, רק אם המשתמש הוא מאמן. השרת בודק את ההרשאה שוב בכל בקשה.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „העברות וסטטיסטיקות”. פותחת את Cycle4Window, רק
+    /// אם המשתמש הוא מאמן. השרת בודק את ההרשאה שוב בכל בקשה.</summary>
     private void OpenCycle4_Click(object sender, RoutedEventArgs e)
     {
         if (_currentRole != "Manager") return;
         new Cycle4Window(_serviceClient, _session, RememberSavedTransfer) { Owner = this }.ShowDialog();
     }
 
-    /// <summary>לחיצה על „סקאוט AI”. פותחת את FootballWorkspaceWindow במסך הסקאוט, רק אם המשתמש מחובר.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „סקאוט AI”. פותחת את FootballWorkspaceWindow במסך הסקאוט, רק אם המשתמש מחובר.</summary>
     private void OpenAiScout_Click(object sender, RoutedEventArgs e)
     {
         if (string.IsNullOrWhiteSpace(_sessionToken)) return;
         new FootballWorkspaceWindow(_sessionToken, "scout") { Owner = this }.ShowDialog();
     }
 
-    /// <summary>לחיצה על „צ׳אט בינה”. פותחת את AiChatWindow, רק אם המשתמש מחובר.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „צ׳אט בינה”. פותחת את AiChatWindow, רק אם המשתמש מחובר.</summary>
     private void OpenAiChat_Click(object sender, RoutedEventArgs e)
     {
         if (string.IsNullOrWhiteSpace(_sessionToken)) return;
@@ -106,7 +120,7 @@ public partial class MainWindow : Window
     /// <param name="transfer">פרטי ההעברה.</param>
     private void RememberSavedTransfer(TransferDto transfer)
     {
-        // שומרים העתק של הבקשה האחרונה כדי להראות שחסימת השחקן חלה על אותה פעולה.
+        // יוצרים עצם חדש עם אותם ערכים.
         _lastSavedTransfer = new TransferDto
         {
             TransferId = transfer.TransferId,
@@ -118,14 +132,14 @@ public partial class MainWindow : Window
         };
     }
 
-    /// <summary>לחיצה על „בדיקת הרשאה להעברה”. שחקן מנסה לשמור העברה, והשרת אמור לחסום אותו בקוד 403.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „בדיקת הרשאה להעברה”. שחקן מנסה לשמור העברה, והשרת אמור לחסום אותו בקוד 403.</summary>
     private async void PlayerTransferAttempt_Click(object sender, RoutedEventArgs e)
     {
         if (_currentRole != "Player" || _lastSavedTransfer is null) return;
         PlayerTransferAttemptButton.IsEnabled = false;
         try
         {
-            // שולחים את אותה בקשת שמירה כדי להדגים שאכיפת ההרשאה נמצאת בשרת.
+            // זו אותה בקשה שהמאמן שלח. רק התפקיד שונה, ולכן השרת חוסם אותה.
             var result = await _serviceClient.SaveTransferAsync(_sessionToken, _lastSavedTransfer);
             PlayerTransferStatus.Text = result.Message;
         }
@@ -140,7 +154,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>לחיצה על „הרשמה כשחקן”. עוברת לטופס ההרשמה.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „הרשמה כשחקן”. עוברת לטופס ההרשמה.</summary>
     private void OpenPlayerRegistration_Click(object sender, RoutedEventArgs e) => OpenRegistration();
 
     /// <summary>פותחת את לשונית ההרשמה (לשונית 1) ובודקת את הטופס.</summary>
@@ -150,11 +164,11 @@ public partial class MainWindow : Window
         UpdateRegistrationValidation();
     }
 
-    /// <summary>מציגה את אזור הכניסה וההרשמה ומסתירה את השאר.
-    /// tabIndex: 0 = התחברות, 1 = הרשמה.</summary>
+    /// <summary>ניווט: מציגה את אזור הכניסה וההרשמה ומסתירה את השאר.
+    /// tabIndex הוא מספר הלשונית: 0 = התחברות, 1 = הרשמה.</summary>
     private void OpenAuthentication(int tabIndex)
     {
-        // ניווט בתוך אותו חלון: מסתירים את כל האזורים ומציגים אחד. Collapsed = מוסתר, Visible = מוצג.
+        // ניווט בתוך אותו חלון: מסתירים את כל האזורים ומציגים אחד. Collapsed = מוסתר ולא תופס מקום, Visible = מוצג.
         GuestHomePanel.Visibility = Visibility.Collapsed;
         ContentBrowsePanel.Visibility = Visibility.Collapsed;
         DashboardPanel.Visibility = Visibility.Collapsed;
@@ -162,7 +176,7 @@ public partial class MainWindow : Window
         AuthTabs.SelectedIndex = tabIndex;
     }
 
-    /// <summary>לחיצה על „למסך הראשי”. מי שמחובר חוזר לדשבורד, ומי שלא חוזר לבית האורח.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „למסך הראשי”. מי שמחובר חוזר לדשבורד, ומי שלא חוזר לבית האורח.</summary>
     private void ShowGuest_Click(object sender, RoutedEventArgs e)
     {
         AuthPanel.Visibility = Visibility.Collapsed;
@@ -172,14 +186,14 @@ public partial class MainWindow : Window
         GuestHomePanel.Visibility = isLoggedIn ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    /// <summary>לחיצה על „שחקנים” בתפריט. פותחת את לשונית השחקנים וטוענת אותם מהשרת.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „שחקנים” בתפריט. פותחת את לשונית השחקנים וטוענת אותם מהשרת.</summary>
     private async void ShowPlayers_Click(object sender, RoutedEventArgs e)
     {
         OpenContentBrowser(0);
         await RefreshPublicPlayersAsync();
     }
 
-    /// <summary>לחיצה על „קבוצות” בתפריט. פותחת את לשונית הקבוצות וטוענת אותן מהשרת.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „קבוצות” בתפריט. פותחת את לשונית הקבוצות וטוענת אותן מהשרת.</summary>
     private async void ShowTeams_Click(object sender, RoutedEventArgs e)
     {
         OpenContentBrowser(1);
@@ -193,24 +207,24 @@ public partial class MainWindow : Window
         GuestHomePanel.Visibility = Visibility.Collapsed;
         DashboardPanel.Visibility = Visibility.Collapsed;
         ContentBrowsePanel.Visibility = Visibility.Visible;
-        // מועדפים מוצגים רק לשחקן, וניהול מוצג רק למאמן. זו נוחות בלבד, ההגנה האמיתית בשרת.
+        // מועדפים מוצגים רק לשחקן, וניהול מוצג רק למאמן. זו נוחות בלבד: ההרשאה (authorization) האמיתית נבדקת בשרת.
         FavoritesTab.Visibility = _currentRole == "Player" ? Visibility.Visible : Visibility.Collapsed;
         ManagerToolsTab.Visibility = _currentRole == "Manager" ? Visibility.Visible : Visibility.Collapsed;
         AddFavoriteButton.Visibility = _currentRole == "Player" ? Visibility.Visible : Visibility.Collapsed;
         ContentTabs.SelectedIndex = selectedTab;
     }
 
-    /// <summary>לחיצה על „חפש”. טוענת שחקנים לפי השם והעמדה שנבחרו.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „חפש”. טוענת שחקנים לפי השם והעמדה שנבחרו.</summary>
     private async void SearchPlayers_Click(object sender, RoutedEventArgs e) => await RefreshPublicPlayersAsync();
 
-    /// <summary>קוראת את השם והעמדה מהמסך, שולחת לשרת ומציגה את השחקנים שחזרו.</summary>
+    /// <summary>קוראת את השם והעמדה מהפקדים, שולחת לשרת ומציגה את השחקנים שחזרו. await מחכה לשרת בלי לתקוע את החלון.</summary>
     private async Task RefreshPublicPlayersAsync()
     {
         try
         {
             // Tag הוא הערך באנגלית שנשלח לשרת, למשל Goalkeeper. המשתמש רואה את המילה בעברית.
             var position = (PlayerPositionFilter.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? string.Empty;
-            // await מאפשר לחלון להמשיך להגיב בזמן שהשרת מחפש. לאחר התשובה הרשימה מתעדכנת ב־WPF.
+            // כאן נשלחת הבקשה לשרת. אחרי שהתשובה חוזרת, הרשימה מתעדכנת.
             var result = await _serviceClient.GetPlayersAsync(PlayerSearchTextBox.Text, position);
             PublicPlayersList.ItemsSource = result.Succeeded ? result.Players : null;
             ContentMessageText.Text = result.Message;
@@ -237,7 +251,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>בחירת קבוצה ברשימה. מביאה מהשרת את השחקנים של הקבוצה ומציגה אותם לצידה.</summary>
+    /// <summary>מטפל באירוע (event handler): האירוע SelectionChanged: המשתמש בחר קבוצה ברשימה. מביאה מהשרת את הסגל שלה ומציגה אותו לידה.</summary>
     private async void PublicTeamsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (PublicTeamsList.SelectedItem is not TeamDto team)
@@ -258,13 +272,13 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>בחירת שחקן ברשימה. מפעילה את הכפתור „הוסף למועדפים”, רק לשחקן מחובר.</summary>
+    /// <summary>מטפל באירוע (event handler): בחירת שחקן ברשימה. מפעילה את הכפתור „הוסף למועדפים”, רק לשחקן מחובר.</summary>
     private void PublicPlayersList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         AddFavoriteButton.IsEnabled = _currentRole == "Player" && PublicPlayersList.SelectedItem is PlayerDto;
     }
 
-    /// <summary>לחיצה על „הוסף למועדפים”. שולחת לשרת את השחקן שנבחר.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „הוסף למועדפים”. שולחת לשרת את השחקן שנבחר.</summary>
     private async void AddFavorite_Click(object sender, RoutedEventArgs e)
     {
         if (_currentRole != "Player" || PublicPlayersList.SelectedItem is not PlayerDto player)
@@ -278,7 +292,7 @@ public partial class MainWindow : Window
         if (token == _sessionToken) ContentMessageText.Text = result.Message;
     }
 
-    /// <summary>לחיצה על „הסר מהמועדפים”. מוחקת את השחקן מהמועדפים וטוענת את הרשימה מחדש.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „הסר מהמועדפים”. מוחקת את השחקן מהמועדפים וטוענת את הרשימה מחדש.</summary>
     private async void RemoveFavorite_Click(object sender, RoutedEventArgs e)
     {
         if (_currentRole != "Player" || FavoritesList.SelectedItem is not PlayerDto player)
@@ -297,7 +311,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>לחיצה על „רענן מועדפים”.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „רענן מועדפים”.</summary>
     private async void RefreshFavorites_Click(object sender, RoutedEventArgs e) => await RefreshFavoritesAsync();
 
     /// <summary>מביאה מהשרת את המועדפים של המשתמש ומציגה אותם.</summary>
@@ -310,7 +324,7 @@ public partial class MainWindow : Window
         ContentMessageText.Text = result.Message;
     }
 
-    /// <summary>מעבר בין הלשוניות. כשנכנסים למועדפים או לניהול מאמן, הנתונים נטענים מחדש.</summary>
+    /// <summary>מטפל באירוע (event handler): מעבר בין הלשוניות. כשנכנסים למועדפים או לניהול מאמן, הנתונים נטענים מחדש.</summary>
     private async void ContentTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         // גם בחירה ברשימה שבתוך הלשונית מפעילה את האירוע הזה, ולכן בודקים שהלשונית עצמה התחלפה.
@@ -349,7 +363,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>המאמן בחר שחקן. הטופס מתמלא בפרטים שלו לעריכה.</summary>
+    /// <summary>מטפל באירוע (event handler): המאמן בחר שחקן. הטופס מתמלא בפרטים שלו לעריכה.</summary>
     private void ManagerPlayersList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (ManagerPlayersList.SelectedItem is not PlayerDto player)
@@ -368,7 +382,7 @@ public partial class MainWindow : Window
         ManagerPlayerDefense.Text = player.Defense.ToString();
     }
 
-    /// <summary>לחיצה על „נקה טופס”. מרוקנת את השדות כדי להוסיף שחקן חדש.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „נקה טופס”. מרוקנת את השדות כדי להוסיף שחקן חדש.</summary>
     private void ClearPlayerForm_Click(object sender, RoutedEventArgs e)
     {
         ManagerPlayersList.SelectedItem = null;
@@ -383,7 +397,7 @@ public partial class MainWindow : Window
         ManagerPlayerDefense.Clear();
     }
 
-    /// <summary>לחיצה על „שמור שחקן”. בודקת שהוקלדו מספרים, שולחת לשרת וטוענת את הרשימה מחדש.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „שמור שחקן”. בודקת שהוקלדו מספרים, שולחת לשרת וטוענת את הרשימה מחדש.</summary>
     private async void SavePlayer_Click(object sender, RoutedEventArgs e)
     {
         if (!int.TryParse(ManagerPlayerAge.Text, out var age) ||
@@ -420,7 +434,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>לחיצה על „מחק שחקן”. שואלת אם למחוק, ורק אחרי „כן” שולחת לשרת.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „מחק שחקן”. שואלת אם למחוק, ורק אחרי „כן” שולחת לשרת.</summary>
     private async void DeletePlayer_Click(object sender, RoutedEventArgs e)
     {
         if (ManagerPlayersList.SelectedItem is not PlayerDto player)
@@ -444,7 +458,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>המאמן בחר קבוצה. הטופס מתמלא והסגל שלה נטען.</summary>
+    /// <summary>מטפל באירוע (event handler): המאמן בחר קבוצה. הטופס מתמלא והסגל שלה נטען.</summary>
     private void ManagerTeamsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (ManagerTeamsList.SelectedItem is not TeamDto team)
@@ -475,7 +489,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>לחיצה על „נקה טופס” של הקבוצה.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „נקה טופס” של הקבוצה.</summary>
     private void ClearTeamForm_Click(object sender, RoutedEventArgs e)
     {
         ManagerTeamsList.SelectedItem = null;
@@ -486,7 +500,7 @@ public partial class MainWindow : Window
         ManagerRosterList.ItemsSource = null;
     }
 
-    /// <summary>לחיצה על „שמור קבוצה”. בודקת שהתקציב הוא מספר ושולחת לשרת.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „שמור קבוצה”. בודקת שהתקציב הוא מספר ושולחת לשרת.</summary>
     private async void SaveTeam_Click(object sender, RoutedEventArgs e)
     {
         if (!decimal.TryParse(ManagerTeamBudget.Text, out var budget))
@@ -512,7 +526,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>לחיצה על „מחק קבוצה”. שואלת אם למחוק ואז שולחת לשרת.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „מחק קבוצה”. שואלת אם למחוק ואז שולחת לשרת.</summary>
     private async void DeleteTeam_Click(object sender, RoutedEventArgs e)
     {
         if (ManagerTeamsList.SelectedItem is not TeamDto team)
@@ -536,7 +550,8 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>לחיצה על „הוסף לסגל”. מחברת בין השחקן לקבוצה בטבלת הקשר TeamPlayers.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „הוסף לסגל”. מוסיפה רשומה לטבלה המקשרת
+    /// TeamPlayers, שמחברת בין שחקן לקבוצה (רבים לרבים).</summary>
     private async void AddRosterPlayer_Click(object sender, RoutedEventArgs e)
     {
         if (ManagerTeamsList.SelectedItem is not TeamDto team || RosterPlayerPicker.SelectedItem is not PlayerDto player)
@@ -550,7 +565,7 @@ public partial class MainWindow : Window
         await RefreshManagerRosterAsync(team.TeamId);
     }
 
-    /// <summary>לחיצה על „הסר מהסגל”. מוחקת את הקשר בין השחקן לקבוצה. השחקן עצמו נשאר במסד.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „הסר מהסגל”. מוחקת את הקשר בין השחקן לקבוצה. השחקן עצמו נשאר במסד.</summary>
     private async void RemoveRosterPlayer_Click(object sender, RoutedEventArgs e)
     {
         if (ManagerTeamsList.SelectedItem is not TeamDto team || ManagerRosterList.SelectedItem is not PlayerDto player)
@@ -564,7 +579,7 @@ public partial class MainWindow : Window
         await RefreshManagerRosterAsync(team.TeamId);
     }
 
-    /// <summary>לחיצה על „משחקים” בתפריט. משתמש מחובר מגיע לחלון המשחקים, ואורח רואה את משחקי הדוגמה.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „משחקים” בתפריט. משתמש מחובר מגיע לחלון המשחקים, ואורח רואה את משחקי הדוגמה.</summary>
     private void ShowMatches_Click(object sender, RoutedEventArgs e)
     {
         if (_currentRole is "Player" or "Manager")
@@ -573,7 +588,7 @@ public partial class MainWindow : Window
             ApplyMatchFilter("All");
     }
 
-    /// <summary>לחיצה על „הרכבים”. בוחרת משחק ומעבירה את המסך לאזור ההרכב.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „הרכבים”. בוחרת משחק ומעבירה את המסך לאזור ההרכב.</summary>
     private void ShowLineups_Click(object sender, RoutedEventArgs e)
     {
         if (MatchesListBox.SelectedItem is null && MatchesListBox.Items.Count > 0)
@@ -585,7 +600,7 @@ public partial class MainWindow : Window
         SelectedHomeTeam.Focus();
     }
 
-    /// <summary>לחיצה על „הכול”, „הסתיימו” או „בקרוב”. שלושת הכפתורים מפעילים אותה, וה־Tag אומר איזה נלחץ.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „הכול”, „הסתיימו” או „בקרוב”. שלושת הכפתורים מפעילים אותה, וה־Tag אומר איזה נלחץ.</summary>
     private void MatchFilter_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: string filter })
@@ -619,7 +634,7 @@ public partial class MainWindow : Window
             : new SolidColorBrush(Color.FromRgb(238, 243, 248));
     }
 
-    /// <summary>בחירת משחק ברשימת האורח. מעדכנת את הכותרת של אזור ההרכב.</summary>
+    /// <summary>מטפל באירוע (event handler): בחירת משחק ברשימת האורח. מעדכנת את הכותרת של אזור ההרכב.</summary>
     private void MatchesListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (MatchesListBox.SelectedItem is not GuestMatch selected)
@@ -631,14 +646,14 @@ public partial class MainWindow : Window
         SelectedMatchTitle.Text = $"{selected.HomeTeam} נגד {selected.AwayTeam} · הרכב להמחשה";
     }
 
-    /// <summary>כל הקלדה בשם המשתמש. בודקת שוב את טופס הכניסה.</summary>
+    /// <summary>מטפל באירוע (event handler): כל הקלדה בשם המשתמש. בודקת שוב את טופס הכניסה.</summary>
     private void LoginInput_Changed(object sender, TextChangedEventArgs e)
     {
         _authentication.LoginUsernameTouched = true;
         UpdateLoginValidation();
     }
 
-    /// <summary>הקלדה בתיבת הסיסמה המוסתרת. מעתיקה את הסיסמה לתיבה הגלויה ובודקת את הטופס.</summary>
+    /// <summary>מטפל באירוע (event handler): הקלדה בתיבת הסיסמה המוסתרת. מעתיקה את הסיסמה לתיבה הגלויה ובודקת את הטופס.</summary>
     private void LoginPassword_Changed(object sender, RoutedEventArgs e)
     {
         if (_syncingLoginPassword)
@@ -653,7 +668,7 @@ public partial class MainWindow : Window
         UpdateLoginValidation();
     }
 
-    /// <summary>הקלדה בתיבה הגלויה. מעתיקה את הסיסמה לתיבה המוסתרת.</summary>
+    /// <summary>מטפל באירוע (event handler): הקלדה בתיבה הגלויה. מעתיקה את הסיסמה לתיבה המוסתרת.</summary>
     private void LoginPasswordText_Changed(object sender, TextChangedEventArgs e)
     {
         if (_syncingLoginPassword)
@@ -668,7 +683,7 @@ public partial class MainWindow : Window
         UpdateLoginValidation();
     }
 
-    /// <summary>לחיצה על כפתור העין. מחליפה בין סיסמה מוסתרת לסיסמה גלויה.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על כפתור העין. מחליפה בין סיסמה מוסתרת לסיסמה גלויה.</summary>
     private void LoginShowPassword_Click(object sender, RoutedEventArgs e)
     {
         var show = LoginShowPasswordButton.IsChecked == true;
@@ -685,14 +700,14 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>כל הקלדה בשם המשתמש בהרשמה. בודקת שוב את הטופס.</summary>
+    /// <summary>מטפל באירוע (event handler): כל הקלדה בשם המשתמש בהרשמה. בודקת שוב את הטופס.</summary>
     private void RegistrationInput_Changed(object sender, TextChangedEventArgs e)
     {
         _authentication.RegisterUsernameTouched = true;
         UpdateRegistrationValidation();
     }
 
-    /// <summary>הקלדה בסיסמה המוסתרת בהרשמה. מעתיקה לתיבה הגלויה.</summary>
+    /// <summary>מטפל באירוע (event handler): הקלדה בסיסמה המוסתרת בהרשמה. מעתיקה לתיבה הגלויה.</summary>
     private void RegisterPassword_Changed(object sender, RoutedEventArgs e)
     {
         if (_syncingRegisterPassword)
@@ -707,7 +722,7 @@ public partial class MainWindow : Window
         UpdateRegistrationValidation();
     }
 
-    /// <summary>הקלדה בסיסמה הגלויה בהרשמה. מעתיקה לתיבה המוסתרת.</summary>
+    /// <summary>מטפל באירוע (event handler): הקלדה בסיסמה הגלויה בהרשמה. מעתיקה לתיבה המוסתרת.</summary>
     private void RegisterPasswordText_Changed(object sender, TextChangedEventArgs e)
     {
         if (_syncingRegisterPassword)
@@ -722,7 +737,7 @@ public partial class MainWindow : Window
         UpdateRegistrationValidation();
     }
 
-    /// <summary>הקלדה באישור הסיסמה המוסתר. מעתיקה לתיבה הגלויה.</summary>
+    /// <summary>מטפל באירוע (event handler): הקלדה באישור הסיסמה המוסתר. מעתיקה לתיבה הגלויה.</summary>
     private void RegisterConfirmPassword_Changed(object sender, RoutedEventArgs e)
     {
         if (_syncingRegisterConfirmation)
@@ -737,7 +752,7 @@ public partial class MainWindow : Window
         UpdateRegistrationValidation();
     }
 
-    /// <summary>הקלדה באישור הסיסמה הגלוי. מעתיקה לתיבה המוסתרת.</summary>
+    /// <summary>מטפל באירוע (event handler): הקלדה באישור הסיסמה הגלוי. מעתיקה לתיבה המוסתרת.</summary>
     private void RegisterConfirmPasswordText_Changed(object sender, TextChangedEventArgs e)
     {
         if (_syncingRegisterConfirmation)
@@ -752,7 +767,7 @@ public partial class MainWindow : Window
         UpdateRegistrationValidation();
     }
 
-    /// <summary>כפתור העין של הסיסמה בהרשמה.</summary>
+    /// <summary>מטפל באירוע (event handler): כפתור העין של הסיסמה בהרשמה.</summary>
     private void RegisterShowPassword_Click(object sender, RoutedEventArgs e)
     {
         var show = RegisterShowPasswordButton.IsChecked == true;
@@ -769,7 +784,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>כפתור העין של אישור הסיסמה.</summary>
+    /// <summary>מטפל באירוע (event handler): כפתור העין של אישור הסיסמה.</summary>
     private void RegisterShowConfirm_Click(object sender, RoutedEventArgs e)
     {
         var show = RegisterShowConfirmButton.IsChecked == true;
@@ -786,7 +801,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>בודקת את טופס הכניסה. הכפתור „התחבר” נדלק רק כשהכול תקין.</summary>
+    /// <summary>בדיקת תקינות (validation) של טופס הכניסה. הכפתור „התחבר” נדלק (IsEnabled) רק כשהכול תקין.</summary>
     private void UpdateLoginValidation()
     {
         var validation = _authentication.EvaluateLogin(LoginUsernameTextBox.Text, LoginPassword);
@@ -794,7 +809,7 @@ public partial class MainWindow : Window
         LoginButton.IsEnabled = validation.CanSubmit;
     }
 
-    /// <summary>בודקת את טופס ההרשמה, מציגה הערה ליד כל שדה ומדליקה את הכפתור רק כשהכול תקין.</summary>
+    /// <summary>בדיקת תקינות (validation) של טופס ההרשמה. מציגה הערה ליד כל שדה ומדליקה את הכפתור רק כשהכול תקין.</summary>
     private void UpdateRegistrationValidation()
     {
         var validation = _authentication.EvaluateRegistration(
@@ -814,16 +829,17 @@ public partial class MainWindow : Window
         hint.Visibility = string.IsNullOrEmpty(message) ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    /// <summary>לחיצה על „יצירת חשבון”.
-    /// 1. שולחת שם וסיסמה לשרת. 2. השרת בודק, הופך את הסיסמה ל־Hash (קוד שאי אפשר להחזיר ממנו את הסיסמה) ושומר בטבלת Users. 3.
-    /// אם הצליח, עוברים ללשונית הכניסה.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „יצירת חשבון”.
+    /// 1. הלקוח בונה RegisterRequestDto עם שם וסיסמה ושולח לשרת.
+    /// 2. השרת עושה בדיקת תקינות, הופך את הסיסמה ל־Hash ומוסיף רשומה לטבלת Users.
+    /// 3. אם הצליח, עוברים ללשונית הכניסה. אם לא, מוצגת ההודעה של השרת.</summary>
     private async void Register_Click(object sender, RoutedEventArgs e)
     {
         RegisterButton.IsEnabled = false;
         RegisterMessageText.Text = "שולח הרשמה לשירות...";
         try
         {
-            // השמירה והגיבוב מבוצעים בשרת; הלקוח שולח בקשת DTO בלבד.
+            // הלקוח רק שולח DTO. ה־Hash והשמירה נעשים בשרת.
             var result = await _serviceClient.RegisterAsync(new RegisterRequestDto
             {
                 Username = RegisterUsernameTextBox.Text.Trim(),
@@ -847,15 +863,17 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>לחיצה על „התחבר”.
-    /// 1. שולחת שם וסיסמה לשרת. 2. השרת בודק ומחזיר אסימון ותפקיד. 3. החלון שומר אותם ומציג דשבורד לפי התפקיד.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „התחבר”.
+    /// 1. אימות (authentication): הלקוח שולח LoginRequestDto, והשרת משווה את הסיסמה ל־Hash.
+    /// 2. השרת מחזיר אסימון (token) ותפקיד (role), והחלון שומר אותם.
+    /// 3. הדשבורד נפתח ומציג רק את הכפתורים של התפקיד.</summary>
     private async void Login_Click(object sender, RoutedEventArgs e)
     {
         LoginButton.IsEnabled = false;
         LoginMessageText.Text = "מתחבר לשירות...";
         try
         {
-            // אימות הסיסמה נעשה בשירות מול הגיבוב שנשמר ב־Users.
+            // הלקוח לא יודע אם הסיסמה נכונה. השרת בודק אותה מול ה־Hash שבטבלת Users.
             var result = await _serviceClient.LoginAsync(new LoginRequestDto
             {
                 Username = LoginUsernameTextBox.Text.Trim(),
@@ -868,7 +886,7 @@ public partial class MainWindow : Window
                 return;
             }
 
-            // רכיב Session אחד מעביר את האסימון והמשתמש לקריאות השירות הבאות.
+            // שומרים את האסימון, השם והתפקיד. מכאן כל בקשה נשלחת עם האסימון.
             _session.Start(result);
             WelcomeText.Text = $"{_currentUsername} | תפקיד: {RoleInHebrew(_currentRole)}";
             RoleHomeText.Text = _currentRole switch
@@ -877,13 +895,13 @@ public partial class MainWindow : Window
                 "Manager" => "התחברת כמאמן. השתמש בניווט כדי לנהל שחקנים, קבוצות וסגלים.",
                 _ => "התחברת כשחקן. אפשר לעיין בשחקנים, בקבוצות ולשמור מועדפים."
             };
-            // מכאן קובעים אילו כפתורים כל תפקיד רואה. מי שינסה לעקוף את זה ייחסם בשרת.
+            // מכאן קובעים אילו פקדים כל תפקיד רואה. מי שינסה לעקוף את זה ייחסם בשרת, שבודק הרשאה (authorization) בכל בקשה.
             AdminPanel.Visibility = _currentRole == "Admin" ? Visibility.Visible : Visibility.Collapsed;
             AdminCardsPanel.Visibility = _currentRole == "Admin" ? Visibility.Visible : Visibility.Collapsed;
             OpenMatchesButton.Visibility = _currentRole is "Player" or "Manager" ? Visibility.Visible : Visibility.Collapsed;
-            // זו התאמת תצוגה לנוחות המשתמש; WCF עדיין אוכף את התפקיד בכל מתודת C4.
+            // זו רק תצוגה. השרת בודק את התפקיד בכל פעולה.
             OpenCycle4Button.Visibility = _currentRole == "Manager" ? Visibility.Visible : Visibility.Collapsed;
-            // כפתור הסקאוט גלוי למשתמשים מחוברים כדי להדגים שגם תפקיד לא מורשה נחסם ב־WCF.
+            // שני כפתורי ה־AI מוצגים לכל מי שמחובר. מי שאין לו הרשאה ייחסם בשרת.
             AiScoutButton.Visibility = Visibility.Visible;
             AiChatButton.Visibility = Visibility.Visible;
             PlayerTransferAttemptButton.Visibility = _currentRole == "Player" && _lastSavedTransfer is not null
@@ -914,7 +932,8 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>לחיצה על „התנתק”. מבטלת את האסימון בשרת, מוחקת את הפרטים מהזיכרון וחוזרת לבית האורח.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „התנתק”. מבטלת את האסימון (token)
+    /// בשרת, מוחקת את הפרטים מהזיכרון וחוזרת לבית האורח.</summary>
     private async void Logout_Click(object sender, RoutedEventArgs e)
     {
         try
@@ -926,7 +945,7 @@ public partial class MainWindow : Window
         }
         catch
         {
-            // אם WCF הופעל מחדש, גם ה־Session שבשרת כבר אינו קיים.
+            // אם השרת הופעל מחדש, האסימון כבר נמחק שם.
         }
 
         // מנקים הכול, כדי שהמשתמש הבא לא יראה נתונים של הקודם.
@@ -958,10 +977,10 @@ public partial class MainWindow : Window
         UpdateLoginValidation();
     }
 
-    /// <summary>האדמין לחץ „רענן רשימה”.</summary>
+    /// <summary>מטפל באירוע (event handler): האדמין לחץ „רענן רשימה”.</summary>
     private async void RefreshUsers_Click(object sender, RoutedEventArgs e) => await RefreshManagedUsersAsync();
 
-    /// <summary>כרטיס „ניהול משתמשים”. טוענת את כל החשבונות.</summary>
+    /// <summary>מטפל באירוע (event handler): כרטיס „ניהול משתמשים”. טוענת את כל החשבונות.</summary>
     private async void AdminCardUsers_Click(object sender, RoutedEventArgs e)
     {
         AdminPanel.Header = "ניהול משתמשים";
@@ -969,7 +988,7 @@ public partial class MainWindow : Window
         AdminMessageText.Text = "ניהול חשבונות פעיל: יצירה, שינוי תפקיד, חסימה ומחיקה.";
     }
 
-    /// <summary>כרטיס „בקרה”. מציגה רק חשבונות חסומים.</summary>
+    /// <summary>מטפל באירוע (event handler): כרטיס „בקרה”. מציגה רק חשבונות חסומים.</summary>
     private async void AdminCardControl_Click(object sender, RoutedEventArgs e)
     {
         AdminPanel.Header = "בקרה על חשבונות";
@@ -978,7 +997,7 @@ public partial class MainWindow : Window
         AdminMessageText.Text = $"חשבונות חסומים: {_cachedManagedUsers.Count(user => user.IsBlocked)}. בחר חשבון כדי לבטל חסימה.";
     }
 
-    /// <summary>כרטיס „סטטיסטיקות”. סופרת כמה חשבונות יש מכל תפקיד.</summary>
+    /// <summary>מטפל באירוע (event handler): כרטיס „סטטיסטיקות”. סופרת כמה חשבונות יש מכל תפקיד.</summary>
     private async void AdminCardStats_Click(object sender, RoutedEventArgs e)
     {
         AdminPanel.Header = "סטטיסטיקת חשבונות";
@@ -991,7 +1010,7 @@ public partial class MainWindow : Window
         AdminMessageText.Text = $"סה״כ {_cachedManagedUsers.Count} חשבונות · פעילים {active} · שחקנים {players} · מאמנים {managers} · מנהלי מערכת {admins}.";
     }
 
-    /// <summary>כרטיס „תקשורת”. מציג רק את רשימת המשתמשים. אין במערכת שליחת הודעות.</summary>
+    /// <summary>מטפל באירוע (event handler): כרטיס „תקשורת”. מציג רק את רשימת המשתמשים. אין במערכת שליחת הודעות.</summary>
     private async void AdminCardCommunication_Click(object sender, RoutedEventArgs e)
     {
         AdminPanel.Header = "ספר משתמשים · תקשורת";
@@ -1020,7 +1039,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>האדמין בחר חשבון. מציגה את התפקיד שלו ומפעילה את כפתורי הפעולה.</summary>
+    /// <summary>מטפל באירוע (event handler): האדמין בחר חשבון. מציגה את התפקיד שלו ומפעילה את כפתורי הפעולה.</summary>
     private void AdminUsersList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (AdminUsersList.SelectedItem is not ManagedUserDto selected)
@@ -1040,7 +1059,7 @@ public partial class MainWindow : Window
         DeleteManagedUserButton.IsEnabled = true;
     }
 
-    /// <summary>האדמין בחר תפקיד אחר ברשימה. מפעילה את הכפתור „עדכן תפקיד”.</summary>
+    /// <summary>מטפל באירוע (event handler): האדמין בחר תפקיד אחר ברשימה. מפעילה את הכפתור „עדכן תפקיד”.</summary>
     private void AdminRoleComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (ChangeRoleButton is null || AdminUsersList is null || sender is not ComboBox roleComboBox)
@@ -1053,7 +1072,7 @@ public partial class MainWindow : Window
             roleComboBox.SelectedItem is ComboBoxItem;
     }
 
-    /// <summary>לחיצה על „עדכן תפקיד”. שולחת לשרת את התפקיד החדש.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „עדכן תפקיד”. שולחת לשרת את התפקיד החדש.</summary>
     private async void ChangeRole_Click(object sender, RoutedEventArgs e)
     {
         if (AdminUsersList.SelectedItem is not ManagedUserDto selected ||
@@ -1073,7 +1092,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>לחיצה על „חסום משתמש” או „בטל חסימה”. שולחת לשרת את המצב ההפוך מהנוכחי.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „חסום משתמש” או „בטל חסימה”. שולחת לשרת את המצב ההפוך מהנוכחי.</summary>
     private async void BlockUser_Click(object sender, RoutedEventArgs e)
     {
         if (AdminUsersList.SelectedItem is not ManagedUserDto selected)
@@ -1092,10 +1111,10 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>כל הקלדה בטופס החשבון החדש. בודקת אותו שוב.</summary>
+    /// <summary>מטפל באירוע (event handler): כל הקלדה בטופס החשבון החדש. בודקת אותו שוב.</summary>
     private void AdminCreateInput_Changed(object sender, RoutedEventArgs e) => UpdateAdminCreateValidation();
 
-    /// <summary>בחירת תפקיד לחשבון החדש. בודקת את הטופס שוב.</summary>
+    /// <summary>מטפל באירוע (event handler): בחירת תפקיד לחשבון החדש. בודקת את הטופס שוב.</summary>
     private void AdminCreateRole_SelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateAdminCreateValidation();
 
     /// <summary>הכפתור „צור חשבון” נדלק רק כשהשם, הסיסמה והתפקיד תקינים.</summary>
@@ -1114,7 +1133,7 @@ public partial class MainWindow : Window
             roleSelected;
     }
 
-    /// <summary>לחיצה על „צור חשבון”. שולחת לשרת חשבון חדש עם התפקיד שנבחר.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „צור חשבון”. שולחת לשרת חשבון חדש עם התפקיד שנבחר.</summary>
     private async void CreateManagedUser_Click(object sender, RoutedEventArgs e)
     {
         UpdateAdminCreateValidation();
@@ -1141,7 +1160,7 @@ public partial class MainWindow : Window
         UpdateAdminCreateValidation();
     }
 
-    /// <summary>לחיצה על „מחק חשבון”. שואלת אם למחוק ואז שולחת לשרת.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „מחק חשבון”. שואלת אם למחוק ואז שולחת לשרת.</summary>
     private async void DeleteManagedUser_Click(object sender, RoutedEventArgs e)
     {
         if (AdminUsersList.SelectedItem is not ManagedUserDto selected)

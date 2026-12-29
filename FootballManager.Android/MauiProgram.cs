@@ -1,6 +1,10 @@
 // מה הקובץ עושה: בונה את האפליקציה ורושם את המחלקות שלה.
 // התיקייה: FootballManager.Android = אפליקציית הטלפון, שנבנתה ב־.NET MAUI.
 // מי משתמש בו: MainApplication.cs, כשהאפליקציה נפתחת.
+// מושגים שחובה לדעת בקובץ הזה:
+// - .NET MAUI = טכנולוגיה לכתיבת אפליקציית טלפון ב־C#.
+// - הזרקת תלויות (Dependency Injection) = המחלקה לא יוצרת בעצמה את מה שהיא צריכה, אלא מקבלת אותו בפעולה הבונה.
+// - Singleton ו־Transient = עצם אחד לכל זמן הריצה, או עצם חדש בכל פעם שמבקשים.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using Microsoft.Extensions.DependencyInjection;
 using FootballManager.AndroidClient.Services;
@@ -8,11 +12,11 @@ using FootballManager.AndroidClient.Views;
 
 namespace FootballManager.AndroidClient;
 
-/// <summary>ההתחלה של קוד ה־MAUI.</summary>
+/// <summary>מחלקה סטטית (static): ההתחלה של קוד ה־MAUI.</summary>
 public static class MauiProgram
 {
-    /// <summary>רושמת את המחלקות: שולח הבקשות, החיבור לשרת והמסך. MAUI יוצר אותן לבד ומעביר למי שצריך.</summary>
-    /// <returns>מופע MAUI ששכבת Android יכולה להפעיל.</returns>
+    /// <summary>רושמת את המחלקות (הזרקת תלויות): שולח הבקשות, החיבור לשרת והמסך. MAUI יוצר אותן לבד ומעביר למי שצריך.</summary>
+    /// <returns>האפליקציה, מוכנה להפעלה.</returns>
     public static MauiApp CreateMauiApp()
     {
         var builder = MauiApp.CreateBuilder();

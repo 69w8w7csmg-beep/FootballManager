@@ -1,6 +1,10 @@
 // מה הקובץ עושה: זוכר את השיחה של כל שחקן עם ה־AI, כדי שהוא יבין שאלות המשך.
 // התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
 // מי משתמש בו: FootballManagerService.AiChat.cs. השיחות נשמרות בזיכרון בלבד ונמחקות כשהשרת נסגר.
+// מושגים שחובה לדעת בקובץ הזה:
+// - מחלקה ועצם (class, object) = מחלקה היא תבנית. עצם הוא דבר אחד שנוצר ממנה, בעזרת new.
+// - מילון (Dictionary) = אוסף של מפתח וערך. לפי המפתח מוצאים מיד את הערך.
+// - מנעול (SemaphoreSlim) = נותן רק לפעולה אחת להיכנס בכל רגע, כדי ששתי בקשות לא יפריעו זו לזו.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Collections.Concurrent;
 
@@ -9,7 +13,7 @@ namespace FootballManager.WCF.Services;
 /// <summary>שומר שיחה נפרדת לכל משתמש.</summary>
 public sealed class AiChatHistoryStore
 {
-    // מילון: מספר המשתמש והשיחה שלו. Concurrent אומר שכמה בקשות יכולות להשתמש בו באותו זמן.
+    // מילון (Dictionary): המפתח הוא מספר המשתמש, והערך הוא השיחה שלו. Concurrent אומר שכמה בקשות יכולות להשתמש בו באותו זמן.
     private readonly ConcurrentDictionary<int, UserConversation> _conversations = new();
 
     /// <summary>מחזירה את השיחה של המשתמש. אם אין, יוצרת שיחה ריקה.</summary>

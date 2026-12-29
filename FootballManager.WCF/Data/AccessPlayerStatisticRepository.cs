@@ -1,20 +1,25 @@
 // מה הקובץ עושה: כל הפעולות על טבלת הסטטיסטיקות (PlayerStatistics).
 // התיקייה: Data = הקוד שמדבר עם מסד הנתונים Access.
 // מי משתמש בו: FootballManagerService.CycleFour.cs.
+// מושגים שחובה לדעת בקובץ הזה:
+// - Repository = מחלקה שכל תפקידה לדבר עם טבלאות במסד. שאר הקוד לא כותב SQL.
+// - SQL ו־CRUD = SQL היא השפה של מסד הנתונים: INSERT מוסיף, SELECT קורא, UPDATE מעדכן, DELETE מוחק. ארבע הפעולות יחד נקראות CRUD.
+// - פרמטר ו־SQL Injection = סימן השאלה בשאילתה הוא פרמטר. הערך נשלח בנפרד, ולכן משתמש לא יכול להכניס פקודת SQL דרך שדה קלט.
+// - JOIN = מחבר בשאילתה כמה טבלאות לפי המפתח, למשל כדי להציג שם של קבוצה ולא מספר.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Data.OleDb;
 using FootballManager.Contracts;
 
 namespace FootballManager.WCF.Data;
 
-/// <summary>המחלקה שמדברת עם טבלת PlayerStatistics.</summary>
+/// <summary>Repository: המחלקה שכותבת SQL על טבלת PlayerStatistics.</summary>
 public sealed class AccessPlayerStatisticRepository(AccessDatabase database)
 {
     /// <summary>מחזירה את כל הסטטיסטיקות מהמשחק החדש לישן.</summary>
     /// <returns>הרשימה שנמצאה.</returns>
     public List<PlayerStatisticDto> GetStatistics()
     {
-        // כל שליפה מתבצעת בצד השרת דרך החיבור שמספק AccessDatabase.
+        // using סוגר את החיבור למסד בסוף הפעולה.
         using var connection = database.OpenConnection();
         using var command = connection.CreateCommand();
         // ה־JOIN מביא גם את שם השחקן, תאריך המשחק ושמות הקבוצות.
@@ -29,7 +34,8 @@ public sealed class AccessPlayerStatisticRepository(AccessDatabase database)
 
         using var reader = command.ExecuteReader();
         var statistics = new List<PlayerStatisticDto>();
-        // הופכים כל שורה לאובייקט PlayerStatisticDto. MatchLabel הוא טקסט מוכן להצגה: „קבוצה מול קבוצה · תאריך”.
+        // reader עובר על התוצאות רשומה אחרי רשומה. כל רשומה הופכת לעצם מסוג PlayerStatisticDto.
+        // MatchLabel הוא טקסט מוכן להצגה: „קבוצה מול קבוצה · תאריך”.
         while (reader.Read())
         {
             statistics.Add(new PlayerStatisticDto
@@ -55,7 +61,7 @@ public sealed class AccessPlayerStatisticRepository(AccessDatabase database)
     {
         using var connection = database.OpenConnection();
         using var command = connection.CreateCommand();
-        // ההחלטה בין INSERT ל־UPDATE נשענת על מזהה הרשומה שנבחרה במסך.
+        // מספר 0 = רשומה חדשה (INSERT). מספר אחר = עדכון (UPDATE).
         command.CommandText = statistic.StatisticId == 0
             ? "INSERT INTO [PlayerStatistics] " +
               "([PlayerId], [MatchId], [Goals], [Assists], [MinutesPlayed], [Rating]) " +
@@ -73,11 +79,11 @@ public sealed class AccessPlayerStatisticRepository(AccessDatabase database)
             command.Parameters.Add("@StatisticId", OleDbType.Integer).Value = statistic.StatisticId;
         }
 
-        // התשובה מציינת אם Access שינה שורה אחת.
+        // ExecuteNonQuery מחזיר כמה שורות השתנו. אם השתנתה שורה אחת, השמירה הצליחה.
         return command.ExecuteNonQuery() == 1;
     }
 
-    /// <summary>מוחקת סטטיסטיקה לפי המספר שלה.</summary>
+    /// <summary>פקודת DELETE: מוחקת סטטיסטיקה לפי המפתח הראשי שלה.</summary>
     /// <param name="statisticId">מספר הסטטיסטיקה.</param>
     public bool Delete(int statisticId)
     {

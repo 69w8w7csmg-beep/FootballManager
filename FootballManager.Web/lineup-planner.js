@@ -1,9 +1,15 @@
 // מה הקובץ עושה: תכנון הרכב של מאמן בדף football.html: בחירת שחקנים, חילוף, שמירה ועצת AI.
 // התיקייה: FootballManager.Web = האתר: HTML למבנה, CSS לעיצוב ו־JavaScript לפעולות.
 // מוצג רק למאמן מחובר. הקוד של השרת נמצא ב־LineupEndpoints.cs.
+// מושגים שחובה לדעת בקובץ הזה:
+// - DOM = הדף כמו שהקוד רואה אותו. JavaScript משנה את ה־DOM, והמסך מתעדכן מיד.
+// - מאזין לאירוע (event listener) = פעולה שרצה כשקורה משהו בדף, למשל לחיצה או שליחת טופס.
+// - fetch = שולחת בקשת HTTP לשרת בלי לטעון את הדף מחדש.
+// - מצב (state) = מה שהדף זוכר כרגע: מי מחובר, מה נבחר ואילו נתונים נטענו.
+// - בדיקת תקינות (validation) = בודקים שהקלט הגיוני לפני שמשתמשים בו. בלקוח זה לנוחות, ובשרת זה לאבטחה.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 (() => {
-  // קיצור למציאת אלמנט לפי ה־id שלו.
+  // קיצור למציאת רכיב לפי ה־id שלו.
   const $ = id => document.getElementById(id);
   // מה שזוכרים: המשחק, הסגל, המערכים, הכתובת בשרת, מספר הטעינה והאם עובדים עכשיו.
   let match = null;
@@ -193,16 +199,16 @@
     } catch { /* התצוגה הציבורית נשארת זמינה גם ללא התחברות. */ }
   }
 
-  // football.js הודיע שנבחר משחק.
+  // מאזין לאירוע (event listener): football.js הודיע שנבחר משחק.
   document.addEventListener('football-match-selected', event => setMatch(event.detail));
-  // קבוצה אחרת: מנקים את העורך.
+  // מאזין לאירוע (event listener): קבוצה אחרת: מנקים את העורך.
   $('plan-team').addEventListener('change', () => {
     version++; path = '';
     $('plan-editor').hidden = true;
     $('plan-status').textContent = '';
     $('plan-answer').textContent = '';
   });
-  // מכאן: איזה פקד מפעיל איזו פעולה.
+  // מאזין לאירוע (event listener): מכאן: איזה פקד מפעיל איזו פעולה.
   $('plan-open').addEventListener('click', openPlan);
   $('plan-formation').addEventListener('change', () => {
     renderStarters(values('plan-starters')); updateActions();

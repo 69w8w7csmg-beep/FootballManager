@@ -1,6 +1,13 @@
 // מה הקובץ עושה: החלון הראשון שנפתח. מציג בתוך WPF את דף workspace.html, אותו דף שיש באתר ובאנדרואיד.
 // התיקייה: Views = המסכים שהמשתמש רואה. לכל מסך יש קובץ xaml לעיצוב וקובץ xaml.cs לקוד.
 // אין לו קובץ xaml: החלון נבנה כולו בקוד C#.
+// מושגים שחובה לדעת בקובץ הזה:
+// - WebView = פקד שמציג דף אינטרנט בתוך תוכנה.
+// - גשר (bridge) = העברת הודעות בין דף האינטרנט לבין התוכנה שמציגה אותו.
+// - JSON = טקסט שמתאר נתונים בזוגות של שם וערך.
+// - אסימון (token) = טקסט אקראי שהשרת נותן אחרי התחברות. הלקוח שולח אותו בכל בקשה, במקום הסיסמה.
+// - ירושה (inheritance) = מחלקה מקבלת את מה שיש במחלקה אחרת ומוסיפה עליו. בקוד: נקודתיים אחרי שם המחלקה.
+// - async ו־await = מחכים לפעולה ארוכה, כמו פנייה לשרת, בלי לתקוע את התוכנה. Task הוא הפעולה שמחכים לה.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.IO;
 using System.Text.Json;
@@ -13,7 +20,7 @@ using Microsoft.Web.WebView2.Wpf;
 
 namespace FootballManager.WPF.Views;
 
-/// <summary>חלון עם דפדפן פנימי (WebView2). הדף שולח הודעות לחלון, והחלון שולח אותן לשרת.</summary>
+/// <summary>חלון עם דפדפן פנימי (WebView2). הדף שולח הודעות לחלון, והחלון שולח אותן לשרת. החלון הוא הגשר (bridge) ביניהם.</summary>
 public sealed class FootballWorkspaceWindow : Window
 {
     // הדפדפן הפנימי.
@@ -26,10 +33,10 @@ public sealed class FootballWorkspaceWindow : Window
     private readonly string _initialView;
     // true אחרי שהחלון נסגר, כדי לא לשלוח תשובה לחלון סגור.
     private bool _closed;
-    // איך להפוך אובייקט לטקסט JSON.
+    // הגדרות הסריאליזציה: איך להפוך עצם לטקסט JSON.
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    /// <summary>בונה את החלון: גודל, כותרת, כפתור למעלה ודפדפן מתחתיו.</summary>
+    /// <summary>פעולה בונה (constructor): בונה את החלון: גודל, כותרת, כפתור למעלה ודפדפן מתחתיו.</summary>
     public FootballWorkspaceWindow(string token = "", string initialView = "home")
     {
         _token = token; _initialView = initialView;
@@ -46,7 +53,7 @@ public sealed class FootballWorkspaceWindow : Window
         Closed += (_, _) => { _closed = true; _view.Dispose(); };
     }
 
-    /// <summary>רצה כשהחלון נפתח. מכינה את הדפדפן וטוענת את הדף.</summary>
+    /// <summary>מטפל באירוע (event handler): רצה כשהחלון נפתח. מכינה את הדפדפן וטוענת את הדף.</summary>
     private async void Initialize(object sender, RoutedEventArgs args)
     {
         try
@@ -63,7 +70,7 @@ public sealed class FootballWorkspaceWindow : Window
             };
             // חוסמים פתיחה של חלונות נוספים.
             _view.CoreWebView2.NewWindowRequested += (_, e) => e.Handled = true;
-            // כשהדף שולח הודעה, הפעולה Receive מטפלת בה.
+            // הרשמה לאירוע: כשהדף שולח הודעה, הפעולה Receive מטפלת בה.
             _view.CoreWebView2.WebMessageReceived += Receive;
             _view.Source = new Uri("https://footballmanager.local/workspace.html?view=" + Uri.EscapeDataString(_initialView));
         }
@@ -73,10 +80,10 @@ public sealed class FootballWorkspaceWindow : Window
         }
     }
 
-    /// <summary>מקבלת בקשה מהדף, שולחת אותה לשרת ומחזירה לדף את התשובה.</summary>
+    /// <summary>מטפל באירוע (event handler): מקבלת בקשה מהדף, שולחת אותה לשרת ומחזירה לדף את התשובה.</summary>
     private async void Receive(object? sender, CoreWebView2WebMessageReceivedEventArgs args)
     {
-        // מקבלים הודעות רק מהדף שלנו.
+        // אבטחה: מקבלים הודעות רק מהדף שלנו.
         if (!Uri.TryCreate(args.Source, UriKind.Absolute, out var source) || source.Host != "footballmanager.local") return;
         int id = 0;
         FootballHubResponseDto response;

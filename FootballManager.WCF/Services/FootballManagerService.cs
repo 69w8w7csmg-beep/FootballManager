@@ -3,6 +3,18 @@
 // זה החלק הראשון: הרשמה, התחברות, ניהול חשבונות, שחקנים, קבוצות, סגלים ומועדפים.
 // המחלקה מחולקת לכמה קבצים (partial): Matches, CycleFour, AiChat, AiScout, FootballHub.
 // כל פעולה מוגנת עובדת באותו סדר: בודקים הרשאה, בודקים את הנתונים, ורק אז פונים למסד.
+// מושגים שחובה לדעת בקובץ הזה:
+// - ארכיטקטורת שכבות (layers) = כל שכבה עושה דבר אחד: תצוגה, לוגיקה (Services) וגישה לנתונים (Data).
+// - ממשק (interface) = רשימה של פעולות בלי הקוד שלהן. מחלקה שמממשת את הממשק חייבת לכתוב את כולן.
+// - מחלקה חלקית (partial) = מחלקה אחת שמחולקת לכמה קבצים. בזמן הבנייה הם מתחברים למחלקה אחת.
+// - הזרקת תלויות (Dependency Injection) = המחלקה לא יוצרת בעצמה את מה שהיא צריכה, אלא מקבלת אותו בפעולה הבונה.
+// - בדיקת תקינות (validation) = בודקים שהקלט הגיוני לפני שמשתמשים בו. בלקוח זה לנוחות, ובשרת זה לאבטחה.
+// - אימות והרשאה (authentication, authorization) = אימות: מי אתה. הרשאה: מה מותר לך לעשות.
+// - אסימון (token) = טקסט אקראי שהשרת נותן אחרי התחברות. הלקוח שולח אותו בכל בקשה, במקום הסיסמה.
+// - Hash ו־Salt = Hash הוא חישוב לכיוון אחד: אי אפשר להחזיר ממנו את הסיסמה. Salt הוא
+//     תוספת אקראית, ולכן גם שתי סיסמאות זהות נשמרות אחרת.
+// - DTO (Data Transfer Object) = מחלקה שרק מעבירה נתונים בין הלקוח לשרת, בלי לוגיקה.
+// - קוד תשובה (status code) = מספר שאומר מה קרה לבקשה: 200 הצליחה, 400 לא תקינה, 401 לא מחובר, 403 אין הרשאה.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using CoreWCF;
 using CoreWCF.Channels;
@@ -14,7 +26,8 @@ using FootballManager.WCF.Data;
 
 namespace FootballManager.WCF.Services;
 
-/// <summary>השרת עצמו. מממש את IFootballManagerService. PerCall אומר שנוצר אובייקט חדש לכל בקשה.</summary>
+/// <summary>מחלקה חלקית (partial): השרת עצמו: שכבת הלוגיקה. מממשת את החוזה
+/// IFootballManagerService. PerCall אומר שלכל קריאה נוצר עצם חדש.</summary>
 [ServiceBehavior(InstanceContextMode = InstanceContextMode.PerCall)]
 public sealed partial class FootballManagerService : IFootballManagerService
 {
@@ -37,7 +50,7 @@ public sealed partial class FootballManagerService : IFootballManagerService
     // קוד התשובה שיוחזר ללקוח: 200 = הצליח, 401 = לא מחובר, 403 = אין הרשאה.
     internal HttpStatusCode ResponseStatus { get; private set; } = HttpStatusCode.OK;
 
-    /// <summary>מקבלת את כל המחלקות שהיא צריכה. השרת מעביר אותן לבד, לפי הרישום ב־Program.cs.</summary>
+    /// <summary>פעולה בונה (constructor): מקבלת את כל המחלקות שהיא צריכה (הזרקת תלויות). השרת מעביר אותן לבד, לפי הרישום ב־Program.cs.</summary>
     public FootballManagerService(
         AccessDatabase database,
         AccessUserRepository users,
@@ -66,7 +79,7 @@ public sealed partial class FootballManagerService : IFootballManagerService
     }
 
     /// <summary>אומרת אם השרת והמסד מוכנים.</summary>
-    /// <returns>שם היישום, מצב המסד והודעת השרת.</returns>
+    /// <returns>שם השרת, האם המסד מוכן והודעה.</returns>
     public ServiceStatusDto GetServiceStatus()
     {
         return new ServiceStatusDto
@@ -79,8 +92,9 @@ public sealed partial class FootballManagerService : IFootballManagerService
         };
     }
 
-    /// <summary>הרשמה. 1. בודקת שם וסיסמה. 2. מוודאת שהתפקיד הוא שחקן או מאמן, אף פעם לא אדמין. 3. הופכת את הסיסמה ל־Hash. 4. שומרת את
-    /// החשבון במסד.</summary>
+    /// <summary>הרשמה.
+    /// 1. בדיקת תקינות (validation) של השם והסיסמה. 2. התפקיד חייב להיות שחקן או מאמן, אף פעם לא אדמין.
+    /// 3. הסיסמה הופכת ל־Hash. 4. נוספת רשומה לטבלת Users (INSERT).</summary>
     /// <param name="request">הנתונים שנשלחו בבקשה.</param>
     /// <returns>האם הפעולה הצליחה, והודעה להצגה.</returns>
     public OperationResultDto Register(RegisterRequestDto request)
@@ -115,8 +129,9 @@ public sealed partial class FootballManagerService : IFootballManagerService
         }
     }
 
-    /// <summary>התחברות. 1. מחפשת את המשתמש. 2. בודקת את הסיסמה מול ה־Hash. 3. בודקת שהחשבון לא חסום. 4. יוצרת אסימון ומחזירה אותו עם
-    /// התפקיד.</summary>
+    /// <summary>התחברות, כלומר אימות (authentication).
+    /// 1. מחפשת את המשתמש במסד. 2. בודקת את הסיסמה מול ה־Hash. 3. בודקת שהחשבון לא חסום.
+    /// 4. יוצרת אסימון (token) ומחזירה אותו עם התפקיד.</summary>
     /// <param name="request">הנתונים שנשלחו בבקשה.</param>
     /// <returns>אם הצליח: אסימון, שם ותפקיד. אם לא: הודעת שגיאה.</returns>
     public LoginResponseDto Login(LoginRequestDto request)
@@ -130,7 +145,7 @@ public sealed partial class FootballManagerService : IFootballManagerService
             return invalid;
         }
 
-        // השוואת הסיסמה מתבצעת מול הגיבוב באמצעות PasswordHasher.
+        // מכאן האימות (authentication): בודקים שהמשתמש קיים ושהסיסמה נכונה.
         var user = _users.FindByUsername(username);
         if (user is null ||
             // לא מפענחים את ה־Hash. בודקים אם הסיסמה שהוקלדה מתאימה לו.
@@ -146,7 +161,7 @@ public sealed partial class FootballManagerService : IFootballManagerService
             return new LoginResponseDto { Succeeded = false, Message = "החשבון חסום. פנה למנהל המערכת." };
         }
 
-        // האסימון האקראי משמש בבקשות הבאות לזיהוי המשתמש בצד השרת.
+        // האימות הצליח. מחזירים אסימון (token), שם ותפקיד.
         return new LoginResponseDto
         {
             Succeeded = true,
@@ -350,14 +365,14 @@ public sealed partial class FootballManagerService : IFootballManagerService
     }
 
     /// <summary>מחזירה שחקנים לפי הסינון. פתוחה גם לאורח. בודקת קודם שטווח הדירוג הגיוני.</summary>
-    /// <param name="searchText">שם או חלק משם לחיפוש.</param>
-    /// <param name="position">עמדה לסינון, או מחרוזת ריקה לכל העמדות.</param>
-    /// <param name="minimumRating">הדירוג הנמוך ביותר במסנן.</param>
-    /// <param name="maximumRating">הדירוג הגבוה ביותר במסנן.</param>
+    /// <param name="searchText">שם או חלק משם. ריק = בלי סינון.</param>
+    /// <param name="position">העמדה באנגלית. ריק = כל העמדות.</param>
+    /// <param name="minimumRating">הדירוג הנמוך ביותר.</param>
+    /// <param name="maximumRating">הדירוג הגבוה ביותר.</param>
     /// <returns>רשימת השחקנים, או הודעת שגיאה.</returns>
     public PlayersResponseDto GetPlayers(string searchText, string position, int minimumRating, int maximumRating)
     {
-        // הרשימה ציבורית. בדיקת טווח הדירוג נשארת בשרת כדי שכל שלושת הלקוחות יקבלו אותה תשובה.
+        // אין כאן בדיקת הרשאה, כי גם אורח יכול לצפות. בודקים רק שהטווח תקין (validation).
         if (minimumRating < 0 || maximumRating > 100 || minimumRating > maximumRating)
         {
             return new PlayersResponseDto { Succeeded = false, Message = "טווח הדירוג אינו תקין." };
@@ -618,7 +633,7 @@ public sealed partial class FootballManagerService : IFootballManagerService
         return TryGetUserWithRole(token, "Admin", out _);
     }
 
-    /// <summary>בדיקת ההרשאה הראשית. לא מחובר = 401. מחובר עם תפקיד אחר = 403.</summary>
+    /// <summary>בדיקת ההרשאה הראשית (authorization). לא מחובר = 401 Unauthorized. מחובר עם תפקיד אחר = 403 Forbidden.</summary>
     /// <param name="token">האסימון של המשתמש המחובר.</param>
     /// <param name="role">התפקיד: Player, Manager או Admin.</param>
     private bool TryGetUserWithRole(string token, string role, out UserRecord user)
@@ -640,7 +655,7 @@ public sealed partial class FootballManagerService : IFootballManagerService
         TryGetUserWithRole(token, "Manager", out var user) ? user.UserId : null;
 
     /// <summary>קובעת את קוד התשובה שיוחזר ללקוח, למשל 401 או 403.</summary>
-    /// <param name="status">401 לחיבור חסר או לא תקף, 403 למשתמש פעיל שחסרה לו הרשאה.</param>
+    /// <param name="status">קוד התשובה: 401 לא מחובר, 403 אין הרשאה.</param>
     private void SetAccessDenial(HttpStatusCode status)
     {
         ResponseStatus = status;
@@ -651,11 +666,11 @@ public sealed partial class FootballManagerService : IFootballManagerService
         }
     }
 
-    /// <summary>בודקת את האסימון וטוענת את המשתמש מהמסד. כך חסימה או שינוי תפקיד משפיעים מיד, גם על מי שכבר מחובר.</summary>
+    /// <summary>האימות בכל בקשה: בודקת את האסימון וטוענת את המשתמש מהמסד. כך חסימה או שינוי תפקיד משפיעים מיד, גם על מי שכבר מחובר.</summary>
     /// <param name="token">האסימון של המשתמש המחובר.</param>
     private bool TryGetAuthenticatedUser(string token, out UserRecord user)
     {
-        // האסימון נבדק בשרת מול מאגר ה־Sessions ואז נשלף המשתמש ממסד הנתונים.
+        // שני שלבים: מוצאים למי שייך האסימון, ואז טוענים את המשתמש מהמסד.
         var userId = _sessions.FindUserId(token);
         var currentUser = userId is null ? null : _users.FindById(userId.Value);
         if (currentUser is null || currentUser.IsBlocked)
@@ -669,9 +684,9 @@ public sealed partial class FootballManagerService : IFootballManagerService
         return true;
     }
 
-    /// <summary>בודקת שחקן לפני שמירה: שמות, אורך, גיל וציונים בין 0 ל־100. מחזירה הודעת שגיאה או null.</summary>
+    /// <summary>בדיקת תקינות (validation) של שחקן לפני שמירה: שמות, אורך, גיל וציונים בין 0 ל־100. מחזירה הודעת שגיאה או null.</summary>
     /// <param name="player">פרטי השחקן.</param>
-    /// <returns>הודעת שגיאה אם הבדיקה נכשלה, או null אם הנתונים תקינים.</returns>
+    /// <returns>הודעת שגיאה, או null אם הכול תקין.</returns>
     private static string? ValidatePlayer(PlayerDto? player)
     {
         if (player is null || string.IsNullOrWhiteSpace(player.FirstName) || string.IsNullOrWhiteSpace(player.LastName))
@@ -698,9 +713,9 @@ public sealed partial class FootballManagerService : IFootballManagerService
         return null;
     }
 
-    /// <summary>בודקת קבוצה לפני שמירה: שמות, אורך ותקציב שאינו שלילי. מחזירה הודעת שגיאה או null.</summary>
+    /// <summary>בדיקת תקינות (validation) של קבוצה לפני שמירה: שמות, אורך ותקציב שאינו שלילי. מחזירה הודעת שגיאה או null.</summary>
     /// <param name="team">פרטי הקבוצה.</param>
-    /// <returns>הודעת שגיאה אם הבדיקה נכשלה, או null אם הנתונים תקינים.</returns>
+    /// <returns>הודעת שגיאה, או null אם הכול תקין.</returns>
     private static string? ValidateTeam(TeamDto? team)
     {
         if (team is null || string.IsNullOrWhiteSpace(team.Name) ||

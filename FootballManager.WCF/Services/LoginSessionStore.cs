@@ -2,17 +2,23 @@
 // התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
 // מי משתמש בו: FootballManagerService בהתחברות, בהתנתקות ובכל בקשה שדורשת הרשאה.
 // האסימונים נשמרים בזיכרון. אם השרת נסגר, כולם צריכים להתחבר מחדש.
+// מושגים שחובה לדעת בקובץ הזה:
+// - אסימון (token) = טקסט אקראי שהשרת נותן אחרי התחברות. הלקוח שולח אותו בכל בקשה, במקום הסיסמה.
+// - אימות והרשאה (authentication, authorization) = אימות: מי אתה. הרשאה: מה מותר לך לעשות.
+// - מילון (Dictionary) = אוסף של מפתח וערך. לפי המפתח מוצאים מיד את הערך.
+// - רשומה (record) = מחלקה קצרה שתפקידה רק להחזיק נתונים.
+// - null = אין ערך. סימן שאלה אחרי הטיפוס, למשל int?, אומר שמותר שהערך יהיה ריק.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Collections.Concurrent;
 
 namespace FootballManager.WCF.Services;
 
-/// <summary>רשימת החיבורים הפעילים.</summary>
+/// <summary>רשימת החיבורים הפעילים (sessions): איזה אסימון שייך לאיזה משתמש.</summary>
 public sealed class LoginSessionStore
 {
     // חיבור תקף 8 שעות. אחר כך צריך להתחבר שוב.
     private static readonly TimeSpan SessionLifetime = TimeSpan.FromHours(8);
-    // מילון: האסימון, ולמי הוא שייך.
+    // מילון (Dictionary): המפתח הוא האסימון, והערך הוא המשתמש והזמן שבו החיבור נגמר.
     private readonly ConcurrentDictionary<string, SessionInfo> _sessions = new();
 
     /// <summary>יוצרת אסימון אקראי אחרי התחברות מוצלחת, ושומרת למי הוא שייך ומתי הוא נגמר.</summary>
@@ -27,7 +33,7 @@ public sealed class LoginSessionStore
 
     /// <summary>מקבלת אסימון ומחזירה את מספר המשתמש. מחזירה null אם האסימון לא קיים או שנגמר הזמן שלו.</summary>
     /// <param name="token">האסימון של המשתמש המחובר.</param>
-    /// <returns>מזהה אם נמצא, או null אם אין תוצאה.</returns>
+    /// <returns>מספר המשתמש, או null אם האסימון לא תקף.</returns>
     public int? FindUserId(string? token)
     {
         if (string.IsNullOrWhiteSpace(token) || !_sessions.TryGetValue(token, out var session))
@@ -54,6 +60,6 @@ public sealed class LoginSessionStore
         }
     }
 
-    /// <summary>מה ששומרים על כל חיבור: מספר המשתמש והזמן שבו החיבור נגמר.</summary>
+    /// <summary>רשומה (record): מה ששומרים על כל חיבור: מספר המשתמש והזמן שבו החיבור נגמר.</summary>
     private sealed record SessionInfo(int UserId, DateTimeOffset ExpiresAt);
 }

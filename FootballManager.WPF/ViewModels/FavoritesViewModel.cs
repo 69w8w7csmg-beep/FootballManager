@@ -1,6 +1,11 @@
 // מה הקובץ עושה: הפעולות של „המועדפים שלי”: טעינה, הוספה והסרה.
 // התיקייה: ViewModels = הנתונים והפעולות של המסכים, בלי העיצוב (MVVM).
 // מי משתמש בו: MainWindow, בלשונית המועדפים.
+// מושגים שחובה לדעת בקובץ הזה:
+// - MVVM = חלוקה לשלושה: Model הוא הנתונים, View הוא המסך, ViewModel מחזיק את הנתונים והפעולות של המסך.
+// - async ו־await = מחכים לפעולה ארוכה, כמו פנייה לשרת, בלי לתקוע את התוכנה. Task הוא הפעולה שמחכים לה.
+// - Delegate = משתנה שמחזיק פעולה, וכך מעבירים פעולה כפרמטר. Func מחזיר ערך, ו־Action לא מחזיר.
+// - גנריות (generics) = האות T בסוגריים משולשים אומרת שאותו קוד מתאים לכל סוג של נתון.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.ServiceModel;
 using FootballManager.Contracts;
@@ -35,8 +40,8 @@ public sealed class FavoritesViewModel(WcfServiceClient service)
             () => new OperationResultDto { Message = "לא ניתן להסיר מועדף. בדוק שהשרת פועל." });
 
     /// <summary>פעולת עזר: מנסה לפנות לשרת, ואם אין חיבור מחזירה הודעה במקום לקרוס.
-    /// action ו־onFailure הם Delegates: פעולות שמקבלים כפרמטר.</summary>
-    /// <param name="action">הפעולה שמפעילים כשהמשתמש לוחץ.</param>
+    /// action ו־onFailure הם Delegates: פעולות שמגיעות כפרמטר. T היא גנריות: מתאים לכל סוג תשובה.</summary>
+    /// <param name="action">Delegate: הפעולה שפונה לשרת.</param>
     /// <param name="onFailure">מה להחזיר אם השרת לא ענה.</param>
     private static async Task<T> ThroughServiceAsync<T>(Func<Task<T>> action, Func<T> onFailure)
     {

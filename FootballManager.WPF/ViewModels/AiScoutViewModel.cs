@@ -1,6 +1,13 @@
 // מה הקובץ עושה: הנתונים והפעולות של מסך הסקאוט: בחירת שחקן וקבלת ניתוח AI.
 // התיקייה: ViewModels = הנתונים והפעולות של המסכים, בלי העיצוב (MVVM).
 // מי משתמש בו: AiScoutWindow, דרך Binding.
+// מושגים שחובה לדעת בקובץ הזה:
+// - MVVM = חלוקה לשלושה: Model הוא הנתונים, View הוא המסך, ViewModel מחזיק את הנתונים והפעולות של המסך.
+// - ירושה (inheritance) = מחלקה מקבלת את מה שיש במחלקה אחרת ומוסיפה עליו. בקוד: נקודתיים אחרי שם המחלקה.
+// - קישור נתונים (Data Binding) = חיבור בין פקד למאפיין ב־ViewModel. כשהמאפיין משתנה, המסך מתעדכן.
+// - ObservableCollection = רשימה שמודיעה למסך לבד כשמוסיפים או מסירים פריט.
+// - async ו־await = מחכים לפעולה ארוכה, כמו פנייה לשרת, בלי לתקוע את התוכנה. Task הוא הפעולה שמחכים לה.
+// - חריגה (exception) = שגיאה בזמן ריצה. try מנסה, catch מטפל בשגיאה, finally רץ תמיד.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Collections.ObjectModel;
 using FootballManager.Contracts;
@@ -8,7 +15,7 @@ using FootballManager.WPF.Services;
 
 namespace FootballManager.WPF.ViewModels;
 
-/// <summary>ה־ViewModel של מסך הסקאוט. לא מכיר את העיצוב, רק את הנתונים.</summary>
+/// <summary>ה־ViewModel של מסך הסקאוט. יורש מ־ViewModelBase. מחזיק את הנתונים והפעולות, ולא מכיר את הפקדים שבמסך.</summary>
 public sealed class AiScoutViewModel : ViewModelBase
 {
     // החיבור לשרת.
@@ -24,7 +31,7 @@ public sealed class AiScoutViewModel : ViewModelBase
     // true בזמן שמחכים לשרת.
     private bool _isBusy;
 
-    /// <summary>מקבל מהחלון את החיבור לשרת ואת פרטי המשתמש.</summary>
+    /// <summary>פעולה בונה (constructor): מקבלת את החיבור לשרת ואת פרטי המשתמש ושומרת אותם. היא לא יוצרת אותם בעצמה (הזרקת תלויות).</summary>
     /// <param name="serviceClient">החיבור לשרת.</param>
     /// <param name="session">פרטי המשתמש המחובר.</param>
     public AiScoutViewModel(WcfServiceClient serviceClient, AccountSessionViewModel session)
@@ -33,10 +40,10 @@ public sealed class AiScoutViewModel : ViewModelBase
         _session = session;
     }
 
-    /// <summary>רשימת השחקנים. ObservableCollection מעדכן את המסך לבד כשמוסיפים שורה.</summary>
+    /// <summary>רשימת השחקנים שהמסך מקושר אליה. ObservableCollection מודיע למסך לבד כשמוסיפים שחקן.</summary>
     public ObservableCollection<PlayerDto> Players { get; } = [];
 
-    /// <summary>השחקן שנבחר ברשימה. כשבוחרים שחקן אחר, הניתוח הקודם נמחק מהמסך.</summary>
+    /// <summary>השחקן שנבחר. מקושר ל־ComboBox ב־Binding. כשבוחרים שחקן אחר, ה־set מוחק את הניתוח הקודם ומודיע למסך.</summary>
     public PlayerDto? SelectedPlayer
     {
         get => _selectedPlayer;
@@ -70,8 +77,7 @@ public sealed class AiScoutViewModel : ViewModelBase
         private set { _isBusy = value; OnPropertyChanged(); }
     }
 
-    /// <summary>מביאה מהשרת את רשימת השחקנים ובוחרת את הראשון.
-    /// async ו־await מאפשרים לחכות לשרת בלי שהחלון ייתקע.</summary>
+    /// <summary>מביאה מהשרת את רשימת השחקנים ובוחרת את הראשון. await מחכה לתשובה בלי לתקוע את החלון.</summary>
     public async Task LoadPlayersAsync()
     {
         try
@@ -120,7 +126,7 @@ public sealed class AiScoutViewModel : ViewModelBase
         {
             StatusText = "לא ניתן לקבל ניתוח כרגע. בדוק את שירות WCF, הגדרות השרת והחיבור.";
         }
-        // finally רץ תמיד, גם אם הייתה שגיאה, ולכן הכפתור לא נשאר נעול.
+        // finally רץ תמיד, גם אם הייתה חריגה, ולכן הכפתור לא נשאר נעול.
         finally
         {
             IsBusy = false;

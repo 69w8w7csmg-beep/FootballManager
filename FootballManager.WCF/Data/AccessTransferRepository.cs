@@ -1,23 +1,28 @@
 // מה הקובץ עושה: כל הפעולות על טבלת ההעברות (Transfers).
 // התיקייה: Data = הקוד שמדבר עם מסד הנתונים Access.
 // מי משתמש בו: FootballManagerService.CycleFour.cs.
+// מושגים שחובה לדעת בקובץ הזה:
+// - Repository = מחלקה שכל תפקידה לדבר עם טבלאות במסד. שאר הקוד לא כותב SQL.
+// - SQL ו־CRUD = SQL היא השפה של מסד הנתונים: INSERT מוסיף, SELECT קורא, UPDATE מעדכן, DELETE מוחק. ארבע הפעולות יחד נקראות CRUD.
+// - פרמטר ו־SQL Injection = סימן השאלה בשאילתה הוא פרמטר. הערך נשלח בנפרד, ולכן משתמש לא יכול להכניס פקודת SQL דרך שדה קלט.
+// - JOIN = מחבר בשאילתה כמה טבלאות לפי המפתח, למשל כדי להציג שם של קבוצה ולא מספר.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Data.OleDb;
 using FootballManager.Contracts;
 
 namespace FootballManager.WCF.Data;
 
-/// <summary>המחלקה שמדברת עם טבלת Transfers.</summary>
+/// <summary>Repository: המחלקה שכותבת SQL על טבלת Transfers.</summary>
 public sealed class AccessTransferRepository(AccessDatabase database)
 {
     /// <summary>מחזירה את ההעברות מהחדשה לישנה.</summary>
     /// <returns>הרשימה שנמצאה.</returns>
     public List<TransferDto> GetTransfers()
     {
-        // החיבור נוצר דרך רכיב המסד המרכזי ומשתחרר בסיום באמצעות using.
+        // using סוגר את החיבור למסד בסוף הפעולה.
         using var connection = database.OpenConnection();
         using var command = connection.CreateCommand();
-        // בטבלה שמורים רק מספרים. ה־JOIN מביא גם את שם השחקן ואת שמות שתי הקבוצות.
+        // בטבלה שמורים רק מפתחות זרים (מספרים). ה־JOIN מביא גם את שם השחקן ואת שמות שתי הקבוצות.
         command.CommandText =
             "SELECT T.[TransferId], T.[PlayerId], T.[FromTeamId], T.[ToTeamId], " +
             "T.[TransferDate], T.[Price], P.[FirstName], P.[LastName], F.[Name], D.[Name] " +
@@ -28,7 +33,7 @@ public sealed class AccessTransferRepository(AccessDatabase database)
 
         using var reader = command.ExecuteReader();
         var transfers = new List<TransferDto>();
-        // הופכים כל שורה לאובייקט TransferDto.
+        // reader עובר על התוצאות רשומה אחרי רשומה. כל רשומה הופכת לעצם מסוג TransferDto.
         while (reader.Read())
         {
             transfers.Add(new TransferDto
@@ -54,7 +59,7 @@ public sealed class AccessTransferRepository(AccessDatabase database)
     {
         using var connection = database.OpenConnection();
         using var command = connection.CreateCommand();
-        // בחירת פקודת INSERT או UPDATE קובעת אם זו רשומה חדשה או עריכה.
+        // מספר 0 = רשומה חדשה (INSERT). מספר אחר = עדכון (UPDATE).
         command.CommandText = transfer.TransferId == 0
             ? "INSERT INTO [Transfers] ([PlayerId], [FromTeamId], [ToTeamId], [TransferDate], [Price]) " +
               "VALUES (?, ?, ?, ?, ?)"
@@ -70,11 +75,11 @@ public sealed class AccessTransferRepository(AccessDatabase database)
             command.Parameters.Add("@TransferId", OleDbType.Integer).Value = transfer.TransferId;
         }
 
-        // Access מאשר הצלחה אם פקודת השינוי השפיעה על שורה אחת.
+        // ExecuteNonQuery מחזיר כמה שורות השתנו. אם השתנתה שורה אחת, השמירה הצליחה.
         return command.ExecuteNonQuery() == 1;
     }
 
-    /// <summary>מוחקת העברה לפי המספר שלה.</summary>
+    /// <summary>פקודת DELETE: מוחקת העברה לפי המפתח הראשי שלה.</summary>
     /// <param name="transferId">מספר ההעברה.</param>
     public bool Delete(int transferId)
     {

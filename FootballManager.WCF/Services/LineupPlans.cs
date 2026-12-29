@@ -2,6 +2,12 @@
 // התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
 // מי משתמש בו: FootballManagerService.FootballHub.cs ו־LineupEndpoints.cs.
 // ההרכב נשמר בקובץ JSON במחשב של השרת, ולא במסד Access.
+// מושגים שחובה לדעת בקובץ הזה:
+// - JSON = טקסט שמתאר נתונים בזוגות של שם וערך.
+// - סריאליזציה (serialization) = הופכים עצם לטקסט (JSON או XML) כדי לשלוח או לשמור אותו, ובחזרה.
+// - רשומה (record) = מחלקה קצרה שתפקידה רק להחזיק נתונים.
+// - async ו־await = מחכים לפעולה ארוכה, כמו פנייה לשרת, בלי לתקוע את התוכנה. Task הוא הפעולה שמחכים לה.
+// - מנעול (SemaphoreSlim) = נותן רק לפעולה אחת להיכנס בכל רגע, כדי ששתי בקשות לא יפריעו זו לזו.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Security.Cryptography;
 using System.Text;
@@ -10,7 +16,7 @@ using FootballManager.WCF.Data;
 
 namespace FootballManager.WCF.Services;
 
-/// <summary>הרכב אחד: המערך (למשל 4-3-3), 11 פותחים ושחקני ספסל.</summary>
+/// <summary>רשומה (record): הרכב אחד: המערך (למשל 4-3-3), 11 פותחים ושחקני ספסל.</summary>
 public sealed record LineupPlan(string Formation, int[] Starters, int[] Bench);
 
 /// <summary>קורא ושומר הרכבים. קובץ אחד לכל מאמן, משחק וקבוצה.</summary>
@@ -32,12 +38,12 @@ public sealed class LineupPlans(AccessDatabase database, IConfiguration configur
     {
         var path = PathFor(owner, match, team);
         if (!File.Exists(path)) return null;
-        // הקורא יכול לסיים לקרוא את התוכנית הקודמת בזמן שגרסה חדשה מחליפה אותה.
+        // מי שקורא עכשיו את הקובץ הישן יכול לסיים, גם אם נשמר קובץ חדש.
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
         return await JsonSerializer.DeserializeAsync<LineupPlan>(stream, Json, token);
     }
 
-    /// <summary>שומרת הרכב. קודם כותבת לקובץ זמני ורק אז מחליפה את הקובץ הקיים.</summary>
+    /// <summary>סריאליזציה: הופכת את ההרכב ל־JSON ושומרת בקובץ. קודם כותבת לקובץ זמני ורק אז מחליפה את הקובץ הקיים.</summary>
     public async Task SaveAsync(int owner, int match, int team, LineupPlan plan, CancellationToken token)
     {
         var path = PathFor(owner, match, team);

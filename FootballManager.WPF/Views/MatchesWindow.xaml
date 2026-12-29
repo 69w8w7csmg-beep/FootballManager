@@ -2,10 +2,18 @@
   מה הקובץ עושה: העיצוב של חלון המשחקים והתוצאות.
   התיקייה: Views = המסכים שהמשתמש רואה. לכל מסך יש קובץ xaml לעיצוב וקובץ xaml.cs לקוד.
   זוג קבצים: MatchesWindow.xaml הוא העיצוב, MatchesWindow.xaml.cs הוא הקוד. הנתונים והפקודות נמצאים ב־MatchesViewModel.
-  Binding = חיבור לנתון ב־ViewModel. Command = כפתור שמפעיל פקודה ב־ViewModel, בלי קוד בחלון.
+  מושגים שחובה לדעת בקובץ הזה:
+  - XAML = השפה שבה כותבים את מבנה המסך ב־WPF. כל תג הוא פקד, למשל Button.
+  - פקד (control) = רכיב במסך: Button כפתור, TextBox תיבת טקסט, PasswordBox סיסמה, ComboBox רשימה נפתחת, ListBox רשימה, DataGrid טבלה.
+  - פריסה (layout) = פקדים שמסדרים פקדים אחרים: Grid בשורות ובעמודות, StackPanel אחד אחרי השני, Border מסגרת.
+  - MVVM = חלוקה לשלושה: Model הוא הנתונים, View הוא המסך, ViewModel מחזיק את הנתונים והפעולות של המסך.
+  - קישור נתונים (Data Binding) = חיבור בין פקד למאפיין ב־ViewModel. כשהמאפיין משתנה, המסך מתעדכן.
+  - ICommand = פעולה שכפתור מפעיל דרך Binding. CanExecute קובע אם הכפתור פעיל, ו־Execute מבצע.
+  - עיצוב ומשאב (Style, Resource) = עיצוב או צבע שכותבים פעם אחת, ומשתמשים בו בהרבה פקדים עם StaticResource.
+  - ממיר (Converter) = הופך ערך מסוג אחד לסוג אחר, למשל true למוצג ו־false למוסתר.
   סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 -->
-<!-- מסך משחקים ותוצאות ל־Player ול־Manager, מחובר ל־MatchesViewModel. -->
+<!-- זה ה־View ב־MVVM: רק מה שרואים. הנתונים מגיעים מ־MatchesViewModel. -->
 <Window x:Class="FootballManager.WPF.Views.MatchesWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -19,7 +27,7 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/FootballManager.WPF;component/Resources/FootballManagerTheme.xaml" />
             </ResourceDictionary.MergedDictionaries>
-            <!-- הופך true ו־false למוצג ומוסתר. כך טופס העריכה מוצג רק למאמן. -->
+            <!-- ממיר (Converter): הופך true ו־false למוצג ומוסתר. כך טופס העריכה מוצג רק למאמן. -->
             <BooleanToVisibilityConverter x:Key="VisibleIf" />
             <!-- עיצוב לכל הכפתורים בחלון. -->
             <Style x:Key="ActionButton" TargetType="Button">
@@ -99,13 +107,14 @@
                 <Button Content="ניקוי סינון" Command="{Binding ClearFilters}" Style="{StaticResource ActionButton}" VerticalAlignment="Bottom" Margin="6,0"/>
             </WrapPanel>
         </Border>
-        <!-- טבלה (DataGrid) בשם MatchesList. כל המשחקים. IsReadOnly אומר שלא כותבים ישר בטבלה, אלא בטופס שמתחת. -->
+        <!-- טבלה (DataGrid) בשם MatchesList. כל המשחקים. ItemsSource מקושר ב־Binding לרשימה Matches.
+             IsReadOnly אומר שלא כותבים ישר בטבלה, אלא בטופס שמתחת. -->
         <DataGrid x:Name="MatchesList" Grid.Row="2" ItemsSource="{Binding Matches}" SelectedItem="{Binding SelectedMatch, Mode=TwoWay}"
                   IsReadOnly="True" IsEnabled="{Binding Ready}" AutoGenerateColumns="False" SelectionMode="Single" SelectionUnit="FullRow"
                   CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False" HeadersVisibility="Column" RowHeight="35"
                   HorizontalGridLinesBrush="#24354A" VerticalGridLinesBrush="Transparent" BorderBrush="#26394C"
                   Background="#101F30" Foreground="#F3F6FA" RowBackground="#142538" AlternatingRowBackground="#192B40">
-            <!-- העמודות. כל עמודה מחוברת לנתון אחד של המשחק. -->
+            <!-- העמודות. כל עמודה מקושרת (Binding) למאפיין אחד של MatchDto. -->
             <DataGrid.Columns>
                 <DataGridTextColumn Header="משחק" Binding="{Binding MatchId}" Width="62"/>
                 <DataGridTextColumn Header="תאריך" Binding="{Binding MatchDate, StringFormat={}{0:dd/MM/yyyy}}" Width="110"/>
@@ -131,7 +140,8 @@
                     </Grid.ColumnDefinitions>
                     <StackPanel Margin="0,0,0,4">
                         <TextBlock Text="קבוצת בית" Style="{StaticResource Label}"/>
-                        <!-- רשימה נפתחת (ComboBox) בשם HomeTeamInput. בחירת קבוצת הבית. מוצג השם ונשמר המספר (TeamId). -->
+                        <!-- רשימה נפתחת (ComboBox) בשם HomeTeamInput. בחירת קבוצת הבית. מוצג השם
+                             (DisplayMemberPath) ונשמר המספר TeamId (SelectedValuePath). -->
                         <ComboBox x:Name="HomeTeamInput" ItemsSource="{Binding Teams}" SelectedValuePath="TeamId" DisplayMemberPath="Name"
                                   SelectedValue="{Binding HomeTeamId}" AutomationProperties.Name="קבוצת בית"/>
                     </StackPanel>
@@ -166,8 +176,8 @@
                 </StackPanel>
             </StackPanel>
         </Border>
-        <!-- כפתור (Button) בשם PlayerWriteAttemptButton. מוצג רק לשחקן. מראה שהשרת חוסם שמירה בלי הרשאה. לחיצה מפעילה את הפקודה
-             TrySaveResult שב־ViewModel. -->
+        <!-- כפתור (Button) בשם PlayerWriteAttemptButton. מוצג רק לשחקן. מראה שהשרת חוסם שמירה בלי
+             הרשאה. לחיצה מפעילה את הפקודה TrySaveResult שב־ViewModel. -->
         <Button Grid.Row="3" x:Name="PlayerWriteAttemptButton" Visibility="{Binding IsPlayer, Converter={StaticResource VisibleIf}}"
                 Content="בדיקת הרשאה לשמירת התוצאה שנבחרה" Command="{Binding TrySaveResult}" Style="{StaticResource ActionButton}"
                 Margin="0,8,0,0" HorizontalAlignment="Right"/>

@@ -2,7 +2,15 @@
   מה הקובץ עושה: העיצוב של חלון הסקאוט: בוחרים שחקן ומקבלים ניתוח AI.
   התיקייה: Views = המסכים שהמשתמש רואה. לכל מסך יש קובץ xaml לעיצוב וקובץ xaml.cs לקוד.
   זוג קבצים: AiScoutWindow.xaml הוא העיצוב, AiScoutWindow.xaml.cs הוא הקוד. הנתונים מגיעים מ־AiScoutViewModel.
-  Binding = חיבור אוטומטי בין פקד במסך לבין נתון ב־ViewModel.
+  מושגים שחובה לדעת בקובץ הזה:
+  - XAML = השפה שבה כותבים את מבנה המסך ב־WPF. כל תג הוא פקד, למשל Button.
+  - פקד (control) = רכיב במסך: Button כפתור, TextBox תיבת טקסט, PasswordBox סיסמה, ComboBox רשימה נפתחת, ListBox רשימה, DataGrid טבלה.
+  - פריסה (layout) = פקדים שמסדרים פקדים אחרים: Grid בשורות ובעמודות, StackPanel אחד אחרי השני, Border מסגרת.
+  - MVVM = חלוקה לשלושה: Model הוא הנתונים, View הוא המסך, ViewModel מחזיק את הנתונים והפעולות של המסך.
+  - קישור נתונים (Data Binding) = חיבור בין פקד למאפיין ב־ViewModel. כשהמאפיין משתנה, המסך מתעדכן.
+  - DataContext = העצם שממנו המסך לוקח את הנתונים בשביל הקישור.
+  - תבנית (DataTemplate) = קובעת איך נראה כל פריט ברשימה.
+  - מטפל באירוע (event handler) = הפעולה שרצה כשקורה אירוע. Click מחבר בין לחיצה על כפתור לבין הפעולה.
   סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 -->
 <Window x:Class="FootballManager.WPF.Views.AiScoutWindow"
@@ -33,7 +41,8 @@
             <TextBlock Text="השימוש מותר ל־Player. גם בקשה מתפקיד אחר נבדקת ונחסמת בשרת." Foreground="#91A2B7" Margin="0,5,0,0" />
         </StackPanel>
         <TextBlock Grid.Row="1" Text="בחירת שחקן" Foreground="#C5D0DE" Margin="0,0,0,6" />
-        <!-- רשימה נפתחת (ComboBox) בשם PlayersComboBox. השחקנים לבחירה. ItemTemplate מציג שם ועמדה. -->
+        <!-- רשימה נפתחת (ComboBox) בשם PlayersComboBox. השחקנים לבחירה. ItemsSource מקושר ב־Binding
+             לרשימה Players, ו־ItemTemplate (תבנית) מציג שם ועמדה. -->
         <ComboBox x:Name="PlayersComboBox" Grid.Row="2" ItemsSource="{Binding Players}" SelectedItem="{Binding SelectedPlayer, UpdateSourceTrigger=PropertyChanged}"
                   Background="White" Foreground="Black" BorderBrush="#30445C" Padding="10,8" Margin="0,0,0,12">
             <ComboBox.ItemTemplate>
@@ -50,7 +59,7 @@
         </ComboBox>
         <!-- המקום שבו מופיע הניתוח. -->
         <Border Grid.Row="3" Background="#152438" BorderBrush="#30445C" BorderThickness="1" CornerRadius="10" Padding="16">
-            <!-- תוצאת הניתוח יכולה להתפרס על כמה שורות ולכן מוצגת עם גלילה. -->
+            <!-- TextWrapping שובר שורות ארוכות, כדי שכל הניתוח ייראה. -->
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <TextBlock Text="{Binding AnalysisText}" TextWrapping="Wrap" FontSize="15" LineHeight="25" />
             </ScrollViewer>

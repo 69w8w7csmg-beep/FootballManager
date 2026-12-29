@@ -1,15 +1,21 @@
 // מה הקובץ עושה: רשימת כל הפעולות שהלקוח יכול לבקש מהשרת. כאן כתוב רק מה אפשר לבקש, בלי הקוד עצמו.
 // התיקייה: Contracts = רשימת הפעולות שהשרת מציע ללקוחות.
 // מי משתמש בו: FootballManagerService כותב את הקוד של הפעולות. בלקוח ה־WPF יש קובץ עם אותו שם, והם חייבים להתאים.
-// ServiceContract = זה שירות WCF. OperationContract = את הפעולה הזאת מותר לבקש מבחוץ.
 // sessionToken = האסימון שהמשתמש קיבל בהתחברות. לפיו השרת יודע מי מבקש ומה מותר לו.
+// מושגים שחובה לדעת בקובץ הזה:
+// - ממשק (interface) = רשימה של פעולות בלי הקוד שלהן. מחלקה שמממשת את הממשק חייבת לכתוב את כולן.
+// - חוזה (Service Contract) = רשימת הפעולות שהשרת מתחייב לספק. ServiceContract מסמן את השירות, ו־OperationContract מסמן כל פעולה.
+// - DTO (Data Transfer Object) = מחלקה שרק מעבירה נתונים בין הלקוח לשרת, בלי לוגיקה.
+// - WCF = טכנולוגיה של Microsoft לבניית שירות, שתוכנות אחרות קוראות לפעולות שלו. כאן משתמשים ב־CoreWCF, שמתאים ל־.NET החדש.
+// - אסימון (token) = טקסט אקראי שהשרת נותן אחרי התחברות. הלקוח שולח אותו בכל בקשה, במקום הסיסמה.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using CoreWCF;
 using FootballManager.Contracts;
 
 namespace FootballManager.WCF.Contracts;
 
-/// <summary>החוזה של השרת. interface הוא רשימה של פעולות בלי הקוד שלהן.</summary>
+/// <summary>ממשק (interface): החוזה (Service Contract) בין השרת ללקוחות: אילו פעולות יש, מה
+/// שולחים ומה מקבלים. FootballManagerService מממש אותו.</summary>
 [ServiceContract(Name = "IFootballManagerService", Namespace = "urn:footballmanager:services")]
 public interface IFootballManagerService
 {
@@ -59,8 +65,8 @@ public interface IFootballManagerService
 
     /// <summary>מחזירה משחקים, עם סינון לפי שם קבוצה ותאריך. לשחקן ולמאמן.</summary>
     /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
-    /// <param name="searchText">שם או חלק משם לחיפוש.</param>
-    /// <param name="matchDate">תאריך לסינון משחקים, או null לכל התאריכים.</param>
+    /// <param name="searchText">שם או חלק משם. ריק = בלי סינון.</param>
+    /// <param name="matchDate">התאריך לסינון, או null לכל התאריכים.</param>
     /// <returns>רשימת המשחקים, או הודעת שגיאה.</returns>
     [OperationContract(Name = "GetMatches")]
     MatchesResponseDto GetMatches(string sessionToken, string searchText, DateTime? matchDate);
@@ -80,7 +86,7 @@ public interface IFootballManagerService
     OperationResultDto DeleteMatch(string sessionToken, int matchId);
 
     /// <summary>אומרת אם השרת והמסד מוכנים. פתוחה לכולם.</summary>
-    /// <returns>שם היישום, מצב המסד והודעת השרת.</returns>
+    /// <returns>שם השרת, האם המסד מוכן והודעה.</returns>
     [OperationContract(Name = "GetServiceStatus")]
     ServiceStatusDto GetServiceStatus();
 
@@ -90,7 +96,7 @@ public interface IFootballManagerService
     [OperationContract(Name = "Register")]
     OperationResultDto Register(RegisterRequestDto request);
 
-    /// <summary>התחברות: בודקת שם וסיסמה ומחזירה אסימון ותפקיד. פתוחה לכולם.</summary>
+    /// <summary>התחברות (אימות): בודקת שם וסיסמה ומחזירה אסימון ותפקיד. פתוחה לכולם.</summary>
     /// <param name="request">הנתונים שנשלחו בבקשה.</param>
     /// <returns>אם הצליח: אסימון, שם ותפקיד. אם לא: הודעת שגיאה.</returns>
     [OperationContract(Name = "Login")]
@@ -139,10 +145,10 @@ public interface IFootballManagerService
     OperationResultDto SetUserBlocked(string sessionToken, int userId, bool isBlocked);
 
     /// <summary>מחזירה שחקנים, עם סינון לפי שם, עמדה ודירוג. פתוחה לכולם.</summary>
-    /// <param name="searchText">שם או חלק משם לחיפוש.</param>
-    /// <param name="position">עמדה לסינון, או מחרוזת ריקה לכל העמדות.</param>
-    /// <param name="minimumRating">הדירוג הנמוך ביותר במסנן.</param>
-    /// <param name="maximumRating">הדירוג הגבוה ביותר במסנן.</param>
+    /// <param name="searchText">שם או חלק משם. ריק = בלי סינון.</param>
+    /// <param name="position">העמדה באנגלית. ריק = כל העמדות.</param>
+    /// <param name="minimumRating">הדירוג הנמוך ביותר.</param>
+    /// <param name="maximumRating">הדירוג הגבוה ביותר.</param>
     /// <returns>רשימת השחקנים, או הודעת שגיאה.</returns>
     [OperationContract(Name = "GetPlayers")]
     PlayersResponseDto GetPlayers(string searchText, string position, int minimumRating, int maximumRating);
@@ -150,7 +156,7 @@ public interface IFootballManagerService
     /// <summary>מחזירה ניתוח AI של שחקן אחד. לשחקן בלבד.</summary>
     /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
     /// <param name="playerId">מספר השחקן.</param>
-    /// <returns>תוצאת הניתוח או הודעת כשל בטוחה להצגה.</returns>
+    /// <returns>הניתוח, או הודעת שגיאה.</returns>
     [OperationContract(Name = "AnalyzePlayer")]
     Task<PlayerAnalysisResponseDto> AnalyzePlayerAsync(string sessionToken, int playerId);
 

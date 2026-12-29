@@ -1,6 +1,16 @@
 // מה הקובץ עושה: הנתונים והפעולות של חלון ההעברות והסטטיסטיקות.
 // התיקייה: ViewModels = הנתונים והפעולות של המסכים, בלי העיצוב (MVVM).
 // מי משתמש בו: Cycle4Window, דרך Binding.
+// מושגים שחובה לדעת בקובץ הזה:
+// - MVVM = חלוקה לשלושה: Model הוא הנתונים, View הוא המסך, ViewModel מחזיק את הנתונים והפעולות של המסך.
+// - ממשק (interface) = רשימה של פעולות בלי הקוד שלהן. מחלקה שמממשת את הממשק חייבת לכתוב את כולן.
+// - קישור נתונים (Data Binding) = חיבור בין פקד למאפיין ב־ViewModel. כשהמאפיין משתנה, המסך מתעדכן.
+// - INotifyPropertyChanged = ממשק שדרכו ה־ViewModel מודיע למסך שמאפיין השתנה.
+// - ICommand = פעולה שכפתור מפעיל דרך Binding. CanExecute קובע אם הכפתור פעיל, ו־Execute מבצע.
+// - Delegate = משתנה שמחזיק פעולה, וכך מעבירים פעולה כפרמטר. Func מחזיר ערך, ו־Action לא מחזיר.
+// - LINQ = סינון וחיפוש ברשימות בתוך הקוד, עם פעולות כמו Where, Select ו־Any.
+// - async ו־await = מחכים לפעולה ארוכה, כמו פנייה לשרת, בלי לתקוע את התוכנה. Task הוא הפעולה שמחכים לה.
+// - בדיקת תקינות (validation) = בודקים שהקלט הגיוני לפני שמשתמשים בו. בלקוח זה לנוחות, ובשרת זה לאבטחה.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.ComponentModel;
 using System.Globalization;
@@ -11,16 +21,16 @@ using FootballManager.WPF.Services;
 
 namespace FootballManager.WPF.ViewModels;
 
-/// <summary>ה־ViewModel של החלון. יש בו שני חלקים דומים: העברות וסטטיסטיקות.</summary>
+/// <summary>ה־ViewModel של החלון. מממש בעצמו את INotifyPropertyChanged. יש בו שני חלקים דומים: העברות וסטטיסטיקות.</summary>
 public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
 {
     // החיבור לשרת.
     private readonly WcfServiceClient _service;
     // אסימון הכניסה. נשלח בכל בקשה.
     private readonly string _token;
-    // Delegate ששואל „למחוק?” ומחזיר כן או לא.
+    // Delegate מסוג Func: פעולה ששואלת „למחוק?” ומחזירה כן או לא.
     private readonly Func<string, bool> _confirmDelete;
-    // Delegate ששומר ב־MainWindow את ההעברה האחרונה, בשביל בדיקת ההרשאה של שחקן.
+    // Delegate מסוג Action: פעולה שלא מחזירה ערך. שומרת ב־MainWindow את ההעברה האחרונה, בשביל בדיקת ההרשאה של שחקן.
     private readonly Action<TransferDto> _rememberTransfer;
     // השדות הפרטיים הבאים שומרים את הערכים של המסך.
     private IReadOnlyList<TransferDto> _transfers = [];
@@ -45,11 +55,11 @@ public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
     // true בזמן שמחכים לשרת.
     private bool _busy;
 
-    // אירוע שאומר למסך שנתון השתנה.
+    // האירוע שהמסך נרשם אליו דרך ה־Binding, כדי לדעת שמאפיין השתנה.
     public event PropertyChangedEventHandler? PropertyChanged;
     // שם המשתמש בראש החלון.
     public string AccountLabel { get; }
-    // false בזמן טעינה, ואז הפקדים ננעלים.
+    // false בזמן טעינה. הפקדים מקושרים אליו עם IsEnabled, ולכן הם ננעלים.
     public bool Ready => !_busy;
     // השחקנים שמוצגים ברשימות.
     public IReadOnlyList<PlayerDto> Players { get => _players; private set => Set(ref _players, value); }
@@ -109,7 +119,7 @@ public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
     // הדירוג במשחק.
     public string Rating { get => _rating; set => Set(ref _rating, value); }
 
-    // הפקודות של הכפתורים בלשונית ההעברות: רענון, חדשה, שמירה ומחיקה.
+    // מכאן הפקודות (ICommand) של לשונית ההעברות: רענון, חדשה, שמירה ומחיקה. כל כפתור מקושר לפקודה אחת.
     public ICommand RefreshTransfers { get; }
     // העברה חדשה.
     public ICommand NewTransfer { get; }
@@ -126,7 +136,7 @@ public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
     // מחיקת סטטיסטיקה.
     public ICommand DeleteStatistic { get; }
 
-    /// <summary>מקבל את החיבור, המשתמש ושתי פעולות מהחלון, ומחבר כל פקודה לפעולה שלה.</summary>
+    /// <summary>פעולה בונה (constructor): מקבלת את החיבור לשרת, את המשתמש ושתי פעולות מהחלון (הזרקת תלויות), ומחברת כל פקודה לפעולה שלה.</summary>
     public Cycle4ContentViewModel(
         WcfServiceClient service, AccountSessionViewModel session,
         Func<string, bool> confirmDelete, Action<TransferDto> rememberTransfer)
@@ -172,7 +182,7 @@ public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
 
         Players = players.Players;
         Teams = teams.Teams;
-        // הופכים כל משחק לשורה קצרה לרשימה: תאריך ושמות הקבוצות.
+        // Select הוא LINQ: הופך כל משחק לשורה קצרה לרשימה, עם תאריך ושמות הקבוצות.
         MatchOptions = matches.Matches.Select(match => new MatchOption(
             match.MatchId,
             $"{match.MatchDate:dd.MM.yyyy} · {match.HomeTeamName} - {match.AwayTeamName}")).ToList();
@@ -184,7 +194,7 @@ public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
     private ICommand Action(Func<Task> operation, Func<bool>? allowed = null) =>
         new Cycle4Command(() => RunAsync(operation), () => Ready && (allowed?.Invoke() ?? true));
 
-    /// <summary>עוטפת כל פעולה: נועלת את המסך, מפעילה, מציגה שגיאה אם יש, ופותחת את המסך חזרה.</summary>
+    /// <summary>עוטפת כל פעולה ב־try, catch ו־finally: נועלת את המסך, מפעילה, מציגה הודעה אם הייתה חריגה, ופותחת את המסך חזרה.</summary>
     private async Task RunAsync(Func<Task> operation)
     {
         if (_busy) return;
@@ -246,11 +256,11 @@ public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
         CommandManager.InvalidateRequerySuggested();
     }
 
-    /// <summary>בודקת את הטופס, שולחת את ההעברה לשרת וטוענת את הטבלה מחדש.
+    /// <summary>1. בדיקת תקינות (validation). 2. בניית TransferDto ושליחה לשרת. 3. טעינת הטבלה מחדש.
     /// חשוב: השמירה מתעדת את ההעברה ולא משנה את הסגל של הקבוצות.</summary>
     private async Task SaveTransferAsync()
     {
-        // בדיקה מוקדמת נותנת למשתמש הודעה ברורה; היא אינה מחליפה את בדיקת השרת.
+        // הבדיקה כאן היא לנוחות. השרת בודק שוב.
         if (TransferPlayerId <= 0 || FromTeamId <= 0 || ToTeamId <= 0 || FromTeamId == ToTeamId)
         {
             Status = "יש לבחור שחקן ושתי קבוצות שונות.";
@@ -273,7 +283,7 @@ public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
             TransferDate = TransferDate.Value.Date,
             Price = price
         };
-        // המסך שולח את ה־DTO והאסימון לשירות. רק השרת ניגש למסד Access.
+        // שולחים לשרת DTO ואסימון. רק השרת ניגש למסד.
         var result = await _service.SaveTransferAsync(_token, transfer);
         Status = result.Message;
         if (result.Succeeded)
@@ -301,7 +311,7 @@ public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
         }
     }
 
-    /// <summary>בודקת שהמספרים בטווח המותר ושולחת את הסטטיסטיקה לשרת.</summary>
+    /// <summary>1. בדיקת תקינות: המספרים בטווח המותר. 2. בניית PlayerStatisticDto ושליחה לשרת. 3. טעינת הטבלה מחדש.</summary>
     private async Task SaveStatisticAsync()
     {
         if (StatisticPlayerId <= 0 || StatisticMatchId <= 0 ||
@@ -325,7 +335,7 @@ public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
             MinutesPlayed = minutes,
             Rating = rating
         };
-        // נתוני הטופס עוברים כחוזה משותף; ה־ViewModel אינו מבצע SQL.
+        // שולחים לשרת DTO ואסימון. ב־ViewModel אין SQL.
         var result = await _service.SavePlayerStatisticAsync(_token, statistic);
         Status = result.Message;
         if (result.Succeeded)
@@ -351,7 +361,7 @@ public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
         }
     }
 
-    /// <summary>שומרת ערך חדש ומודיעה למסך, רק אם הערך באמת השתנה.</summary>
+    /// <summary>שומרת ערך חדש ומודיעה למסך (PropertyChanged), רק אם הערך באמת השתנה. גנרית: מתאימה לכל טיפוס.</summary>
     private bool Set<T>(ref T field, T value, [CallerMemberName] string name = "")
     {
         if (EqualityComparer<T>.Default.Equals(field, value)) return false;
@@ -362,7 +372,7 @@ public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
     /// <summary>מודיעה למסך איזה נתון השתנה.</summary>
     private void Changed(string name) => PropertyChanged?.Invoke(this, new(name));
 
-    /// <summary>מחלקה שהופכת פעולה רגילה לפקודה שכפתור יכול להפעיל. זהה ל־MatchCommand שב־MatchesViewModel.</summary>
+    /// <summary>מממשת את הממשק ICommand, וכך הופכת פעולה רגילה לפקודה שכפתור יכול להפעיל. זהה ל־MatchCommand שב־MatchesViewModel.</summary>
     private sealed class Cycle4Command(Func<Task> execute, Func<bool> canExecute) : ICommand
     {
         // WPF משתמש באירוע הזה כדי לבדוק שוב אם הכפתור צריך להיות פעיל.
@@ -378,5 +388,5 @@ public sealed class Cycle4ContentViewModel : INotifyPropertyChanged
     }
 }
 
-/// <summary>משחק אחד לרשימה הנפתחת: המספר שלו והטקסט שמוצג.</summary>
+/// <summary>רשומה (record): משחק אחד לרשימה הנפתחת: המספר שלו והטקסט שמוצג.</summary>
 public sealed record MatchOption(int MatchId, string Label);

@@ -1,13 +1,20 @@
 // מה הקובץ עושה: הכתובות של תכנון ההרכב באתר, והבדיקות של ההרכב.
 // התיקייה: Web = הכתובות שהאתר פונה אליהן (HTTP).
 // מי משתמש בו: lineup-planner.js. גם FootballManagerService.FootballHub.cs משתמש בבדיקת ההרכב שכאן.
+// מושגים שחובה לדעת בקובץ הזה:
+// - HTTP = הדרך שבה לקוח שולח בקשה (request) והשרת מחזיר תשובה (response). GET קורא, POST שולח, PUT שומר, DELETE מוחק.
+// - נקודת קצה (Endpoint) = כתובת בשרת שמבצעת פעולה אחת, למשל הכתובת של רשימת השחקנים.
+// - אימות והרשאה (authentication, authorization) = אימות: מי אתה. הרשאה: מה מותר לך לעשות.
+// - בדיקת תקינות (validation) = בודקים שהקלט הגיוני לפני שמשתמשים בו. בלקוח זה לנוחות, ובשרת זה לאבטחה.
+// - JSON = טקסט שמתאר נתונים בזוגות של שם וערך.
+// - Delegate = משתנה שמחזיק פעולה, וכך מעבירים פעולה כפרמטר. Func מחזיר ערך, ו־Action לא מחזיר.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Text.Json;
 using FootballManager.WCF.Services;
 
 namespace FootballManager.WCF.Web;
 
-/// <summary>טעינה, שמירה ועצת AI להרכב של מאמן.</summary>
+/// <summary>מחלקה סטטית (static): טעינה, שמירה ועצת AI להרכב של מאמן.</summary>
 public static class LineupEndpoints
 {
     // המערכים שאפשר לבחור.
@@ -41,7 +48,7 @@ public static class LineupEndpoints
             }));
     }
 
-    /// <summary>עוטפת כל פעולה כאן: מוודאת שהמשתמש מאמן, מפעילה את הפעולה והופכת שגיאות להודעות.
+    /// <summary>עוטפת כל פעולה כאן: בודקת הרשאה (מאמן בלבד), מפעילה את הפעולה והופכת חריגות להודעות.
     /// action הוא Delegate: הפעולה שתרוץ רק אם המשתמש מאמן.</summary>
     private static async Task<IResult> ForManagerAsync(HttpContext context, FootballManagerService service,
         int match, int team, Func<int, Task<IResult>> action)
@@ -58,7 +65,7 @@ public static class LineupEndpoints
         { return Error(503, "לא ניתן לגשת לתוכנית ההרכב השמורה כרגע."); }
     }
 
-    /// <summary>בודקת הרכב: מערך קיים, 11 פותחים, עד 12 מחליפים, בלי כפילויות, כולם מהסגל ושוער בעמדה הראשונה.</summary>
+    /// <summary>בדיקת תקינות (validation) של הרכב: מערך קיים, 11 פותחים, עד 12 מחליפים, בלי כפילויות, כולם מהסגל ושוער בעמדה הראשונה.</summary>
     internal static async Task<PlanData> CheckPlanAsync(FootballFeed feed, int match, int team, LineupPlan plan, CancellationToken token)
     {
         if (!Formations.Contains(plan.Formation) || plan.Starters?.Length != 11 || plan.Bench is null || plan.Bench.Length > 12)

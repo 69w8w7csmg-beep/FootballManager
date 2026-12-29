@@ -2,14 +2,24 @@
 // התיקייה: FootballManager.Web = האתר: HTML למבנה, CSS לעיצוב ו־JavaScript לפעולות.
 // הדרך של כל לחיצה: כפתור, פעולה כאן, call, השרת, ובחזרה למסך.
 // בדפדפן call שולחת HTTP. בתוך ה־WPF ובאפליקציה היא מעבירה את הבקשה לתוכנה, והתוכנה שולחת SOAP לשרת.
+// מושגים שחובה לדעת בקובץ הזה:
+// - DOM = הדף כמו שהקוד רואה אותו. JavaScript משנה את ה־DOM, והמסך מתעדכן מיד.
+// - מאזין לאירוע (event listener) = פעולה שרצה כשקורה משהו בדף, למשל לחיצה או שליחת טופס.
+// - fetch = שולחת בקשת HTTP לשרת בלי לטעון את הדף מחדש.
+// - Promise = תשובה שתגיע בהמשך. await מחכה לה, ו־Promise.all מחכה לכמה תשובות ביחד.
+// - JSON = טקסט שמתאר נתונים בזוגות של שם וערך.
+// - מצב (state) = מה שהדף זוכר כרגע: מי מחובר, מה נבחר ואילו נתונים נטענו.
+// - localStorage = זיכרון קטן בדפדפן. נשאר גם אחרי שסוגרים אותו.
+// - SPA (Single Page Application) = דף אחד שמחליף תוכן, בלי לעבור לדף אחר.
+// - גשר (bridge) = העברת הודעות בין דף האינטרנט לבין התוכנה שמציגה אותו.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 (() => {
   'use strict';
-  // קיצור: $('team') מחזיר את הפקד שה־id שלו הוא team.
+  // קיצור שמוצא רכיב ב־DOM לפי ה־id שלו: $('team') מחזיר את הרכיב שה־id שלו הוא team.
   const $ = id => document.getElementById(id);
-  // כל מה שהדף זוכר עכשיו: מי מחובר, הקבוצות, השחקנים, המשחק שנבחר והמסך המוצג.
+  // המצב (state): כל מה שהדף זוכר עכשיו. מי מחובר, הקבוצות, השחקנים, המשחק שנבחר והמסך המוצג.
   const state = { catalog:null, session:null, teams:[], players:[], planPlayers:[], matches:[], match:null, team:0, league:0, season:0, revision:0, view:new URLSearchParams(location.search).get('view')||'home' };
-  // בקשות שנשלחו לתוכנת ה־WPF או לאפליקציה ועוד מחכות לתשובה.
+  // בקשות שנשלחו דרך הגשר (bridge) לתוכנת ה־WPF או לאפליקציה, ועוד מחכות לתשובה.
   const waiting = new Map(); let nextId = 0;
   // התשובה מהתוכנה מגיעה לכאן. לפי ה־id יודעים לאיזו בקשה היא שייכת.
   // האסימון נשאר אצל התוכנה ולא מגיע לדף.
@@ -20,7 +30,7 @@
   };
   // בתוך ה־WPF: מאזינים להודעות מהתוכנה.
   if (window.chrome?.webview) window.chrome.webview.addEventListener('message', e => window.fmBridgeReceive(e.data));
-  // שולחת בקשה לשרת. action = מה לעשות, payload = הנתונים. מחזירה את התשובה או זורקת שגיאה.
+  // שולחת בקשה לשרת ומחזירה את התשובה. action = מה לעשות, payload = הנתונים, שנשלחים כ־JSON. אם יש שגיאה, זורקת אותה.
   async function call(action, payload={}) {
     let response;
     // הדף רץ בתוך WPF או באפליקציה: שולחים הודעה לתוכנה ומחכים לתשובה.
@@ -34,27 +44,28 @@
         else location.href='fmbridge://request?data='+encodeURIComponent(JSON.stringify(message));
       });
     } else {
-      // הדף רץ בדפדפן: פונים ישר לשרת.
+      // הדף רץ בדפדפן: fetch שולחת בקשת POST ישר לשרת.
       const result=await fetch('/api/workspace',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,payloadJson:JSON.stringify(payload)})});
       response=await result.json();
     }
-    // קוד 400 ומעלה הוא שגיאה. ההודעה תוצג למשתמש.
+    // קוד תשובה (status code) של 400 ומעלה הוא שגיאה. ההודעה תוצג למשתמש.
     if(response.status>=400) throw new Error(`${response.status} · ${response.message}`);
     return JSON.parse(response.dataJson||'{}');
   }
   // מציגה הודעה בשורת ההודעות.
   function status(message,error=false){$('status').textContent=message;$('status').className=error?'error':'';}
-  // מפעילה פעולה של כפתור: נועלת אותו, מציגה „טוען…”, ובסוף משחררת אותו. כך אי אפשר ללחוץ פעמיים.
+  // מפעילה פעולה של כפתור בתוך try, catch ו־finally: נועלת אותו, מציגה „טוען…” או
+  // שגיאה, ובסוף משחררת אותו. כך אי אפשר ללחוץ פעמיים.
   async function run(button,work){if(button?.disabled)return; if(button)button.disabled=true; status('טוען…');try{await work();status('');}catch(e){status(e.message,true);}finally{if(button)button.disabled=false;}}
-  // יוצרת אלמנט חדש בדף עם טקסט. textContent מציג טקסט בלבד ולא מריץ HTML.
+  // יוצרת רכיב חדש ב־DOM. textContent מציג את הטקסט כטקסט בלבד ולא מריץ אותו כקוד (הגנה מ־XSS).
   function node(tag,text,className){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(className)n.className=className;return n;}
-  // יוצרת תמונה. מרשה רק תמונות מהאתר של ספק הנתונים.
+  // מאזין לאירוע (event listener): יוצרת תמונה. מרשה רק תמונות מהאתר של ספק הנתונים.
   function image(url,alt=''){const img=node('img');img.alt=alt;if(/^https:\/\/(media\.api-sports\.io|media\.api-football\.com)\//.test(url||'')){img.src=url;img.referrerPolicy='no-referrer';}img.addEventListener('error',()=>{img.hidden=true;});return img;}
-  // יוצרת כפתור ומחברת אליו פעולה.
+  // יוצרת כפתור ומחברת אליו מאזין לאירוע (event listener) של לחיצה.
   function button(text,fn,primary=false){const b=node('button',text,primary?'primary':'');b.type='button';b.addEventListener('click',()=>run(b,fn));return b;}
   // ממלאת רשימה נפתחת (select).
   function options(id,rows,getValue,getLabel,empty){const select=$(id);select.replaceChildren();if(empty!=null)select.add(new Option(empty,''));for(const row of rows)select.add(new Option(getLabel(row),String(getValue(row))));select.disabled=rows.length===0;}
-  // קוראת את הליגות והקבוצות האהובות מהזיכרון של הדפדפן (localStorage).
+  // קוראת את הליגות והקבוצות האהובות מ־localStorage, הזיכרון של הדפדפן.
   function preferences(){try{const p=JSON.parse(localStorage.getItem('fm.football.preferences.v1')||'{}');return {leagues:Array.isArray(p.leagues)?p.leagues:[],teams:Array.isArray(p.teams)?p.teams:[]};}catch{return {leagues:[],teams:[]};}}
   // ההעדפות שנטענו.
   let prefs=preferences();
@@ -64,7 +75,7 @@
   function selected(){return {league:Number($('league').value),season:Number($('season').value),team:Number($('team').value),player:Number($('player').value)};}
   // בודקת שהבחירה לא השתנתה בזמן שחיכינו לשרת.
   function sameSelection(s){const now=selected();return ['league','season','team','player'].every(key=>s[key]===now[key]);}
-  // הניווט: מציגה אזור אחד ומסתירה את השאר.
+  // הניווט: מציגה אזור (section) אחד ומסתירה את השאר. הדף לא נטען מחדש (SPA).
   function show(view){state.view=view;for(const section of document.querySelectorAll('.view'))section.hidden=section.id!==(view==='home'?'home':view+'-view');for(const b of $('navigation').children)b.classList.toggle('active',b.dataset.view===view);$('browser').hidden=false;}
   // בונה את כפתורי התפריט: הבית שלי, שחקנים, משחקים, סקאוט, חדר המאמן ופרופיל.
   function navigation(){const entries=[['home','הבית שלי'],['players','שחקנים'],['matches','משחקים ותוצאות'],['scout','סקאוט AI'],['planner','חדר המאמן'],['profile','הפרופיל שלי']];$('navigation').replaceChildren(...entries.map(([id,title])=>{const b=button(title,async()=>{show(id);if(id==='home')home();});b.dataset.view=id;return b;}));show(state.view);}
@@ -81,7 +92,7 @@
     $('favorites').replaceChildren(...(cards.length?cards:[node('p','עוד אין קבוצות אהובות. בחר ליגה וקבוצה למעלה ולחץ על הלב.','muted')]));
     if(profile){$('display-name').value=profile.displayName;}
   }
-  // שואלת את השרת מי מחובר. 401 אומר שאף אחד לא מחובר.
+  // שואלת את השרת מי מחובר. קוד 401 אומר שאף אחד לא מחובר.
   async function refreshSession(){try{state.session=await call('session');}catch(e){if(!e.message.startsWith('401'))throw e;state.session=null;}home();}
   // מנקה את המשחק שנבחר.
   function clearFixture(){state.match=null;$('match-detail').hidden=true;$('lineups').replaceChildren();$('performance').replaceChildren();$('events').replaceChildren();$('preparation').textContent='';}
@@ -171,7 +182,7 @@
   }
   // הכנה למשחק עם AI. השרת אוסף נתונים ומחזיר ניתוח.
   async function coach(fromPlanner=false){const request=fromPlanner?planData():matchPayload();status('אוסף נתוני משחק קודם ויריבה ומכין ניתוח. הפעולה עשויה להימשך כדקה בהתאם למכסת הספק.');const result=await call('coach.prepare',request);if(state.match?.fixture.id!==request.match)return;$('preparation').textContent=result.answer;show('matches');$('match-detail').hidden=false;$('preparation').scrollIntoView({behavior:'smooth'});}
-  // קיצור שמחבר בין כפתור לבין הפעולה שלו.
+  // מאזין לאירוע (event listener): קיצור שמחבר בין כפתור לבין הפעולה שלו.
   const wire=(id,fn)=>$(id).addEventListener('click',()=>run($(id),fn));
   // מכאן: איזה כפתור מפעיל איזו פעולה.
   wire('account-button',async()=>show('account'));wire('start-browse',async()=>{show('players');await loadTeams();});wire('load-teams',loadTeams);
@@ -192,32 +203,33 @@
     if(!next)throw new Error('אין משחק עתידי נגיש לקבוצה בעונה שנבחרה. אם זו עונת עבר, בחר משחק מהתוצאות לתרגול הכנה. זמינות העונה הנוכחית תלויה במנוי הספק.');
     state.match=next;clearDetail();$('match-detail').hidden=false;scoreboard(next);$('match-detail').scrollIntoView({behavior:'smooth'});
   });
-  // תיבת הסימון וארבעת הכפתורים של פרטי המשחק.
+  // מאזין לאירוע (event listener): תיבת הסימון וארבעת הכפתורים של פרטי המשחק.
   $('only-team').addEventListener('change',renderMatches);wire('show-lineups',lineups);wire('show-events',events);wire('show-performance',performance);wire('prepare',coach);wire('coach-advice',()=>coach(true));
   // „שמור את השם והקבוצה”.
   wire('save-profile',async()=>{await call('profile.save',profilePayload($('display-name').value));await refreshSession();show('home');});
   // „טען תוכנית שמורה” של המאמן.
   wire('open-plan',async()=>{const profile=state.session?.profile;if(!profile)throw new Error('התחבר כמאמן והשלם פרופיל.');$('league').value=profile.league;$('season').value=profile.season;
-    // אין איפוס משחק בזמן טעינת הסגל של הקבוצה לפרופיל.
+    // לא מחליפים את המשחק שנבחר. אם הליגה או העונה לא מתאימות לפרופיל של המאמן, מציגים הודעה.
     if(state.league!==profile.league||state.season!==profile.season)throw new Error('טען את הליגה והעונה של פרופיל המאמן ובחר משחק שלה.');
     $('team').value=profile.team;const squad=await call('squad',{team:profile.team});state.planPlayers=squad[0]?.players||[];const data=await call('plan.load',matchPayload());buildPlan(data.plan);$('plan-note').textContent=data.plan?'התוכנית השמורה נטענה.':'אין תוכנית שמורה. בחר 11 פותחים ומחליפים מהסגל הנוכחי. בתכנון למשחק עבר ייתכנו שינויים בסגל.';show('planner');});
   // „שמור הרכב וספסל”: בודקת 11 פותחים בלי כפילויות ושולחת לשרת. השרת בודק שוב.
   wire('save-plan',async()=>{const p=planData();if(p.starters.length!==11||p.starters.some(x=>!x)||new Set([...p.starters,...p.bench]).size!==p.starters.length+p.bench.length)throw new Error('בחר 11 פותחים וללא שחקנים כפולים.');await call('plan.save',p);$('plan-note').textContent='התוכנית נשמרה בשרת בחשבון שלך.';});
   // „בצע חילוף בתוכנית”: מחליפה בין פותח למחליף. נשמר רק אחרי לחיצה על שמירה.
   wire('swap',async()=>{const out=$('plan-starters').querySelectorAll('select')[Number($('out-player').value)],inside=$('plan-bench').querySelectorAll('select')[Number($('in-player').value)];if(!out?.value||!inside?.value)throw new Error('בחר שחקן יוצא ושחקן מהספסל.');const old=out.value;out.value=inside.value;inside.value=old;paintPlan();$('plan-note').textContent='החילוף בוצע בטופס. לחץ שמור כדי לשמור אותו בשרת.';});
-  // שינוי המערך מצייר את המגרש מחדש.
+  // מאזין לאירוע (event listener): שינוי המערך מצייר את המגרש מחדש.
   $('formation').addEventListener('change',paintPlan);
-  // בחירת שחקן אחר מנקה את הניתוח הקודם.
+  // מאזין לאירוע (event listener): בחירת שחקן אחר מנקה את הניתוח הקודם.
   $('player').addEventListener('change',()=>{$('analysis').textContent='';$('player-facts').replaceChildren();});
-  // שינוי ליגה מנקה הכול, כי צריך לטעון קבוצות מחדש.
+  // מאזין לאירוע (event listener): שינוי ליגה מנקה הכול, כי צריך לטעון קבוצות מחדש.
   $('league').addEventListener('change',()=>{state.revision++;state.players=[];$('team').replaceChildren();$('squad').replaceChildren();$('player').replaceChildren();$('profile-player').replaceChildren();state.matches=[];$('matches').replaceChildren();clearFixture();updateClub();status('טען קבוצות לליגה שנבחרה.');});
-  // גם שינוי עונה.
+  // מאזין לאירוע (event listener): גם שינוי עונה.
   $('season').addEventListener('change',()=>{state.revision++;clearFixture();status('העונה השתנתה. טען קבוצות מחדש.');});
-  // שינוי קבוצה מנקה את השחקנים.
+  // מאזין לאירוע (event listener): שינוי קבוצה מנקה את השחקנים.
   $('team').addEventListener('change',()=>{state.players=[];$('squad').replaceChildren();$('player').replaceChildren();$('profile-player').replaceChildren();$('analysis').textContent='';$('player-facts').replaceChildren();updateClub();renderMatches();});
-  // שליחת טופס הכניסה. אחרי הצלחה מוחקים את הסיסמה מהשדה ועוברים לבית או לפרופיל.
+  // מאזין לאירוע (event listener): שליחת טופס הכניסה (submit). preventDefault עוצר את הטעינה הרגילה של
+  // הדף. אחרי הצלחה מוחקים את הסיסמה מהשדה ועוברים לבית או לפרופיל.
   $('login-form').addEventListener('submit',e=>{e.preventDefault();run(e.submitter,async()=>{await call('login',{username:$('login-user').value.trim(),password:$('login-password').value});$('login-password').value='';await refreshSession();show(state.session.profile?'home':'profile');});});
-  // שליחת טופס ההרשמה: בודקת שהסיסמאות זהות, שולחת לשרת ומחברת את המשתמש.
+  // מאזין לאירוע (event listener): שליחת טופס ההרשמה (submit). בודקת שהסיסמאות זהות, שולחת לשרת ומחברת את המשתמש.
   $('register-form').addEventListener('submit',e=>{e.preventDefault();run(e.submitter,async()=>{if($('register-password').value!==$('register-confirm').value)throw new Error('הסיסמאות אינן תואמות.');const payload={...profilePayload($('register-name').value),player:0,username:$('register-user').value.trim(),password:$('register-password').value,role:$('register-role').value};await call('register',payload);$('register-password').value=$('register-confirm').value='';await refreshSession();show('home');});});
   // התנתקות וחזרה לבית.
   wire('logout',async()=>{await call('logout');state.session=null;home();show('home');});

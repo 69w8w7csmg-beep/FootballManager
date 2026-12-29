@@ -2,6 +2,12 @@
   מה הקובץ עושה: העיצוב של חלון הצ׳אט עם ה־AI.
   התיקייה: Views = המסכים שהמשתמש רואה. לכל מסך יש קובץ xaml לעיצוב וקובץ xaml.cs לקוד.
   זוג קבצים: AiChatWindow.xaml הוא העיצוב, AiChatWindow.xaml.cs הוא הקוד. החלון נפתח מהכפתור „צ׳אט בינה”.
+  מושגים שחובה לדעת בקובץ הזה:
+  - XAML = השפה שבה כותבים את מבנה המסך ב־WPF. כל תג הוא פקד, למשל Button.
+  - פקד (control) = רכיב במסך: Button כפתור, TextBox תיבת טקסט, PasswordBox סיסמה, ComboBox רשימה נפתחת, ListBox רשימה, DataGrid טבלה.
+  - פריסה (layout) = פקדים שמסדרים פקדים אחרים: Grid בשורות ובעמודות, StackPanel אחד אחרי השני, Border מסגרת.
+  - x:Name = השם של הפקד. בעזרתו הקוד ב־C# פונה אל הפקד.
+  - מטפל באירוע (event handler) = הפעולה שרצה כשקורה אירוע. Click מחבר בין לחיצה על כפתור לבין הפעולה.
   סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 -->
 <Window x:Class="FootballManager.WPF.Views.AiChatWindow"
@@ -21,7 +27,7 @@
             <TextBlock Text="שאל על שחקנים ובקש להוסיף שחקן יחיד למועדפים. השיחה נשמרת בשרת בזמן ההפעלה."
                        Foreground="#AFC2D4" TextWrapping="Wrap" Margin="0,5,0,0"/>
         </StackPanel>
-        <!-- הודעות הצ׳אט מוצגות ברשימה נגללת אחת. -->
+        <!-- כל השיחה מוצגת כטקסט אחד שאפשר לגלול. -->
         <Border Grid.Row="1" Background="#152438" CornerRadius="8" Padding="14">
             <!-- אזור גלילה (ScrollViewer) בשם ChatScroll. מאפשר לגלול שיחה ארוכה. -->
             <ScrollViewer x:Name="ChatScroll" VerticalScrollBarVisibility="Auto">
@@ -34,7 +40,7 @@
         <TextBox x:Name="QuestionBox" Grid.Row="2" Height="75" Margin="0,12,0,8"
                  TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
                  Background="#152438" Foreground="#F3F6FA" BorderBrush="#30445C" Padding="10"/>
-        <!-- שליחה ואיפוס נעצרים בזמן בקשה פעילה כדי לשמור על סדר השיחה. -->
+        <!-- בזמן שמחכים לתשובה שני הכפתורים כבויים. -->
         <StackPanel Grid.Row="3" Orientation="Horizontal">
             <!-- כפתור (Button) בשם SendButton. שולח את השאלה לשרת. לחיצה מפעילה את Send_Click. -->
             <Button x:Name="SendButton" Content="שלח שאלה" Click="Send_Click" Padding="22,9"

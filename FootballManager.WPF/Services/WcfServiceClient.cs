@@ -1,13 +1,24 @@
 // מה הקובץ עושה: המקום היחיד ב־WPF שמדבר עם השרת. לכל פעולה בשרת יש כאן פעולה מתאימה.
 // התיקייה: Services = הקוד שמדבר עם השרת.
 // מי משתמש בו: כל החלונות וה־ViewModels. הם לא פונים לשרת בעצמם.
+// מושגים שחובה לדעת בקובץ הזה:
+// - שרת ולקוח (server, client) = הלקוח מציג מסכים ושולח בקשות. השרת בודק, מחשב ושומר.
+// - WCF = טכנולוגיה של Microsoft לבניית שירות, שתוכנות אחרות קוראות לפעולות שלו. כאן משתמשים ב־CoreWCF, שמתאים ל־.NET החדש.
+// - נקודת קצה (Endpoint) = המקום שאליו פונים בשרת. ב־WCF היא מורכבת מכתובת (Address), דרך תקשורת (Binding) וחוזה (Contract).
+// - נציג (proxy) = עצם בלקוח שנראה כמו השרת. קוראים לו כמו למחלקה רגילה, והוא שולח את הבקשה ברשת.
+// - DTO (Data Transfer Object) = מחלקה שרק מעבירה נתונים בין הלקוח לשרת, בלי לוגיקה.
+// - async ו־await = מחכים לפעולה ארוכה, כמו פנייה לשרת, בלי לתקוע את התוכנה. Task הוא הפעולה שמחכים לה.
+// - תהליכון (thread) = מסלול עבודה בתוכנה. אם תופסים את המסלול של המסך, החלון נתקע.
+// - גנריות (generics) = האות T בסוגריים משולשים אומרת שאותו קוד מתאים לכל סוג של נתון.
+// - Delegate = משתנה שמחזיק פעולה, וכך מעבירים פעולה כפרמטר. Func מחזיר ערך, ו־Action לא מחזיר.
+// - חריגה (exception) = שגיאה בזמן ריצה. try מנסה, catch מטפל בשגיאה, finally רץ תמיד.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.ServiceModel;
 using FootballManager.Contracts;
 
 namespace FootballManager.WPF.Services;
 
-/// <summary>הלקוח של שרת ה־WCF. כל פעולה כאן שולחת בקשה לשרת ומחזירה את התשובה.</summary>
+/// <summary>הלקוח של שרת ה־WCF. מסתיר משאר התוכנה איך מדברים עם השרת (הכמסה). כל פעולה כאן שולחת בקשה ומחזירה DTO.</summary>
 public sealed class WcfServiceClient
 {
     /// <summary>שולחת את הפעולות של מסך הכדורגל האמיתי (FootballWorkspaceWindow). action אומר לשרת מה לעשות.</summary>
@@ -15,7 +26,7 @@ public sealed class WcfServiceClient
         InvokeRoleProtectedAsync(service => service.FootballHubAsync(token, request).GetAwaiter().GetResult(),
             message => new FootballHubResponseDto { Status = message.StartsWith("401") ? 401 : 403, Message = message });
 
-    // הכתובת של השרת. localhost אומר שהשרת רץ על אותו מחשב, ו־5152 הוא מספר הפורט.
+    // הכתובת (Address) של נקודת הקצה בשרת. localhost = המחשב הזה, 5152 = מספר הפורט.
     private const string ServiceAddress = "http://localhost:5152/FootballManagerService";
 
     /// <summary>מביאה את רשימת ההעברות. מותר למאמן בלבד.</summary>
@@ -66,8 +77,8 @@ public sealed class WcfServiceClient
 
     /// <summary>מביאה משחקים. אפשר לסנן לפי שם קבוצה ולפי תאריך.</summary>
     /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
-    /// <param name="searchText">שם או חלק משם לחיפוש.</param>
-    /// <param name="matchDate">תאריך לסינון משחקים, או null לכל התאריכים.</param>
+    /// <param name="searchText">שם או חלק משם. ריק = בלי סינון.</param>
+    /// <param name="matchDate">התאריך לסינון, או null לכל התאריכים.</param>
     /// <returns>רשימת המשחקים, או הודעת שגיאה.</returns>
     public Task<MatchesResponseDto> GetMatchesAsync(string sessionToken, string searchText = "", DateTime? matchDate = null) =>
         InvokeRoleProtectedAsync(service => service.GetMatches(sessionToken, searchText, matchDate),
@@ -90,23 +101,23 @@ public sealed class WcfServiceClient
             message => new OperationResultDto { Message = message });
 
     /// <summary>בודקת שהשרת פועל.</summary>
-    /// <returns>שם היישום, מצב המסד והודעת השרת.</returns>
+    /// <returns>שם השרת, האם המסד מוכן והודעה.</returns>
     public Task<ServiceStatusDto> GetServiceStatusAsync() =>
         Task.Run(() => Invoke(service => service.GetServiceStatus()));
 
-    /// <summary>שולחת הרשמה של משתמש חדש. לא צריך להיות מחובר.</summary>
+    /// <summary>הרשמה: שולחת RegisterRequestDto עם פרטי המשתמש החדש. לא צריך להיות מחובר.</summary>
     /// <param name="request">הנתונים שנשלחו בבקשה.</param>
     /// <returns>האם הפעולה הצליחה, והודעה להצגה.</returns>
     public Task<OperationResultDto> RegisterAsync(RegisterRequestDto request) =>
         Task.Run(() => Invoke(service => service.Register(request)));
 
-    /// <summary>שולחת שם משתמש וסיסמה. אם הם נכונים, השרת מחזיר אסימון (token) ותפקיד.</summary>
+    /// <summary>התחברות (אימות): שולחת שם משתמש וסיסמה. אם הם נכונים, השרת מחזיר אסימון (token) ותפקיד (role).</summary>
     /// <param name="request">הנתונים שנשלחו בבקשה.</param>
     /// <returns>אם הצליח: אסימון, שם ותפקיד. אם לא: הודעת שגיאה.</returns>
     public Task<LoginResponseDto> LoginAsync(LoginRequestDto request) =>
         Task.Run(() => Invoke(service => service.Login(request)));
 
-    /// <summary>אומרת לשרת לבטל את האסימון.</summary>
+    /// <summary>התנתקות: מבקשת מהשרת לבטל את האסימון.</summary>
     /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
     /// <returns>האם הפעולה הצליחה, והודעה להצגה.</returns>
     public Task<OperationResultDto> LogoutAsync(string sessionToken) =>
@@ -156,10 +167,10 @@ public sealed class WcfServiceClient
             message => new OperationResultDto { Message = message });
 
     /// <summary>מביאה שחקנים. אפשר לסנן לפי שם, עמדה וטווח דירוג. פתוח גם לאורח.</summary>
-    /// <param name="searchText">שם או חלק משם לחיפוש.</param>
-    /// <param name="position">עמדה לסינון, או מחרוזת ריקה לכל העמדות.</param>
-    /// <param name="minimumRating">הדירוג הנמוך ביותר במסנן.</param>
-    /// <param name="maximumRating">הדירוג הגבוה ביותר במסנן.</param>
+    /// <param name="searchText">שם או חלק משם. ריק = בלי סינון.</param>
+    /// <param name="position">העמדה באנגלית. ריק = כל העמדות.</param>
+    /// <param name="minimumRating">הדירוג הנמוך ביותר.</param>
+    /// <param name="maximumRating">הדירוג הגבוה ביותר.</param>
     /// <returns>רשימת השחקנים, או הודעת שגיאה.</returns>
     public Task<PlayersResponseDto> GetPlayersAsync(
         string searchText = "",
@@ -264,11 +275,11 @@ public sealed class WcfServiceClient
         InvokeRoleProtectedAsync(service => service.RemovePlayerFromTeam(sessionToken, teamId, playerId),
             message => new OperationResultDto { Message = message });
 
-    /// <summary>פעולת עזר לכל הפעולות שדורשות הרשאה. אם השרת עונה 401 או 403, היא מחזירה הודעה ברורה במקום לקרוס.
-    /// Func הוא Delegate: פעולה שמעבירים כפרמטר לפעולה אחרת.</summary>
+    /// <summary>פעולת עזר לכל הפעולות שדורשות הרשאה (authorization). אם השרת ענה 401 או 403, היא מחזירה הודעה ברורה במקום חריגה.
+    /// T היא גנריות: אותה פעולה מתאימה לכל סוג תשובה. Func הוא Delegate: הפעולה שצריך להריץ מגיעה כפרמטר.</summary>
     private static Task<T> InvokeRoleProtectedAsync<T>(Func<IFootballManagerService, T> operation, Func<string, T> denied)
     {
-        // Task.Run עובד ברקע, כדי שהחלון לא ייתקע בזמן ההמתנה לשרת.
+        // Task.Run מעביר את העבודה לתהליכון (thread) אחר, כדי שהמסך לא ייתקע בזמן ההמתנה לשרת.
         return Task.Run(() =>
         {
             var http = new ServiceHttpStatus();
@@ -276,12 +287,12 @@ public sealed class WcfServiceClient
             {
                 return Invoke(operation, http);
             }
-            // 401: המשתמש לא מחובר או שהאסימון כבר לא בתוקף.
+            // 401 Unauthorized: המשתמש לא מחובר, או שהאסימון כבר לא בתוקף.
             catch (System.ServiceModel.Security.MessageSecurityException) when (http.Status == System.Net.HttpStatusCode.Unauthorized)
             {
                 return denied("401 Unauthorized · נדרשת התחברות פעילה.");
             }
-            // 403: המשתמש מחובר, אבל התפקיד שלו לא מרשה את הפעולה.
+            // 403 Forbidden: המשתמש מחובר, אבל התפקיד שלו לא מרשה את הפעולה.
             catch (System.ServiceModel.Security.MessageSecurityException) when (http.Status == System.Net.HttpStatusCode.Forbidden)
             {
                 return denied("403 Forbidden · לַחשבון זה אין הרשאה לבצע את הפעולה.");
@@ -289,16 +300,16 @@ public sealed class WcfServiceClient
         });
     }
 
-    /// <summary>פותחת חיבור לשרת, מבצעת פעולה אחת וסוגרת את החיבור.</summary>
+    /// <summary>פותחת ערוץ (channel) לשרת, מבצעת קריאה אחת וסוגרת אותו. גנרית: מתאימה לכל סוג תשובה.</summary>
     private static T Invoke<T>(Func<IFootballManagerService, T> operation, ServiceHttpStatus? http = null)
     {
-        // BasicHttpBinding הוא חיבור SOAP רגיל. מגבילים את גודל התשובה ל־16MB ואת ההמתנה לשתי דקות.
+        // Binding קובע איך מדברים עם השרת. BasicHttpBinding הוא SOAP מעל HTTP. התשובה מוגבלת ל־16MB, וההמתנה לשתי דקות.
         var binding = new BasicHttpBinding(BasicHttpSecurityMode.None)
         {
             MaxReceivedMessageSize = 16 * 1024 * 1024, SendTimeout = TimeSpan.FromMinutes(2), ReceiveTimeout = TimeSpan.FromMinutes(2)
         };
         var address = new EndpointAddress(ServiceAddress);
-        // ChannelFactory יוצר אובייקט שנראה כמו מחלקה רגילה, אבל כל קריאה אליו נשלחת לשרת.
+        // ChannelFactory יוצר נציג (proxy) של השרת: עצם שמממש את הממשק, אבל כל קריאה אליו נשלחת ברשת.
         var factory = new ChannelFactory<IFootballManagerService>(binding, address);
         if (http is not null)
         {
@@ -316,7 +327,7 @@ public sealed class WcfServiceClient
         }
         catch
         {
-            // אם הייתה שגיאה, סוגרים את החיבור בכוח ומעבירים את השגיאה הלאה.
+            // הייתה חריגה: סוגרים את הערוץ בכוח (Abort) וזורקים אותה הלאה (throw), כדי שהמסך יציג הודעה.
             communication.Abort();
             factory.Abort();
             throw;

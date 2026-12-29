@@ -3,6 +3,14 @@
 // מי משתמש בו: FootballWorkspacePage, דרך הכפתור „ניהול ויכולות קודמות”.
 // החלק השני נמצא ב־MainPage.Content.cs. שני הקבצים הם אותה מחלקה (partial).
 // הניווט: יש מסך אחד. בכל מעבר מנקים אותו ובונים את הפקדים מחדש.
+// מושגים שחובה לדעת בקובץ הזה:
+// - ContentPage = מסך אחד באפליקציה.
+// - פקדים ב־MAUI = Button כפתור, Entry תיבת הקלדה, Picker רשימת בחירה, Label טקסט, DatePicker תאריך.
+// - מחלקה חלקית (partial) = מחלקה אחת שמחולקת לכמה קבצים. בזמן הבנייה הם מתחברים למחלקה אחת.
+// - async ו־await = מחכים לפעולה ארוכה, כמו פנייה לשרת, בלי לתקוע את התוכנה. Task הוא הפעולה שמחכים לה.
+// - Delegate = משתנה שמחזיק פעולה, וכך מעבירים פעולה כפרמטר. Func מחזיר ערך, ו־Action לא מחזיר.
+// - ביטוי למבדה (lambda) = פעולה קצרה בלי שם, שכותבים עם חץ. לפני החץ הפרמטרים, ואחריו מה עושים.
+// - בדיקת תקינות (validation) = בודקים שהקלט הגיוני לפני שמשתמשים בו. בלקוח זה לנוחות, ובשרת זה לאבטחה.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Net;
 using System.Runtime.Serialization;
@@ -12,7 +20,7 @@ using FootballManager.Contracts;
 
 namespace FootballManager.AndroidClient.Views;
 
-/// <summary>המסך עצמו. הפקדים נוצרים בקוד C#, בלי XAML.</summary>
+/// <summary>מחלקה חלקית (partial): המסך עצמו. יורש מ־ContentPage. הפקדים נוצרים בקוד C#, בלי XAML.</summary>
 public sealed partial class MainPage : ContentPage
 {
     // צבע הרקע.
@@ -40,8 +48,8 @@ public sealed partial class MainPage : ContentPage
     // האם מחכים עכשיו לשרת. מונע לחיצה כפולה.
     private bool _busy;
 
-    /// <summary>מגדיר כיוון מימין לשמאל ומציג את התפריט.</summary>
-    /// <param name="service">מתאם חוזה WCF של Android.</param>
+    /// <summary>פעולה בונה (constructor): מגדירה כיוון מימין לשמאל ומציגה את התפריט. מקבלת את החיבור לשרת (הזרקת תלויות).</summary>
+    /// <param name="service">החיבור לשרת.</param>
     public MainPage(WcfClient service)
     {
         _service = service;
@@ -52,8 +60,8 @@ public sealed partial class MainPage : ContentPage
     }
 
     /// <summary>מתחילה מסך חדש: מנקה, ומציגה לוגו, שם משתמש, כפתור חזרה וכותרת.</summary>
-    /// <param name="title">טקסט הכותרת או הכפתור.</param>
-    /// <param name="showBack">האם להציג כפתור חזרה לתפריט הראשי.</param>
+    /// <param name="title">הטקסט שמוצג.</param>
+    /// <param name="showBack">האם להציג כפתור חזרה לתפריט.</param>
     private void StartScreen(string title, bool showBack = true)
     {
         _screen.Children.Clear();
@@ -93,7 +101,7 @@ public sealed partial class MainPage : ContentPage
     }
 
     /// <summary>טופס כניסה או הרשמה. registering אומר איזה מהם.</summary>
-    /// <param name="registering">האם המסך מציג הרשמה במקום כניסה.</param>
+    /// <param name="registering">true = טופס הרשמה. false = טופס כניסה.</param>
     private void ShowAccount(bool registering)
     {
         StartScreen(registering ? "הרשמה כשחקן" : "כניסה לחשבון");
@@ -122,8 +130,8 @@ public sealed partial class MainPage : ContentPage
     }
 
     /// <summary>התחברות: שולחת שם וסיסמה, שומרת אסימון ותפקיד ומציגה את התפריט.</summary>
-    /// <param name="username">שם החשבון מהטופס.</param>
-    /// <param name="password">הסיסמה שהוקלדה בטופס.</param>
+    /// <param name="username">שם המשתמש שהוקלד.</param>
+    /// <param name="password">הסיסמה שהוקלדה.</param>
     private async Task LoginAsync(string username, string password)
     {
         var result = await _service.CallAsync<LoginResponseDto>("Login",
@@ -139,8 +147,8 @@ public sealed partial class MainPage : ContentPage
     }
 
     /// <summary>הרשמה כשחקן. אחרי הצלחה עוברת לטופס הכניסה.</summary>
-    /// <param name="username">שם החשבון מהטופס.</param>
-    /// <param name="password">הסיסמה שהוקלדה בטופס.</param>
+    /// <param name="username">שם המשתמש שהוקלד.</param>
+    /// <param name="password">הסיסמה שהוקלדה.</param>
     private async Task RegisterAsync(string username, string password)
     {
         var result = await _service.CallAsync<OperationResultDto>("Register",
@@ -162,8 +170,8 @@ public sealed partial class MainPage : ContentPage
         }
     }
 
-    /// <summary>מפעילה כל פעולה שפונה לשרת: מונעת לחיצה כפולה והופכת שגיאות להודעה בעברית. action הוא Delegate.</summary>
-    /// <param name="action">הפעולה שמפעילים כשהמשתמש לוחץ.</param>
+    /// <summary>מפעילה כל פעולה שפונה לשרת, בתוך try ו־catch: מונעת לחיצה כפולה והופכת חריגות להודעה בעברית. action הוא Delegate.</summary>
+    /// <param name="action">Delegate: הפעולה שתרוץ.</param>
     private async Task RunAsync(Func<Task> action)
     {
         if (_busy) return;
@@ -171,7 +179,7 @@ public sealed partial class MainPage : ContentPage
         try { await action(); }
         catch (WcfRequestException error)
         {
-            // Status הוא מתשובת HTTP של WCF. התפריט המקומי משמש להצגת מסכים בלבד.
+            // Status הוא קוד התשובה (status code) של השרת. לפיו בוחרים איזו הודעה להציג.
             SetNotice(error.Status switch
             {
                 HttpStatusCode.Unauthorized => "401 Unauthorized · יש להתחבר לחשבון.",
@@ -187,8 +195,8 @@ public sealed partial class MainPage : ContentPage
     }
 
     /// <summary>מציגה הודעה. שגיאה מוצגת בצבע אחר.</summary>
-    /// <param name="message">ההודעה שמוצגת למשתמש.</param>
-    /// <param name="error">האם להדגיש את ההודעה כשגיאה.</param>
+    /// <param name="message">ההודעה שמוצגת.</param>
+    /// <param name="error">האם זו הודעת שגיאה.</param>
     private void SetNotice(string message, bool error = false)
     {
         _notice.Text = message;
@@ -196,9 +204,9 @@ public sealed partial class MainPage : ContentPage
     }
 
     /// <summary>יוצרת כפתור לפעולה רגילה (Action).</summary>
-    /// <param name="title">טקסט הכותרת או הכפתור.</param>
-    /// <param name="action">הפעולה שמפעילים כשהמשתמש לוחץ.</param>
-    /// <param name="primary">האם להשתמש בצבע של כפתור הפעולה העיקרית.</param>
+    /// <param name="title">הטקסט שמוצג.</param>
+    /// <param name="action">Delegate: הפעולה שתרוץ.</param>
+    /// <param name="primary">האם זה כפתור ראשי (צהוב).</param>
     private Button Button(string title, Action action, bool primary = false)
     {
         var button = StyledButton(title, primary);
@@ -207,9 +215,9 @@ public sealed partial class MainPage : ContentPage
     }
 
     /// <summary>יוצרת כפתור לפעולה שפונה לשרת (Func שמחזיר Task).</summary>
-    /// <param name="title">טקסט הכותרת או הכפתור.</param>
-    /// <param name="action">הפעולה שמפעילים כשהמשתמש לוחץ.</param>
-    /// <param name="primary">האם להשתמש בצבע של כפתור הפעולה העיקרית.</param>
+    /// <param name="title">הטקסט שמוצג.</param>
+    /// <param name="action">Delegate: הפעולה שתרוץ.</param>
+    /// <param name="primary">האם זה כפתור ראשי (צהוב).</param>
     private Button AsyncButton(string title, Func<Task> action, bool primary = false)
     {
         var button = StyledButton(title, primary);
@@ -218,8 +226,8 @@ public sealed partial class MainPage : ContentPage
     }
 
     /// <summary>העיצוב המשותף של כל הכפתורים.</summary>
-    /// <param name="title">טקסט הכותרת או הכפתור.</param>
-    /// <param name="primary">האם להשתמש בצבע של כפתור הפעולה העיקרית.</param>
+    /// <param name="title">הטקסט שמוצג.</param>
+    /// <param name="primary">האם זה כפתור ראשי (צהוב).</param>
     private static Button StyledButton(string title, bool primary) => new()
     {
         Text = title, BackgroundColor = primary ? Amber : Panel, TextColor = primary ? Ink : Light,
@@ -227,10 +235,10 @@ public sealed partial class MainPage : ContentPage
     };
 
     /// <summary>יוצרת כיתוב ותיבת הקלדה (Entry). secret מסתיר את הטקסט, כמו בסיסמה.</summary>
-    /// <param name="label">שם השדה שמוצג ליד הפקד.</param>
-    /// <param name="value">הערך הראשוני לתצוגה.</param>
-    /// <param name="number">האם לפתוח מקלדת מספרית.</param>
-    /// <param name="secret">האם להסתיר את התווים בזמן ההקלדה.</param>
+    /// <param name="label">הכיתוב שמעל השדה.</param>
+    /// <param name="value">הערך ההתחלתי בשדה.</param>
+    /// <param name="number">האם לפתוח מקלדת של מספרים.</param>
+    /// <param name="secret">האם להסתיר את הטקסט, כמו בסיסמה.</param>
     private Entry Field(string label, string? value = null, bool number = false, bool secret = false)
     {
         _screen.Children.Add(Text(label, 14));
@@ -242,9 +250,9 @@ public sealed partial class MainPage : ContentPage
     }
 
     /// <summary>יוצרת רשימת בחירה (Picker).</summary>
-    /// <param name="label">שם השדה שמוצג ליד הפקד.</param>
-    /// <param name="rows">רשימת הערכים בתפריט הבחירה.</param>
-    /// <param name="selected">אינדקס הבחירה הראשונית, או ‎-1 בלי בחירה.</param>
+    /// <param name="label">הכיתוב שמעל השדה.</param>
+    /// <param name="rows">הערכים ברשימה.</param>
+    /// <param name="selected">איזה ערך מסומן בהתחלה. מינוס 1 אומר שאף אחד לא מסומן.</param>
     private Picker Choice<T>(string label, IList<T> rows, int selected = -1)
     {
         _screen.Children.Add(Text(label, 14));
@@ -256,17 +264,17 @@ public sealed partial class MainPage : ContentPage
 
     /// <summary>יוצרת טקסט להצגה (Label).</summary>
     /// <param name="size">גודל הגופן.</param>
-    /// <param name="color">צבע מותאם, או null לשימוש בצבע הרגיל.</param>
+    /// <param name="color">הצבע, או null לצבע הרגיל.</param>
     private static Label Text(string text, double size, Color? color = null) =>
         new() { Text = text, FontSize = size, TextColor = color ?? Light, LineBreakMode = LineBreakMode.WordWrap };
 
-    /// <summary>אותם חוקים כמו בשרת: 3 עד 30 תווים באנגלית, ספרות וקו תחתון.</summary>
-    /// <param name="name">שם המשתמש מהטופס.</param>
+    /// <summary>בדיקת תקינות (validation), אותם חוקים כמו בשרת: 3 עד 30 תווים באנגלית, ספרות וקו תחתון.</summary>
+    /// <param name="name">שם המשתמש שהוקלד.</param>
     private static bool ValidUsername(string name) =>
         name.Length is >= 3 and <= 30 && name.All(c => char.IsAsciiLetterOrDigit(c) || c == '_');
 
     /// <summary>שם התפקיד בעברית.</summary>
-    /// <param name="role">שם התפקיד שהשרת החזיר.</param>
+    /// <param name="role">התפקיד באנגלית, כמו שהשרת החזיר.</param>
     private static string RoleLabel(string role) => role switch
     {
         "Player" => "שחקן", "Manager" => "מאמן", "Admin" => "אדמין", _ => "אורח"

@@ -1,6 +1,12 @@
 // מה הקובץ עושה: החלק של השרת שמנתח שחקן מהמסד בעזרת AI. רק שחקן יכול להשתמש בו.
 // התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
 // מי משתמש בו: AiScoutViewModel ב־WPF.
+// מושגים שחובה לדעת בקובץ הזה:
+// - מחלקה חלקית (partial) = מחלקה אחת שמחולקת לכמה קבצים. בזמן הבנייה הם מתחברים למחלקה אחת.
+// - אימות והרשאה (authentication, authorization) = אימות: מי אתה. הרשאה: מה מותר לך לעשות.
+// - פולימורפיזם (polymorphism) = קוראים לאותה פעולה, וכל מחלקה יורשת מבצעת אותה בדרך שלה.
+// - async ו־await = מחכים לפעולה ארוכה, כמו פנייה לשרת, בלי לתקוע את התוכנה. Task הוא הפעולה שמחכים לה.
+// - חריגה (exception) = שגיאה בזמן ריצה. try מנסה, catch מטפל בשגיאה, finally רץ תמיד.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Data.OleDb;
 using System.Net;
@@ -10,16 +16,16 @@ using FootballManager.Contracts;
 
 namespace FootballManager.WCF.Services;
 
-/// <summary>המשך של מחלקת השרת. partial = אותה מחלקה בכמה קבצים.</summary>
+/// <summary>מחלקה חלקית (partial): ההמשך של FootballManagerService: ניתוח שחקן בעזרת AI.</summary>
 public sealed partial class FootballManagerService
 {
-    // הספק שמנתח. הטיפוס הוא המחלקה המופשטת, ובפועל זה Gemini.
+    // הספק שמנתח. הטיפוס הוא המחלקה המופשטת, ובפועל יש כאן עצם של Gemini (פולימורפיזם).
     private readonly PlayerAnalysisProvider _playerAnalysis;
 
     /// <summary>בודקת הרשאה, מביאה את השחקן מהמסד, שולחת אותו ל־AI ומחזירה את הניתוח.</summary>
     /// <param name="sessionToken">האסימון של המשתמש המחובר.</param>
     /// <param name="playerId">מספר השחקן.</param>
-    /// <returns>תשובת ניתוח או הודעת כשל ידידותית.</returns>
+    /// <returns>הניתוח, או הודעת שגיאה.</returns>
     public async Task<PlayerAnalysisResponseDto> AnalyzePlayerAsync(string sessionToken, int playerId)
     {
         var denial = AiScoutAccessError(sessionToken);
@@ -41,7 +47,7 @@ public sealed partial class FootballManagerService
                 return new PlayerAnalysisResponseDto { Message = "השחקן שנבחר לא נמצא." };
             }
 
-            // הספק מקבל DTO ציבורי בלבד, ולא מקבל גישה ישירה למסד או לפרטי חשבון.
+            // הספק מקבל רק PlayerDto. אין לו גישה למסד או לפרטי המשתמש.
             var analysis = await _playerAnalysis.AnalyzePlayerAsync(player);
             return new PlayerAnalysisResponseDto
             {
@@ -70,9 +76,9 @@ public sealed partial class FootballManagerService
         }
     }
 
-    /// <summary>בודקת הרשאה. לא מחובר = 401, מחובר שאינו שחקן = 403, שחקן = null (מותר).</summary>
+    /// <summary>בדיקת הרשאה (authorization). לא מחובר = 401, מחובר שאינו שחקן = 403, שחקן = null (מותר).</summary>
     /// <param name="token">האסימון של המשתמש המחובר.</param>
-    /// <returns>הודעת דחייה אם המשתמש אינו מורשה, או null אם הוא Player פעיל.</returns>
+    /// <returns>הודעת שגיאה, או null אם מותר.</returns>
     private string? AiScoutAccessError(string token)
     {
         HttpStatusCode status;

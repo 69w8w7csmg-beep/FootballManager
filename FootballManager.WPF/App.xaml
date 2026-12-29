@@ -2,9 +2,13 @@
   מה הקובץ עושה: נקודת הפתיחה של תוכנת ה־WPF. מגדיר איזו פעולה רצה כשהתוכנה נפתחת.
   התיקייה: FootballManager.WPF = תוכנת הלקוח למחשב.
   זוג קבצים: App.xaml הוא ההגדרות, App.xaml.cs הוא הקוד.
+  מושגים שחובה לדעת בקובץ הזה:
+  - XAML = השפה שבה כותבים את מבנה המסך ב־WPF. כל תג הוא פקד, למשל Button.
+  - אירוע (event) = הודעה שמשהו קרה, למשל לחיצה. מי שנרשם לאירוע מקבל קריאה כשהוא קורה.
+  - מטפל באירוע (event handler) = הפעולה שרצה כשקורה אירוע. Click מחבר בין לחיצה על כפתור לבין הפעולה.
   סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 -->
-<!-- Startup אומר ל־WPF להפעיל את OpenWorkspace שב־App.xaml.cs. שם נפתח החלון הראשון. -->
+<!-- Startup הוא אירוע שקורה פעם אחת, כשהתוכנה נפתחת. הוא מפעיל את OpenWorkspace שב־App.xaml.cs, ושם נוצר החלון הראשון. -->
 <Application x:Class="FootballManager.WPF.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"

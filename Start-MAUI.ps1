@@ -1,6 +1,11 @@
 # מה הקובץ עושה: בונה את אפליקציית הטלפון ומתקין אותה במכשיר Android מחובר או באמולטור.
 # התיקייה: התיקייה הראשית = קבצים שמפעילים את המערכת.
 # השרת צריך לפעול על המחשב לפני כן.
+# מושגים שחובה לדעת בקובץ הזה:
+# - סקריפט (script) = קובץ של פקודות שרצות אחת אחרי השנייה. כאן הוא כתוב ב־PowerShell.
+# - adb = הכלי של Android שמחבר בין המחשב לטלפון.
+# - APK = קובץ ההתקנה של אפליקציית Android.
+# - Build ו־Run = Build הופך את הקוד לתוכנה ומוצא שגיאות. Run מפעיל אותה.
 # סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 $ErrorActionPreference='Stop'
 $project=Join-Path $PSScriptRoot 'FootballManager.Android/FootballManager.Android.csproj'

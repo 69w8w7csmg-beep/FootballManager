@@ -1,7 +1,11 @@
 // מה הקובץ עושה: הבקשה והתשובה של מסך הכדורגל האמיתי.
 // התיקייה: FootballManager.Contracts = מבני הנתונים שעוברים בין הלקוח לשרת (DTO).
 // מי משתמש בו: FootballWorkspaceWindow, האתר והאפליקציה, ו־FootballManagerService.FootballHub.cs בשרת.
-// DataContract = מותר לשלוח את המחלקה דרך WCF. DataMember = השדה נשלח. Order = הסדר בהודעה.
+// מושגים שחובה לדעת בקובץ הזה:
+// - DTO (Data Transfer Object) = מחלקה שרק מעבירה נתונים בין הלקוח לשרת, בלי לוגיקה.
+// - DataContract ו־DataMember = מסמנים איזו מחלקה ואילו מאפיינים מותר לשלוח ברשת. Order קובע את הסדר בהודעה.
+// - JSON = טקסט שמתאר נתונים בזוגות של שם וערך.
+// - קוד תשובה (status code) = מספר שאומר מה קרה לבקשה: 200 הצליחה, 400 לא תקינה, 401 לא מחובר, 403 אין הרשאה.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Runtime.Serialization;
 

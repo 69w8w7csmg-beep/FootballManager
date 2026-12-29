@@ -2,12 +2,18 @@
 // התיקייה: Web = הכתובות שהאתר פונה אליהן (HTTP).
 // מי משתמש בו: football.js ו־player-performance.js, בעמוד football.html.
 // הדפדפן פונה לשרת שלנו, והשרת פונה ל־API-Football. כך המפתח נשאר בשרת.
+// מושגים שחובה לדעת בקובץ הזה:
+// - HTTP = הדרך שבה לקוח שולח בקשה (request) והשרת מחזיר תשובה (response). GET קורא, POST שולח, PUT שומר, DELETE מוחק.
+// - נקודת קצה (Endpoint) = כתובת בשרת שמבצעת פעולה אחת, למשל הכתובת של רשימת השחקנים.
+// - JSON = טקסט שמתאר נתונים בזוגות של שם וערך.
+// - מפתח API ומשתנה סביבה = המפתח מזהה אותנו אצל שירות חיצוני. הוא נשמר בהגדרות Windows (environment variable) ולא בקוד.
+// - בדיקת תקינות (validation) = בודקים שהקלט הגיוני לפני שמשתמשים בו. בלקוח זה לנוחות, ובשרת זה לאבטחה.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using FootballManager.WCF.Services;
 
 namespace FootballManager.WCF.Web;
 
-/// <summary>מחברת בין כתובות HTTP לבין FootballFeed.</summary>
+/// <summary>מחלקה סטטית (static): נקודות הקצה (Endpoints) של נתוני הכדורגל האמיתיים. מחברת בין כתובות HTTP לבין FootballFeed.</summary>
 public static class FootballFeedEndpoints
 {
     // הליגות שמוצגות באתר. המספר הוא המספר של הליגה אצל API-Football.
@@ -65,7 +71,7 @@ public static class FootballFeedEndpoints
         app.MapLineupPlans();
     }
 
-    /// <summary>בודקת שהליגה מוכרת ושהעונה הגיונית.</summary>
+    /// <summary>בדיקת תקינות (validation): הליגה מוכרת והעונה הגיונית.</summary>
     private static bool ValidSeason(int league, int season) =>
         Leagues.ContainsKey(league) && season >= 2000 && season <= DateTime.UtcNow.Year;
 

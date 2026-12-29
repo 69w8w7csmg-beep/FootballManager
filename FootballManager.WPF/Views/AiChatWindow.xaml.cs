@@ -1,6 +1,12 @@
 // מה הקובץ עושה: הקוד של חלון הצ׳אט: מה קורה כשלוחצים על הכפתורים.
 // התיקייה: Views = המסכים שהמשתמש רואה. לכל מסך יש קובץ xaml לעיצוב וקובץ xaml.cs לקוד.
 // זוג קבצים: AiChatWindow.xaml הוא העיצוב, הקובץ הזה הוא הקוד.
+// מושגים שחובה לדעת בקובץ הזה:
+// - Code-behind = הקובץ xaml.cs. בו נמצא הקוד שרץ כשהמשתמש לוחץ או מקליד.
+// - מטפל באירוע (event handler) = הפעולה שרצה כשקורה אירוע. Click מחבר בין לחיצה על כפתור לבין הפעולה.
+// - ירושה (inheritance) = מחלקה מקבלת את מה שיש במחלקה אחרת ומוסיפה עליו. בקוד: נקודתיים אחרי שם המחלקה.
+// - async ו־await = מחכים לפעולה ארוכה, כמו פנייה לשרת, בלי לתקוע את התוכנה. Task הוא הפעולה שמחכים לה.
+// - בדיקת תקינות (validation) = בודקים שהקלט הגיוני לפני שמשתמשים בו. בלקוח זה לנוחות, ובשרת זה לאבטחה.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Windows;
 using FootballManager.Contracts;
@@ -9,7 +15,7 @@ using FootballManager.WPF.ViewModels;
 
 namespace FootballManager.WPF.Views;
 
-/// <summary>חלון הצ׳אט. נפתח מהכפתור „צ׳אט בינה” שב־MainWindow.</summary>
+/// <summary>מחלקה חלקית (partial): חלון הצ׳אט. יורש מ־Window. נפתח מהכפתור „צ׳אט בינה” שב־MainWindow.</summary>
 public partial class AiChatWindow : Window
 {
     // החיבור לשרת.
@@ -17,7 +23,7 @@ public partial class AiChatWindow : Window
     // פרטי המשתמש המחובר.
     private readonly AccountSessionViewModel _session;
 
-    /// <summary>פותח את החלון. InitializeComponent טוען את העיצוב מקובץ ה־xaml.</summary>
+    /// <summary>פעולה בונה (constructor): פותחת את החלון. InitializeComponent קורא את קובץ ה־XAML ויוצר את הפקדים.</summary>
     /// <param name="service">החיבור לשרת.</param>
     /// <param name="session">פרטי המשתמש המחובר.</param>
     public AiChatWindow(WcfServiceClient service, AccountSessionViewModel session)
@@ -27,7 +33,8 @@ public partial class AiChatWindow : Window
         _session = session;
     }
 
-    /// <summary>לחיצה על „שלח שאלה”. בודקת שהשאלה באורך 3 עד 1000 תווים, שולחת לשרת ומוסיפה את התשובה לשיחה.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „שלח שאלה”. בדיקת תקינות (3 עד 1000 תווים), שליחה
+    /// לשרת, והוספת התשובה לשיחה. await מחכה בלי לתקוע את החלון.</summary>
     private async void Send_Click(object sender, RoutedEventArgs e)
     {
         var question = QuestionBox.Text.Trim();
@@ -63,7 +70,7 @@ public partial class AiChatWindow : Window
         finally { SendButton.IsEnabled = true; ResetButton.IsEnabled = true; }
     }
 
-    /// <summary>לחיצה על „אפס שיחה”. השרת מוחק את היסטוריית השיחה והמסך מתנקה.</summary>
+    /// <summary>מטפל באירוע (event handler): לחיצה על „אפס שיחה”. השרת מוחק את היסטוריית השיחה והמסך מתנקה.</summary>
     private async void Reset_Click(object sender, RoutedEventArgs e)
     {
         SendButton.IsEnabled = false;

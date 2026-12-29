@@ -6,6 +6,13 @@
   הניווט: כל section עם class="view" הוא מסך. data-view על כפתור אומר איזה מסך להציג.
   הנתונים כאן מגיעים ממסד Access, דרך השרת.
   הדף הראשון של האתר הוא workspace.html. לדף הזה נכנסים דרך הכתובת /index.html.
+  מושגים שחובה לדעת בקובץ הזה:
+  - HTML, CSS ו־JavaScript = HTML הוא המבנה, CSS הוא העיצוב, JavaScript הוא הפעולות.
+  - תג ומאפיין (tag, attribute) = תג הוא רכיב בדף, למשל button. מאפיין נותן לו פרטים, למשל id או type.
+  - id ו־class = id הוא שם של רכיב אחד, ובעזרתו JavaScript מוצא אותו. class הוא שם משותף לכמה רכיבים, בעיקר לעיצוב.
+  - header, nav, main, section, footer = תגים שמחלקים את הדף לאזורים: כותרת, תפריט, תוכן, חלק וסיום.
+  - טופס ופקדים (form) = form הוא קבוצת שדות ששולחים יחד. input תיבת הקלדה, select רשימה נפתחת, label כיתוב, button כפתור.
+  - SPA (Single Page Application) = דף אחד שמחליף תוכן, בלי לעבור לדף אחר.
   סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 -->
 <html lang="he" dir="rtl">
@@ -14,14 +21,14 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#07111f">
   <title>FootballManager | הבית של המועדון</title>
-  <!-- חיבור לקובץ העיצוב. -->
+  <!-- חיבור לקובץ העיצוב (CSS). -->
   <link rel="stylesheet" href="/site.css">
 </head>
 <body>
   <!-- הסרגל העליון, מוצג בכל המסכים. -->
   <header class="topbar">
     <a class="brand" href="#home" aria-label="FootballManager - דף הבית"><span class="brand-mark">FM</span><span>Football<span class="brand-light">Manager</span></span></a>
-    <!-- התפריט: ארבעה כפתורי ניווט (nav-link). לחיצה מפעילה את showView שב־site.js. -->
+    <!-- התפריט (nav): ארבעה כפתורי ניווט. לחיצה מפעילה את showView שב־site.js, שמחליפה מסך בלי לטעון דף חדש (SPA). -->
     <nav class="main-nav" aria-label="ניווט ראשי">
       <button data-view="home" class="nav-link active">בית</button>
       <button data-view="players" class="nav-link">שחקנים</button>
@@ -102,7 +109,7 @@
   </main>
   <!-- תחתית הדף. service-status אומר אם השרת והמסד מחוברים. -->
   <footer><a class="brand" href="#home"><span class="brand-mark">FM</span><span>Football<span class="brand-light">Manager</span></span></a><span>פרויקט לימודי · WPF + WCF + Access</span><button data-view="architecture" class="text-button">מבנה המערכת</button><span id="service-status" class="service-status"><i class="live-dot"></i> בודק שירות…</span></footer>
-  <!-- חיבור לקובץ הפעולות. -->
+  <!-- חיבור לקובץ הפעולות (JavaScript). defer = הקוד רץ אחרי שהדף נטען. -->
   <script src="/site.js" defer></script>
 </body>
 </html>

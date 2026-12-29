@@ -2,6 +2,12 @@
 // התיקייה: Views = המסכים של האפליקציה.
 // מי משתמש בו: App.cs. ב־WPF יש מסך דומה: FootballWorkspaceWindow.
 // המסך כתוב כולו ב־C#, בלי קובץ XAML.
+// מושגים שחובה לדעת בקובץ הזה:
+// - ContentPage = מסך אחד באפליקציה.
+// - WebView = פקד שמציג דף אינטרנט בתוך תוכנה.
+// - גשר (bridge) = העברת הודעות בין דף האינטרנט לבין התוכנה שמציגה אותו.
+// - אסימון (token) = טקסט אקראי שהשרת נותן אחרי התחברות. הלקוח שולח אותו בכל בקשה, במקום הסיסמה.
+// - דריסה (override) = המחלקה היורשת כותבת מחדש פעולה של מחלקת הבסיס.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Text.Json;
 using FootballManager.AndroidClient.Services;
@@ -9,7 +15,7 @@ using FootballManager.Contracts;
 
 namespace FootballManager.AndroidClient.Views;
 
-/// <summary>מסך (ContentPage) עם כפתור למעלה ודף אינטרנט מתחתיו.</summary>
+/// <summary>מסך (ContentPage) עם כפתור למעלה ו־WebView מתחתיו. הוא הגשר (bridge) בין הדף לשרת.</summary>
 public sealed class FootballWorkspacePage : ContentPage
 {
     // הפקד שמציג את דף ה־HTML.
@@ -25,7 +31,7 @@ public sealed class FootballWorkspacePage : ContentPage
     // המסך של הניהול והיכולות הקודמות.
     private readonly MainPage _legacy;
 
-    /// <summary>בונה את המסך: כפתור (Button) „ניהול ויכולות קודמות” ומתחתיו ה־WebView.</summary>
+    /// <summary>פעולה בונה (constructor): בונה את המסך: כפתור (Button) „ניהול ויכולות קודמות” ומתחתיו ה־WebView.</summary>
     public FootballWorkspacePage(WcfClient service, MainPage legacy)
     {
         _service = service; _legacy = legacy;
@@ -39,7 +45,7 @@ public sealed class FootballWorkspacePage : ContentPage
         _view.Navigating += Receive;
     }
 
-    /// <summary>כשהמסך מוצג בפעם הראשונה: טוענת את קובצי workspace מתוך האפליקציה ומחברת אותם לדף אחד.</summary>
+    /// <summary>דריסה (override): כשהמסך מוצג בפעם הראשונה: טוענת את קובצי workspace מתוך האפליקציה ומחברת אותם לדף אחד.</summary>
     protected override async void OnAppearing()
     {
         base.OnAppearing();
@@ -64,7 +70,7 @@ public sealed class FootballWorkspacePage : ContentPage
         { await DisplayAlert("FootballManager", "לא ניתן לטעון את מסכי הכדורגל מהחבילה.", "אישור"); }
     }
 
-    /// <summary>מקבלת בקשה מהדף, שולחת אותה לשרת ומחזירה לדף את התשובה.</summary>
+    /// <summary>מטפל באירוע (event handler): מקבלת בקשה מהדף, שולחת אותה לשרת ומחזירה לדף את התשובה.</summary>
     private async void Receive(object? sender, WebNavigatingEventArgs args)
     {
         // כתובת שמתחילה ב־fmbridge היא בקשה של הדף שלנו ולא מעבר לאתר אחר.

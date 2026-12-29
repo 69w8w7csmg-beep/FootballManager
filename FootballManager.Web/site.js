@@ -2,18 +2,27 @@
 // התיקייה: FootballManager.Web = האתר: HTML למבנה, CSS לעיצוב ו־JavaScript לפעולות.
 // הדרך של כל לחיצה: כפתור, פעולה כאן, api, השרת (FootballManagerWebApi.cs), ובחזרה למסך.
 // הבדיקות כאן נועדו לנוחות בלבד. השרת בודק שוב את הנתונים ואת ההרשאות.
+// מושגים שחובה לדעת בקובץ הזה:
+// - DOM = הדף כמו שהקוד רואה אותו. JavaScript משנה את ה־DOM, והמסך מתעדכן מיד.
+// - מאזין לאירוע (event listener) = פעולה שרצה כשקורה משהו בדף, למשל לחיצה או שליחת טופס.
+// - fetch = שולחת בקשת HTTP לשרת בלי לטעון את הדף מחדש.
+// - Promise = תשובה שתגיע בהמשך. await מחכה לה, ו־Promise.all מחכה לכמה תשובות ביחד.
+// - JSON = טקסט שמתאר נתונים בזוגות של שם וערך.
+// - מצב (state) = מה שהדף זוכר כרגע: מי מחובר, מה נבחר ואילו נתונים נטענו.
+// - XSS = ניסיון להכניס קוד לדף דרך טקסט שמשתמש כתב. מונעים אותו כשמציגים את הטקסט כטקסט בלבד.
+// - בדיקת תקינות (validation) = בודקים שהקלט הגיוני לפני שמשתמשים בו. בלקוח זה לנוחות, ובשרת זה לאבטחה.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 (() => {
-  // קיצור למציאת אלמנט בדף, למשל $('#logout').
+  // קיצור למציאת רכיב ב־DOM לפי בורר (selector), למשל $('#logout').
   const $ = (selector) => document.querySelector(selector);
-  // מה שהדף זוכר: מי מחובר, השחקנים, הקבוצות והחשבונות.
+  // המצב (state): מה שהדף זוכר. מי מחובר, השחקנים, הקבוצות והחשבונות.
   const state = { user: null, players: [], teams: [], adminUsers: [], adminSection: 'users' };
   // שמות התפקידים בעברית.
   const roleLabels = { Guest: 'אורח', Player: 'שחקן', Manager: 'מאמן', Admin: 'מנהל מערכת' };
-  // הופכת סימנים מיוחדים לטקסט רגיל, כדי שמשתמש לא יוכל להכניס קוד לדף (XSS).
+  // הגנה מ־XSS: הופכת סימנים מיוחדים לטקסט רגיל, כדי שמשתמש לא יוכל להכניס קוד לדף.
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
-  // שולחת בקשה לשרת ומחזירה JSON. אם השרת החזיר שגיאה, זורקת הודעה.
+  // שולחת בקשת HTTP לשרת עם fetch ומחזירה את תשובת ה־JSON. אם השרת החזיר שגיאה, זורקת הודעה.
   async function api(url, options = {}) {
     const response = await fetch(url, { credentials: 'same-origin', headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }, ...options });
     const payload = response.status === 204 ? {} : await response.json().catch(() => ({}));
@@ -27,7 +36,7 @@
     el.textContent = message || ''; el.classList.toggle('error', error);
   }
 
-  // הניווט: מציגה מסך אחד ומסתירה את השאר. אם צריך, טוענת נתונים.
+  // הניווט: מציגה מסך אחד ומסתירה את השאר, בלי לטעון את הדף מחדש (SPA). אם צריך, טוענת נתונים.
   function showView(name) {
     document.querySelectorAll('.view').forEach((view) => view.classList.toggle('active', view.id === `view-${name}`));
     document.querySelectorAll('.nav-link').forEach((button) => button.classList.toggle('active', button.dataset.view === name));
@@ -156,12 +165,12 @@
     } catch (error) { setMessage('#dashboard-message', error.message, true); }
   }
 
-  // מדליקה את כפתור הכניסה רק כשהשדות מלאים.
+  // בדיקת תקינות (validation): מדליקה את כפתור הכניסה רק כשהשדות מלאים.
   function validateLogin() {
     $('#login-submit').disabled = !($('#login-username').value.trim().length >= 3 && $('#login-password').value.length >= 8);
   }
 
-  // בודקת את טופס ההרשמה תוך כדי הקלדה ומציגה הערות.
+  // בדיקת תקינות (validation) של טופס ההרשמה, תוך כדי הקלדה. מציגה הערות.
   function validateRegistration() {
     const username = $('#register-username').value.trim(); const password = $('#register-password').value; const confirm = $('#register-confirm').value;
     const usernameValid = /^[A-Za-z0-9_]{3,30}$/.test(username);
@@ -230,7 +239,7 @@
     }
   });
 
-  // כל הקלדה בטפסים מפעילה בדיקה.
+  // מאזין לאירוע (event listener): כל הקלדה בטפסים מפעילה בדיקה.
   $('#login-username').addEventListener('input', validateLogin); $('#login-password').addEventListener('input', validateLogin);
   $('#register-username').addEventListener('input', validateRegistration); $('#register-password').addEventListener('input', validateRegistration); $('#register-confirm').addEventListener('input', validateRegistration);
   // בודקת את הטפסים של האדמין ושל המאמן ומדליקה את הכפתורים שלהם.
@@ -248,11 +257,11 @@
   $('#admin-create-form').addEventListener('input', validateManagementForms);
   $('#manager-player-form').addEventListener('input', validateManagementForms);
   validateManagementForms();
-  // Enter בתיבת החיפוש מחפש, וגם בחירת עמדה.
+  // מאזין לאירוע (event listener): Enter בתיבת החיפוש מחפש, וגם בחירת עמדה.
   $('#player-search').addEventListener('keydown', (event) => { if (event.key === 'Enter') loadPlayers(); });
   $('#position-filter').addEventListener('change', loadPlayers);
 
-  // שליחת טופס הכניסה. השרת שומר את האסימון בעוגייה, והדף עובר לאזור האישי.
+  // מאזין לאירוע (event listener): שליחת טופס הכניסה (submit). השרת שומר את האסימון (token) בעוגייה, והדף עובר לאזור האישי.
   $('#login-form').addEventListener('submit', async (event) => {
     event.preventDefault(); $('#login-submit').disabled = true;
     try {
@@ -263,7 +272,7 @@
     finally { validateLogin(); }
   });
 
-  // שליחת טופס ההרשמה. אחרי הצלחה עוברים למסך הכניסה.
+  // מאזין לאירוע (event listener): שליחת טופס ההרשמה. אחרי הצלחה עוברים למסך הכניסה.
   $('#register-form').addEventListener('submit', async (event) => {
     event.preventDefault(); $('#register-submit').disabled = true;
     try {
@@ -274,7 +283,7 @@
     finally { validateRegistration(); }
   });
 
-  // האדמין יוצר חשבון.
+  // מאזין לאירוע (event listener): האדמין יוצר חשבון.
   $('#admin-create-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     try {
@@ -284,7 +293,7 @@
     finally { validateManagementForms(); }
   });
 
-  // המאמן מוסיף שחקן.
+  // מאזין לאירוע (event listener): המאמן מוסיף שחקן.
   $('#manager-player-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     try {

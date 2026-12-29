@@ -2,6 +2,14 @@
 // התיקייה: FootballManager.WCF = השרת.
 // מי משתמש בו: Start-Server.ps1 מריץ אותו בעזרת dotnet run.
 // הסדר: מכינים את המסד, רושמים את המחלקות, מגישים את האתר, פותחים את שירות ה־WCF ומתחילים להאזין.
+// מושגים שחובה לדעת בקובץ הזה:
+// - שרת ולקוח (server, client) = הלקוח מציג מסכים ושולח בקשות. השרת בודק, מחשב ושומר.
+// - ארכיטקטורת שכבות (layers) = כל שכבה עושה דבר אחד: תצוגה, לוגיקה (Services) וגישה לנתונים (Data).
+// - WCF = טכנולוגיה של Microsoft לבניית שירות, שתוכנות אחרות קוראות לפעולות שלו. כאן משתמשים ב־CoreWCF, שמתאים ל־.NET החדש.
+// - נקודת קצה (Endpoint) = המקום שאליו פונים בשרת. ב־WCF היא מורכבת מכתובת (Address), דרך תקשורת (Binding) וחוזה (Contract).
+// - הזרקת תלויות (Dependency Injection) = המחלקה לא יוצרת בעצמה את מה שהיא צריכה, אלא מקבלת אותו בפעולה הבונה.
+// - Singleton ו־Transient = עצם אחד לכל זמן הריצה, או עצם חדש בכל פעם שמבקשים.
+// - localhost ופורט (port) = localhost הוא המחשב הזה. פורט הוא מספר שמבדיל בין תוכנות באותו מחשב.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using CoreWCF;
 using CoreWCF.Configuration;
@@ -14,9 +22,9 @@ using FootballManager.WCF.Services;
 using FootballManager.WCF.Web;
 using Microsoft.AspNetCore.Identity;
 
-// מתחילים לבנות את השרת. כאן נקראות גם ההגדרות מהקובץ appsettings.json.
+// builder הוא העצם שבונה את השרת. כאן נקראות גם ההגדרות (configuration) מהקובץ appsettings.json.
 var builder = WebApplication.CreateBuilder(args);
-// השרת מאזין רק למחשב הזה (localhost), בפורט 5152. מחשב אחר ברשת לא יכול להתחבר אליו.
+// Kestrel הוא שרת ה־HTTP של .NET. הוא מאזין רק למחשב הזה (localhost), בפורט 5152. מחשב אחר ברשת לא יכול להתחבר אליו.
 builder.WebHost.ConfigureKestrel(options =>
 {
     options.ListenLocalhost(builder.Configuration.GetValue("Server:Port", 5152));
@@ -24,7 +32,7 @@ builder.WebHost.ConfigureKestrel(options =>
 
 // מכינים את מסד הנתונים לפני הכול. אם הקובץ או הטבלאות חסרים, הם נוצרים כאן.
 var database = new AccessDatabase(builder.Configuration, builder.Environment);
-// לפני הפעלת השירות מוודאים שמסד Access והטבלאות קיימים.
+// Initialize יוצר את הטבלאות החסרות (CREATE TABLE).
 database.Initialize();
 
 // פקודות תחזוקה. כשמריצים את השרת עם אחת המילים האלה, הוא מבצע את הפקודה ונסגר.
@@ -57,20 +65,22 @@ if (args.Contains("--seed-demo-content", StringComparer.OrdinalIgnoreCase))
     return;
 }
 
-// מכאן רושמים את המחלקות של השרת. אחרי הרישום, השרת יוצר אותן לבד ומעביר אותן למי שצריך (Dependency Injection).
-// Singleton = אובייקט אחד לכל זמן הריצה. Transient = אובייקט חדש בכל שימוש.
+// מכאן הזרקת תלויות (Dependency Injection): רושמים כל מחלקה פעם אחת, והשרת יוצר
+// אותה לבד ומעביר אותה לכל פעולה בונה שמבקשת אותה.
+// AddSingleton = עצם אחד לכל זמן הריצה. AddTransient = עצם חדש בכל פעם שמבקשים.
+// AddHttpClient = מחלקה שמקבלת HttpClient מוכן לשליחת בקשות.
 builder.Services.AddServiceModelServices();
 builder.Services.AddServiceModelMetadata();
 builder.Services.AddSingleton(database);
-// מחלקות ה־Data: אחת לכל נושא במסד.
+// שכבת הגישה לנתונים: Repository אחד לכל נושא במסד.
 builder.Services.AddSingleton<AccessUserRepository>();
 builder.Services.AddSingleton<AccessFootballRepository>();
 builder.Services.AddSingleton<AccessMatchRepository>();
 builder.Services.AddSingleton<AccessTransferRepository>();
 builder.Services.AddSingleton<AccessPlayerStatisticRepository>();
-// הופך סיסמה ל־Hash, כדי שהסיסמה עצמה לא תישמר במסד.
+// הופך סיסמה ל־Hash (עם Salt), כדי שהסיסמה עצמה לא תישמר במסד.
 builder.Services.AddSingleton<PasswordHasher<UserRecord>>();
-// זוכר מי מחובר עכשיו.
+// שומר את האסימונים (tokens) של מי שמחובר עכשיו.
 builder.Services.AddSingleton<LoginSessionStore>();
 // זוכר את השיחות עם ה־AI.
 builder.Services.AddSingleton<AiChatHistoryStore>();
@@ -93,16 +103,17 @@ builder.Services.AddHttpClient<FootballFeed>(client =>
 // ספק AI נוסף של OpenAI. הוא רשום כאן, אבל בפועל השורה הבאה בוחרת ב־Gemini.
 builder.Services.AddHttpClient<OpenAiPlayerAnalysisProvider>(client =>
 {
-    // זמן קצוב קצר משאיר את חלון הלקוח זמין גם כששירות AI אינו עונה.
+    // Timeout = כמה זמן מחכים לתשובה לפני שמוותרים.
     client.Timeout = TimeSpan.FromSeconds(25);
 });
-// מי שמבקש PlayerAnalysisProvider מקבל את Gemini. אפשר להחליף ספק כאן בלי לשנות שאר הקוד.
+// פולימורפיזם: מי שמבקש את המחלקה המופשטת PlayerAnalysisProvider מקבל עצם של
+// Gemini. אפשר להחליף ספק כאן, בלי לשנות את שאר הקוד.
 builder.Services.AddTransient<PlayerAnalysisProvider>(services =>
     new GeminiPlayerAnalysisProvider(services.GetRequiredService<GeminiChatProvider>()));
-// המחלקה הראשית של השרת. נוצרת מחדש לכל בקשה.
+// שכבת הלוגיקה: המחלקה הראשית של השרת. נוצרת מחדש בכל פעם שמבקשים אותה.
 builder.Services.AddTransient<FootballManagerService>();
 
-// הרישום הסתיים. מכאן מגדירים מה השרת עושה עם כל בקשה.
+// הרישום הסתיים. מכאן מגדירים מה השרת עושה עם כל בקשה (request).
 var app = builder.Build();
 
 // מגישים את קבצי האתר. הדף הראשון הוא workspace.html.
@@ -120,7 +131,10 @@ if (Directory.Exists(presentation)) app.UseStaticFiles(new StaticFileOptions
 // כניסה לכתובת הראשית מעבירה ל־workspace.html.
 app.MapGet("/", () => Results.Redirect("/workspace.html"));
 
-// פותחים את שירות ה־WCF. תוכנת ה־WPF ואפליקציית הטלפון פונות אליו בכתובת /FootballManagerService, בפרוטוקול SOAP.
+// פותחים את נקודת הקצה (Endpoint) של ה־WCF. שלושת החלקים שלה:
+// Address = הכתובת /FootballManagerService. Binding = BasicHttpBinding, כלומר SOAP
+// מעל HTTP. Contract = הממשק IFootballManagerService.
+// תוכנת ה־WPF ואפליקציית הטלפון פונות לכאן.
 app.UseServiceModel(serviceBuilder =>
 {
     serviceBuilder.AddService<FootballManagerService>();
@@ -133,7 +147,7 @@ app.UseServiceModel(serviceBuilder =>
     metadata.HttpGetEnabled = false;
 });
 
-// הכתובות של האתר (HTTP ו־JSON). הקוד שלהן בתיקייה Web.
+// נקודות הקצה של האתר, ב־HTTP וב־JSON. הקוד שלהן בתיקייה Web.
 app.MapFootballManagerWebApi();
 app.MapFootballFeed();
 app.MapFootballWorkspace();
@@ -267,7 +281,7 @@ static void PrepareDemoAccounts(AccessDatabase database)
 }
 
 /// <summary>קוראת סיסמה מהמקלדת ומציגה כוכביות במקום האותיות.</summary>
-/// <param name="prompt">הטקסט שמסביר למפעיל איזה נתון להקליד.</param>
+/// <param name="prompt">הטקסט שמוצג לפני ההקלדה.</param>
 /// <returns>הסיסמה שהוקלדה.</returns>
 static string ReadPassword(string prompt)
 {

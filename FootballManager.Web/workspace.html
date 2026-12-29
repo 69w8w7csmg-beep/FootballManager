@@ -5,14 +5,20 @@
   אותו דף מוצג בדפדפן, בתוך חלון ה־WPF (בעזרת WebView2) ובאפליקציית הטלפון.
   שלושה קבצים: workspace.html הוא המבנה, workspace.css הוא העיצוב, workspace.js הוא הפעולות.
   הניווט: יש דף אחד. לחיצה בתפריט מציגה אזור אחד (section) ומסתירה את השאר.
-  button = כפתור. input = תיבת הקלדה. select = רשימה נפתחת. label = הכיתוב ליד השדה.
+  מושגים שחובה לדעת בקובץ הזה:
+  - HTML, CSS ו־JavaScript = HTML הוא המבנה, CSS הוא העיצוב, JavaScript הוא הפעולות.
+  - תג ומאפיין (tag, attribute) = תג הוא רכיב בדף, למשל button. מאפיין נותן לו פרטים, למשל id או type.
+  - id ו־class = id הוא שם של רכיב אחד, ובעזרתו JavaScript מוצא אותו. class הוא שם משותף לכמה רכיבים, בעיקר לעיצוב.
+  - header, nav, main, section, footer = תגים שמחלקים את הדף לאזורים: כותרת, תפריט, תוכן, חלק וסיום.
+  - טופס ופקדים (form) = form הוא קבוצת שדות ששולחים יחד. input תיבת הקלדה, select רשימה נפתחת, label כיתוב, button כפתור.
+  - SPA (Single Page Application) = דף אחד שמחליף תוכן, בלי לעבור לדף אחר.
   סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 -->
 <html lang="he" dir="rtl">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>FootballManager</title>
-  <!-- חיבור לקובץ העיצוב ולקובץ הפעולות. defer = הקוד רץ אחרי שהדף נטען. -->
+  <!-- חיבור לקובץ העיצוב (CSS) ולקובץ הפעולות (JavaScript). defer = הקוד רץ אחרי שהדף נטען. -->
   <link rel="stylesheet" href="workspace.css"><script defer src="workspace.js"></script>
 </head>
 <body>
@@ -22,7 +28,7 @@
   <main>
     <!-- הכותרת: סמל הקבוצה, ברכה אישית (greeting) ומשפט הסבר (welcome). -->
     <section class="hero"><img id="club-logo" alt="" hidden><div><p class="eyebrow">FootballManager</p><h1 id="greeting">FootballManager מתחיל כאן</h1><p id="welcome">בחר ליגות וקבוצות אהובות, גלה שחקנים ועקוב אחר המשחקים.</p></div></section>
-    <!-- התפריט הראשי. הכפתורים נוצרים ב־workspace.js, בפעולה navigation. -->
+    <!-- תפריט הניווט. הכפתורים נוצרים ב־workspace.js, בפעולה navigation, ונכנסים ל־DOM. -->
     <nav id="navigation" aria-label="מסכי המערכת"></nav>
     <!-- שורת ההודעות: „טוען…” או הודעת שגיאה. -->
     <div id="status" role="status" aria-live="polite"></div>
@@ -55,8 +61,8 @@
     <section id="profile-view" class="view" hidden><div class="panel"><h2>הפרופיל שלי</h2><p>בחר למעלה את הליגה והקבוצה שלך. השם שתזין יוצג בכותרת הבית לצד סמל הקבוצה.</p><label>השם שלך<input id="display-name" minlength="2" maxlength="80" autocomplete="name"></label><label>כדורגלן מהסגל למעקב אישי (לא חובה)<select id="profile-player"></select></label><p class="muted">בחירת כדורגלן לצפייה בביצועים אינה אימות זהות מקצוענית.</p><button id="save-profile" class="primary">שמור את השם והקבוצה</button></div></section>
     <!-- מסך החשבון. login-form = טופס הכניסה: שם משתמש, סיסמה וכפתור „כניסה”. logout = התנתקות. -->
     <section id="account-view" class="view" hidden><div class="auth-layout"><form id="login-form" class="panel"><h2>כניסה לחשבון</h2><label>שם משתמש<input id="login-user" autocomplete="username" required></label><label>סיסמה<input id="login-password" type="password" autocomplete="current-password" required></label><button class="primary">כניסה</button><button id="logout" type="button">התנתקות</button></form>
-      <!-- טופס ההרשמה: סוג חשבון (שחקן או מאמן), שם, שם משתמש, סיסמה ואימות סיסמה.
-           לחיצה על „צור חשבון” שולחת לשרת. אי אפשר להירשם כאן כאדמין. -->
+      <!-- טופס (form) ההרשמה: סוג חשבון (שחקן או מאמן), שם, שם משתמש, סיסמה ואימות סיסמה.
+           required ו־minlength הם בדיקת תקינות של הדפדפן. לחיצה על „צור חשבון” שולחת לשרת, והוא בודק שוב. אי אפשר להירשם כאן כאדמין. -->
       <form id="register-form" class="panel"><h2>הרשמה</h2><label>סוג חשבון<select id="register-role"><option value="Player">שחקן</option><option value="Manager">מאמן</option></select></label><label>השם שלך<input id="register-name" minlength="2" maxlength="80" required autocomplete="name"></label><label>שם משתמש<input id="register-user" minlength="3" maxlength="30" required autocomplete="username"></label><label>סיסמה<input id="register-password" type="password" minlength="8" maxlength="128" required autocomplete="new-password"></label><label>אימות סיסמה<input id="register-confirm" type="password" minlength="8" maxlength="128" required autocomplete="new-password"></label><p id="register-club">בחר למעלה ליגה וקבוצה לפני ההרשמה.</p><button class="primary">צור חשבון</button><p class="muted">שחקן ומאמן יכולים להירשם ישירות. חשבון אדמין נוצר רק בידי מנהל מורשה.</p></form></div></section>
     <!-- שורת הסיום של הדף. -->
     <footer>הנתונים באדיבות API-FOOTBALL · נתון חסר מוצג כחסר · עונת עבר אינה שידור חי</footer>

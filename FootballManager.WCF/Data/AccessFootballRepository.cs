@@ -1,31 +1,37 @@
 // מה הקובץ עושה: כל הפעולות על שחקנים, קבוצות, סגלים ומועדפים במסד הנתונים.
 // התיקייה: Data = הקוד שמדבר עם מסד הנתונים Access.
 // מי משתמש בו: FootballManagerService.
-// סימן השאלה בתוך ה־SQL הוא פרמטר. הערך נשלח בנפרד מהפקודה, וכך משתמש לא יכול להכניס SQL משלו (SQL Injection).
+// מושגים שחובה לדעת בקובץ הזה:
+// - Repository = מחלקה שכל תפקידה לדבר עם טבלאות במסד. שאר הקוד לא כותב SQL.
+// - SQL ו־CRUD = SQL היא השפה של מסד הנתונים: INSERT מוסיף, SELECT קורא, UPDATE מעדכן, DELETE מוחק. ארבע הפעולות יחד נקראות CRUD.
+// - פרמטר ו־SQL Injection = סימן השאלה בשאילתה הוא פרמטר. הערך נשלח בנפרד, ולכן משתמש לא יכול להכניס פקודת SQL דרך שדה קלט.
+// - JOIN = מחבר בשאילתה כמה טבלאות לפי המפתח, למשל כדי להציג שם של קבוצה ולא מספר.
+// - קשרים בין טבלאות = יחיד לרבים: קבוצה אחת מופיעה בהרבה משחקים. רבים לרבים: שחקנים וקבוצות, דרך טבלה מקשרת.
+// - using = סוגר לבד משאב בסוף השימוש, למשל חיבור למסד.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Data.OleDb;
 using FootballManager.Contracts;
 
 namespace FootballManager.WCF.Data;
 
-/// <summary>המחלקה שמדברת עם הטבלאות Players, Teams, TeamPlayers ו־Favorites.</summary>
+/// <summary>Repository: כותבת SQL על הטבלאות Players, Teams, TeamPlayers ו־Favorites.</summary>
 public sealed class AccessFootballRepository
 {
     // ממנו פותחים חיבור למסד.
     private readonly AccessDatabase _database;
 
-    /// <summary>מקבלת את החיבור למסד ושומרת אותו.</summary>
+    /// <summary>פעולה בונה (constructor): מקבלת את החיבור למסד ושומרת אותו (הזרקת תלויות).</summary>
     public AccessFootballRepository(AccessDatabase database)
     {
         _database = database;
     }
 
-    /// <summary>מחזירה שחקנים לפי הסינון שהמשתמש בחר: שם, עמדה וטווח דירוג.</summary>
-    /// <param name="searchText">חלק משם פרטי או שם משפחה. ערך ריק מבטל את מסנן השם.</param>
-    /// <param name="position">העמדה המדויקת כפי שהיא נשמרת במסד. ערך ריק מציג את כל העמדות.</param>
-    /// <param name="minimumRating">גבול הדירוג התחתון, כולל.</param>
-    /// <param name="maximumRating">גבול הדירוג העליון, כולל.</param>
-    /// <returns>אובייקט PlayerDto לכל שורה תואמת. אם לא נמצאה התאמה מתקבלת רשימה ריקה.</returns>
+    /// <summary>שאילתת SELECT עם תנאים (WHERE) לפי הסינון שהמשתמש בחר: שם, עמדה וטווח דירוג.</summary>
+    /// <param name="searchText">שם או חלק משם. ריק = בלי סינון.</param>
+    /// <param name="position">העמדה באנגלית. ריק = כל העמדות.</param>
+    /// <param name="minimumRating">הדירוג הנמוך ביותר.</param>
+    /// <param name="maximumRating">הדירוג הגבוה ביותר.</param>
+    /// <returns>רשימה של PlayerDto. אם לא נמצא אף שחקן, הרשימה ריקה.</returns>
     public IReadOnlyList<PlayerDto> GetPlayers(string searchText, string position, int minimumRating, int maximumRating)
     {
         // בונים את התנאים של WHERE. הדירוג תמיד קיים, ושאר התנאים נוספים רק אם המשתמש מילא אותם.
@@ -33,14 +39,14 @@ public sealed class AccessFootballRepository
         using var connection = _database.OpenConnection();
         using var command = new OleDbCommand();
         command.Connection = connection;
-        // OleDb מתאים ערכים לסימני השאלה לפי הסדר בשאילתה. השמות כאן מתארים כל ערך.
+        // OleDb ממלא את סימני השאלה (הפרמטרים) לפי הסדר, ולא לפי השם.
         command.Parameters.AddWithValue("@MinimumRating", minimumRating);
         command.Parameters.AddWithValue("@MaximumRating", maximumRating);
 
         // LIKE עם אחוז משני הצדדים מוצא את הטקסט בכל מקום בשם.
         if (!string.IsNullOrWhiteSpace(searchText))
         {
-            // הסוגריים מחילים את טווח הדירוג גם על התאמה לשם פרטי וגם על התאמה לשם משפחה.
+            // הסוגריים חשובים: בלעדיהם, חיפוש לפי שם משפחה היה מתעלם מהסינון לפי דירוג.
             conditions.Add("([FirstName] LIKE ? OR [LastName] LIKE ?)");
             var searchPattern = $"%{searchText.Trim()}%";
             command.Parameters.AddWithValue("@FirstNameSearch", searchPattern);
@@ -61,7 +67,7 @@ public sealed class AccessFootballRepository
 
         using var reader = command.ExecuteReader();
         var players = new List<PlayerDto>();
-        // עוברים על השורות אחת אחת והופכים כל שורה לשחקן.
+        // reader עובר על התוצאות רשומה אחרי רשומה. כל רשומה הופכת לעצם מסוג PlayerDto.
         while (reader.Read())
         {
             players.Add(ReadPlayer(reader));
@@ -72,7 +78,7 @@ public sealed class AccessFootballRepository
 
     /// <summary>מחפשת שחקן אחד לפי המספר שלו. מחזירה null אם אין כזה.</summary>
     /// <param name="playerId">מספר השחקן.</param>
-    /// <returns>הפרופיל הציבורי או null אם השחקן נמחק.</returns>
+    /// <returns>השחקן, או null אם הוא לא קיים.</returns>
     public PlayerDto? FindPlayer(int playerId)
     {
         using var connection = _database.OpenConnection();
@@ -104,7 +110,7 @@ public sealed class AccessFootballRepository
                 continue;
             }
 
-            // מסד C2 ישן משתמש בשמות באנגלית. שומרים על המזהים ועל קשרי הסגל והמשחקים.
+            // משנים רק את השם. המפתח הראשי נשאר אותו דבר, ולכן הקשרים לסגל ולמשחקים לא נפגעים.
             var previous = existingTeams.FirstOrDefault(existing => existing.Name == previousNames[index]);
             if (previous is not null)
             {
@@ -167,7 +173,7 @@ public sealed class AccessFootballRepository
         }
     }
 
-    /// <summary>מחזירה את כל הקבוצות לפי סדר האלף־בית.</summary>
+    /// <summary>שאילתת SELECT על כל הקבוצות. ORDER BY ממיין לפי סדר האלף־בית.</summary>
     /// <returns>הרשימה שנמצאה.</returns>
     public IReadOnlyList<TeamDto> GetTeams()
     {
@@ -185,7 +191,7 @@ public sealed class AccessFootballRepository
         return teams;
     }
 
-    /// <summary>מחזירה את השחקנים של קבוצה אחת. INNER JOIN מחבר בין Players ל־TeamPlayers.</summary>
+    /// <summary>מחזירה את השחקנים של קבוצה אחת (סגל). INNER JOIN מחבר בין Players לטבלה המקשרת TeamPlayers.</summary>
     /// <param name="teamId">מספר הקבוצה.</param>
     /// <returns>הרשימה שנמצאה.</returns>
     public IReadOnlyList<PlayerDto> GetTeamRoster(int teamId)
@@ -208,7 +214,7 @@ public sealed class AccessFootballRepository
         return players;
     }
 
-    /// <summary>מחזירה את המועדפים של משתמש אחד. INNER JOIN מחבר בין Players ל־Favorites.</summary>
+    /// <summary>מחזירה את המועדפים של משתמש אחד. INNER JOIN מחבר בין Players לטבלה המקשרת Favorites.</summary>
     /// <param name="userId">מספר המשתמש.</param>
     /// <returns>הרשימה שנמצאה.</returns>
     public IReadOnlyList<PlayerDto> GetFavorites(int userId)
@@ -259,7 +265,7 @@ public sealed class AccessFootballRepository
         return command.ExecuteNonQuery() == 1;
     }
 
-    /// <summary>מוחקת שחקן. המסד חוסם מחיקה של שחקן שיש לו סטטיסטיקה או העברה.</summary>
+    /// <summary>פקודת DELETE: מוחקת שחקן. המפתח הזר חוסם מחיקה של שחקן שיש לו סטטיסטיקה או העברה.</summary>
     /// <param name="playerId">מספר השחקן.</param>
     public bool DeletePlayer(int playerId)
     {
@@ -298,7 +304,7 @@ public sealed class AccessFootballRepository
         return command.ExecuteNonQuery() == 1;
     }
 
-    /// <summary>מוחקת קבוצה. המסד חוסם מחיקה של קבוצה שמופיעה במשחק או בהעברה.</summary>
+    /// <summary>פקודת DELETE: מוחקת קבוצה. המפתח הזר חוסם מחיקה של קבוצה שמופיעה במשחק או בהעברה.</summary>
     /// <param name="teamId">מספר הקבוצה.</param>
     public bool DeleteTeam(int teamId)
     {
@@ -308,7 +314,7 @@ public sealed class AccessFootballRepository
         return command.ExecuteNonQuery() == 1;
     }
 
-    /// <summary>מוסיפה שורה לטבלת המועדפים: המשתמש והשחקן.</summary>
+    /// <summary>פקודת INSERT: מוסיפה רשומה לטבלה המקשרת Favorites, עם המשתמש והשחקן.</summary>
     /// <param name="userId">מספר המשתמש.</param>
     /// <param name="playerId">מספר השחקן.</param>
     public void AddFavorite(int userId, int playerId)
@@ -336,7 +342,7 @@ public sealed class AccessFootballRepository
         return command.ExecuteNonQuery() == 1;
     }
 
-    /// <summary>מוסיפה שחקן לסגל, עם תאריך ההתחלה של היום.</summary>
+    /// <summary>פקודת INSERT: מוסיפה רשומה לטבלה המקשרת TeamPlayers, עם תאריך ההתחלה של היום.</summary>
     /// <param name="teamId">מספר הקבוצה.</param>
     /// <param name="playerId">מספר השחקן.</param>
     public void AddPlayerToTeam(int teamId, int playerId)
@@ -380,7 +386,7 @@ public sealed class AccessFootballRepository
         command.Parameters.AddWithValue("@Defense", player.Defense);
     }
 
-    /// <summary>הופכת שורה מהמסד לאובייקט PlayerDto.</summary>
+    /// <summary>הופכת רשומה שחזרה מהמסד לעצם מסוג PlayerDto.</summary>
     private static PlayerDto ReadPlayer(OleDbDataReader reader) => new()
     {
         PlayerId = Convert.ToInt32(reader["PlayerId"]),
@@ -395,7 +401,7 @@ public sealed class AccessFootballRepository
         Defense = Convert.ToInt32(reader["Defense"])
     };
 
-    /// <summary>הופכת שורה מהמסד לאובייקט TeamDto.</summary>
+    /// <summary>הופכת רשומה שחזרה מהמסד לעצם מסוג TeamDto.</summary>
     private static TeamDto ReadTeam(OleDbDataReader reader) => new()
     {
         TeamId = Convert.ToInt32(reader["TeamId"]),

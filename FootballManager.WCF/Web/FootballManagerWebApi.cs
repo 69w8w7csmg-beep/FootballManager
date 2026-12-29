@@ -1,8 +1,15 @@
 // מה הקובץ עושה: הכתובות שהאתר פונה אליהן. כל כתובת קוראת לאותה פעולה בשרת שגם ה־WPF משתמש בה.
 // התיקייה: Web = הכתובות שהאתר פונה אליהן (HTTP).
 // מי משתמש בו: site.js ו־content.js.
-// GET = לקרוא נתונים, POST = לשמור או לבצע, DELETE = למחוק.
 // האסימון נשמר בעוגייה (cookie) בדפדפן, ולכן ה־JavaScript לא רואה אותו.
+// מושגים שחובה לדעת בקובץ הזה:
+// - HTTP = הדרך שבה לקוח שולח בקשה (request) והשרת מחזיר תשובה (response). GET קורא, POST שולח, PUT שומר, DELETE מוחק.
+// - נקודת קצה (Endpoint) = כתובת בשרת שמבצעת פעולה אחת, למשל הכתובת של רשימת השחקנים.
+// - JSON = טקסט שמתאר נתונים בזוגות של שם וערך.
+// - עוגייה (cookie) = ערך קטן שהדפדפן שומר ושולח לשרת בכל בקשה. HttpOnly אומר ש־JavaScript לא יכול לקרוא אותה.
+// - קוד תשובה (status code) = מספר שאומר מה קרה לבקשה: 200 הצליחה, 400 לא תקינה, 401 לא מחובר, 403 אין הרשאה.
+// - אימות והרשאה (authentication, authorization) = אימות: מי אתה. הרשאה: מה מותר לך לעשות.
+// - Delegate = משתנה שמחזיק פעולה, וכך מעבירים פעולה כפרמטר. Func מחזיר ערך, ו־Action לא מחזיר.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using FootballManager.Contracts;
 using FootballManager.WCF.Contracts;
@@ -10,7 +17,7 @@ using FootballManager.WCF.Services;
 
 namespace FootballManager.WCF.Web;
 
-/// <summary>מחברת בין כתובות HTTP לבין הפעולות של FootballManagerService.</summary>
+/// <summary>מחלקה סטטית (static): נקודות הקצה (Endpoints) של האתר. מחברת בין כתובות HTTP לבין הפעולות של FootballManagerService.</summary>
 public static class FootballManagerWebApi
 {
     // השם של העוגייה ששומרת את האסימון.
@@ -34,7 +41,7 @@ public static class FootballManagerWebApi
         app.MapPost("/api/auth/register", (RegisterRequestDto request, IServiceProvider services) =>
             Results.Ok(WithService(services, service => service.Register(request))));
 
-        // התחברות. אם הצליחה, האסימון נשמר בעוגייה.
+        // התחברות. אם הצליחה, האסימון נשמר בעוגייה (cookie).
         app.MapPost("/api/auth/login", (LoginRequestDto request, HttpContext context, IServiceProvider services) =>
         {
             var result = WithService(services, service => service.Login(request));
@@ -45,7 +52,7 @@ public static class FootballManagerWebApi
 
             context.Response.Cookies.Append(SessionCookie, result.SessionToken, new CookieOptions
             {
-                // HttpOnly = קוד JavaScript לא יכול לקרוא את העוגייה. Strict = אתר אחר לא יכול לשלוח אותה.
+                // HttpOnly = קוד JavaScript לא יכול לקרוא את העוגייה. SameSite Strict = הדפדפן לא שולח אותה בבקשות שמגיעות מאתר אחר.
                 HttpOnly = true,
                 Secure = context.Request.IsHttps,
                 SameSite = SameSiteMode.Strict,
@@ -163,7 +170,7 @@ public static class FootballManagerWebApi
             ProtectedResult(services, service => service.DeletePlayerStatistic(Token(context), id)));
     }
 
-    /// <summary>מפעילה פעולה אחת בשרת ומחזירה את התוצאה. Func הוא Delegate: פעולה שמועברת כפרמטר.</summary>
+    /// <summary>מפעילה פעולה אחת בשרת ומחזירה את התוצאה. Func הוא Delegate: הפעולה מגיעה כפרמטר. T היא גנריות: מתאים לכל סוג תשובה.</summary>
     private static T WithService<T>(IServiceProvider services, Func<FootballManagerService, T> action)
     {
         using var scope = services.CreateScope();
@@ -171,9 +178,9 @@ public static class FootballManagerWebApi
     }
 
     /// <summary>אותו דבר, אבל לפעולה שדורשת הרשאה. מחזירה גם את הקוד: 200, 401 או 403.</summary>
-    /// <param name="services">ספק השירותים שממנו נוצר מופע חדש לבקשה.</param>
+    /// <param name="services">המקום שממנו מקבלים את המחלקות שנרשמו ב־Program.cs (הזרקת תלויות).</param>
     /// <param name="action">הפעולה שתרוץ אם יש הרשאה.</param>
-    /// <returns>תשובת השירות עם הודעת המצב וקוד HTTP.</returns>
+    /// <returns>התשובה של השרת עם קוד HTTP.</returns>
     private static IResult ProtectedResult<T>(IServiceProvider services, Func<IFootballManagerService, T> action)
     {
         using var scope = services.CreateScope();
@@ -194,8 +201,8 @@ public static class FootballManagerWebApi
         Role = result.Role
     };
 
-    /// <summary>מה שהאתר שולח כשמשנים תפקיד.</summary>
+    /// <summary>רשומה (record): מה שהאתר שולח כשמשנים תפקיד.</summary>
     public sealed record RoleChangeRequest(string Role);
-    /// <summary>מה שהאתר שולח כשחוסמים חשבון.</summary>
+    /// <summary>רשומה (record): מה שהאתר שולח כשחוסמים חשבון.</summary>
     public sealed record BlockUserRequest(bool IsBlocked);
 }

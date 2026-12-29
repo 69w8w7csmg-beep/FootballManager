@@ -2,6 +2,9 @@
   מה הקובץ עושה: צבעים משותפים לכל המסכים. משנים צבע פעם אחת כאן, והוא משתנה בכל מקום.
   התיקייה: Resources = צבעים ועיצוב שמשותפים לכל המסכים.
   מי משתמש בו: MainWindow, MatchesWindow ו־Cycle4Window, דרך StaticResource.
+  מושגים שחובה לדעת בקובץ הזה:
+  - XAML = השפה שבה כותבים את מבנה המסך ב־WPF. כל תג הוא פקד, למשל Button.
+  - עיצוב ומשאב (Style, Resource) = עיצוב או צבע שכותבים פעם אחת, ומשתמשים בו בהרבה פקדים עם StaticResource.
   סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"

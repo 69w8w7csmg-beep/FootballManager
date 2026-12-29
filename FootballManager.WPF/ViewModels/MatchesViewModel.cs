@@ -1,6 +1,15 @@
 // מה הקובץ עושה: הנתונים והפעולות של חלון המשחקים: חיפוש, הוספה, עריכה ומחיקה.
 // התיקייה: ViewModels = הנתונים והפעולות של המסכים, בלי העיצוב (MVVM).
 // מי משתמש בו: MatchesWindow, דרך Binding. זו דוגמה טובה ל־MVVM בפרויקט.
+// מושגים שחובה לדעת בקובץ הזה:
+// - MVVM = חלוקה לשלושה: Model הוא הנתונים, View הוא המסך, ViewModel מחזיק את הנתונים והפעולות של המסך.
+// - ירושה (inheritance) = מחלקה מקבלת את מה שיש במחלקה אחרת ומוסיפה עליו. בקוד: נקודתיים אחרי שם המחלקה.
+// - קישור נתונים (Data Binding) = חיבור בין פקד למאפיין ב־ViewModel. כשהמאפיין משתנה, המסך מתעדכן.
+// - INotifyPropertyChanged = ממשק שדרכו ה־ViewModel מודיע למסך שמאפיין השתנה.
+// - ICommand = פעולה שכפתור מפעיל דרך Binding. CanExecute קובע אם הכפתור פעיל, ו־Execute מבצע.
+// - Delegate = משתנה שמחזיק פעולה, וכך מעבירים פעולה כפרמטר. Func מחזיר ערך, ו־Action לא מחזיר.
+// - async ו־await = מחכים לפעולה ארוכה, כמו פנייה לשרת, בלי לתקוע את התוכנה. Task הוא הפעולה שמחכים לה.
+// - בדיקת תקינות (validation) = בודקים שהקלט הגיוני לפני שמשתמשים בו. בלקוח זה לנוחות, ובשרת זה לאבטחה.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Windows.Input;
 using System.Runtime.CompilerServices;
@@ -9,14 +18,14 @@ using FootballManager.WPF.Services;
 
 namespace FootballManager.WPF.ViewModels;
 
-/// <summary>ה־ViewModel של חלון המשחקים. המסך מציג את מה שיש כאן, והכפתורים מפעילים את הפקודות שכאן.</summary>
+/// <summary>ה־ViewModel של חלון המשחקים. יורש מ־ViewModelBase. המסך (View) מקושר למאפיינים שכאן, והכפתורים מפעילים את הפקודות שכאן.</summary>
 public sealed class MatchesViewModel : ViewModelBase
 {
     // החיבור לשרת.
     private readonly WcfServiceClient _service;
     // אסימון הכניסה. נשלח בכל בקשה.
     private readonly string _token;
-    // Delegate: פעולה ששואלת „למחוק?” ומחזירה כן או לא. החלון הוא זה שנותן אותה.
+    // Delegate: פעולה ששואלת „למחוק?” ומחזירה כן או לא. החלון נותן אותה, כי ה־ViewModel לא פותח חלונות בעצמו.
     private readonly Func<string, bool> _confirmDelete;
     // השדות הפרטיים הבאים שומרים את הערכים של המסך.
     private IReadOnlyList<MatchDto> _matches = [];
@@ -39,7 +48,7 @@ public sealed class MatchesViewModel : ViewModelBase
     public bool IsPlayer { get; }
     // השם והתפקיד שמופיעים בראש החלון.
     public string AccountLabel { get; }
-    // false בזמן טעינה, ואז הפקדים במסך ננעלים.
+    // false בזמן טעינה. הפקדים מקושרים אליו עם IsEnabled, ולכן הם ננעלים.
     public bool Ready => !_busy;
     // הטקסט בשדה החיפוש.
     public string SearchText { get; set; } = "";
@@ -47,7 +56,7 @@ public sealed class MatchesViewModel : ViewModelBase
     public DateTime? FilterDate { get; set; }
     // כותרת הטופס: „משחק חדש” או „עריכת משחק”.
     public string EditorTitle => SelectedMatch is null ? "משחק חדש" : $"עריכת משחק {SelectedMatch.MatchId}";
-    // קבוצת הבית שנבחרה. Set שומר את הערך ומעדכן את המסך.
+    // קבוצת הבית שנבחרה. ה־set קורא ל־Set, ששומר את הערך ומודיע למסך.
     public int HomeTeamId { get => _homeTeamId; set => Set(ref _homeTeamId, value); }
     // קבוצת החוץ שנבחרה.
     public int AwayTeamId { get => _awayTeamId; set => Set(ref _awayTeamId, value); }
@@ -72,7 +81,7 @@ public sealed class MatchesViewModel : ViewModelBase
             if (Set(ref _selectedMatch, value)) PopulateEditor();
         }
     }
-    // הפקודות שהכפתורים מפעילים. Command מחבר כפתור לפעולה בלי קוד בחלון.
+    // מכאן הפקודות (ICommand). כפתור מפעיל פקודה דרך Command ו־Binding, בלי קוד ב־Code-behind.
     // Refresh = חיפוש ורענון.
     public ICommand Refresh { get; }
     // ניקוי החיפוש.
@@ -86,7 +95,7 @@ public sealed class MatchesViewModel : ViewModelBase
     // ניסיון שמירה של שחקן, כדי להראות שהשרת חוסם אותו.
     public ICommand TrySaveResult { get; }
 
-    /// <summary>מקבל את החיבור, את המשתמש ואת פעולת האישור, ומחבר כל פקודה לפעולה שלה.</summary>
+    /// <summary>פעולה בונה (constructor): מקבלת את החיבור לשרת, את המשתמש ואת פעולת האישור (הזרקת תלויות), ומחברת כל פקודה לפעולה שלה.</summary>
     public MatchesViewModel(WcfServiceClient service, AccountSessionViewModel session, Func<string, bool> confirmDelete)
     {
         _service = service;
@@ -111,7 +120,7 @@ public sealed class MatchesViewModel : ViewModelBase
             Status = "בחרו קבוצות ותאריך והזינו את התוצאה.";
             return Task.CompletedTask;
         }, () => IsManager);
-        // התנאי השני קובע מתי הכפתור פעיל. כאן: רק כשהמשתמש הוא מאמן.
+        // התנאי השני הוא ביטוי למבדה שקובע מתי הכפתור פעיל (CanExecute). כאן: רק כשהמשתמש הוא מאמן.
         Save = Action(SaveAsync, () => IsManager);
         Delete = Action(DeleteAsync, () => IsManager && SelectedMatch != null);
         TrySaveResult = Action(TrySaveResultAsync, () => IsPlayer && SelectedMatch != null);
@@ -133,7 +142,7 @@ public sealed class MatchesViewModel : ViewModelBase
     private ICommand Action(Func<Task> operation, Func<bool>? allowed = null) =>
         new MatchCommand(() => RunAsync(operation), () => Ready && (allowed?.Invoke() ?? true));
 
-    /// <summary>עוטפת כל פעולה: נועלת את המסך, מפעילה, מציגה שגיאה אם יש, ופותחת את המסך חזרה.</summary>
+    /// <summary>עוטפת כל פעולה ב־try, catch ו־finally: נועלת את המסך, מפעילה, מציגה הודעה אם הייתה חריגה, ופותחת את המסך חזרה.</summary>
     private async Task RunAsync(Func<Task> operation)
     {
         // מונע לחיצה כפולה.
@@ -174,7 +183,7 @@ public sealed class MatchesViewModel : ViewModelBase
         CommandManager.InvalidateRequerySuggested();
     }
 
-    /// <summary>בודקת את הטופס, בונה MatchDto ושולחת לשרת לשמירה.</summary>
+    /// <summary>1. בדיקת תקינות (validation) של הטופס. 2. בניית MatchDto. 3. שליחה לשרת לשמירה.</summary>
     private async Task SaveAsync()
     {
         // קבוצה לא יכולה לשחק נגד עצמה.
@@ -192,7 +201,7 @@ public sealed class MatchesViewModel : ViewModelBase
         }
         var game = new MatchDto
         {
-            // מספר 0 אומר לשרת „משחק חדש”. מספר אחר אומר „לעדכן”.
+            // מספר 0 אומר לשרת „משחק חדש” (INSERT). מספר אחר אומר „לעדכן” (UPDATE). הסימן ?? אומר: אם הערך null, קח את מה שמימין.
             MatchId = SelectedMatch?.MatchId ?? 0, HomeTeamId = HomeTeamId, AwayTeamId = AwayTeamId,
             MatchDate = MatchDate.Value.Date + (SelectedMatch?.MatchDate.TimeOfDay ?? TimeSpan.Zero),
             HomeScore = home, AwayScore = away
@@ -214,7 +223,7 @@ public sealed class MatchesViewModel : ViewModelBase
             Status = result.Message;
     }
 
-    /// <summary>שולחת שמירה בתור שחקן. השרת אמור לענות 403, וכך רואים שההרשאה נבדקת בשרת.</summary>
+    /// <summary>שולחת שמירה בתור שחקן. השרת אמור לענות 403, וכך רואים שההרשאה (authorization) נבדקת בשרת ולא רק במסך.</summary>
     private async Task TrySaveResultAsync()
     {
         if (SelectedMatch is not { } game) return;
@@ -222,7 +231,7 @@ public sealed class MatchesViewModel : ViewModelBase
         Status = result.Message;
     }
 
-    /// <summary>שומרת ערך חדש ומודיעה למסך, רק אם הערך באמת השתנה.</summary>
+    /// <summary>שומרת ערך חדש ומודיעה למסך (PropertyChanged), רק אם הערך באמת השתנה. גנרית: מתאימה לכל טיפוס.</summary>
     private bool Set<T>(ref T field, T value, [CallerMemberName] string name = "")
     {
         if (EqualityComparer<T>.Default.Equals(field, value)) return false;
@@ -230,10 +239,8 @@ public sealed class MatchesViewModel : ViewModelBase
         OnPropertyChanged(name);
         return true;
     }
-    /// <summary>מבצעת את שלב המערכת Changed באמצעות הנתונים שבפרמטרים וממשיכה את זרימת העבודה של המחלקה. נקראת בקוד מתוך Run Async, Populate Transfer Editor.</summary>
-    /// <param name="name">טקסט שהפעולה משתמשת בו, כגון חיפוש, הודעה או ערך טופס.</param>
 
-    /// <summary>מחלקה שהופכת פעולה רגילה לפקודה שכפתור יכול להפעיל (ICommand).</summary>
+    /// <summary>מממשת את הממשק ICommand, וכך הופכת פעולה רגילה לפקודה שכפתור יכול להפעיל.</summary>
     private sealed class MatchCommand(Func<Task> execute, Func<bool> canExecute) : ICommand
     {
         // WPF משתמש באירוע הזה כדי לבדוק שוב אם הכפתור צריך להיות פעיל.
@@ -242,7 +249,7 @@ public sealed class MatchesViewModel : ViewModelBase
             add => CommandManager.RequerySuggested += value;
             remove => CommandManager.RequerySuggested -= value;
         }
-        /// <summary>עונה אם מותר ללחוץ על הכפתור עכשיו.</summary>
+        /// <summary>עונה אם מותר ללחוץ על הכפתור עכשיו. אם לא, WPF מכבה את הכפתור לבד.</summary>
         public bool CanExecute(object? parameter) => canExecute();
         /// <summary>רצה כשלוחצים על הכפתור.</summary>
         public async void Execute(object? parameter) { if (CanExecute(parameter)) await execute(); }

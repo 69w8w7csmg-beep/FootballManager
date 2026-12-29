@@ -2,9 +2,15 @@
 // התיקייה: FootballManager.Web = האתר: HTML למבנה, CSS לעיצוב ו־JavaScript לפעולות.
 // הדפדפן פונה לשרת שלנו (FootballFeedEndpoints.cs), והשרת פונה ל־API-Football.
 // הקובץ מודיע לשני הקבצים האחרים מה נבחר, בעזרת CustomEvent.
+// מושגים שחובה לדעת בקובץ הזה:
+// - DOM = הדף כמו שהקוד רואה אותו. JavaScript משנה את ה־DOM, והמסך מתעדכן מיד.
+// - מאזין לאירוע (event listener) = פעולה שרצה כשקורה משהו בדף, למשל לחיצה או שליחת טופס.
+// - fetch = שולחת בקשת HTTP לשרת בלי לטעון את הדף מחדש.
+// - Promise = תשובה שתגיע בהמשך. await מחכה לה, ו־Promise.all מחכה לכמה תשובות ביחד.
+// - אירוע (event) = הודעה שמשהו קרה, למשל לחיצה. מי שנרשם לאירוע מקבל קריאה כשהוא קורה.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 (() => {
-  // קיצור למציאת אלמנט לפי ה־id שלו.
+  // קיצור למציאת רכיב לפי ה־id שלו.
   const $ = id => document.getElementById(id);
   // המשחקים שנטענו.
   let matches = [];
@@ -164,7 +170,7 @@
     } catch (error) { $('message').textContent = error.message; }
   }
 
-  // מכאן: איזה פקד מפעיל איזו פעולה.
+  // מאזין לאירוע (event listener): מכאן: איזה פקד מפעיל איזו פעולה.
   $('filters').addEventListener('submit', loadLeague);
   $('match').addEventListener('change', selectMatch);
   $('team').addEventListener('change', () => {

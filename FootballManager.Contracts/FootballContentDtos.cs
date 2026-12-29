@@ -1,7 +1,13 @@
 // מה הקובץ עושה: מבני הנתונים של שחקנים, קבוצות וניתוח AI.
 // התיקייה: FootballManager.Contracts = מבני הנתונים שעוברים בין הלקוח לשרת (DTO).
 // מי משתמש בו: כל הלקוחות והשרת.
-// DataContract = מותר לשלוח את המחלקה דרך WCF. DataMember = השדה נשלח. Order = הסדר בהודעה.
+// מושגים שחובה לדעת בקובץ הזה:
+// - DTO (Data Transfer Object) = מחלקה שרק מעבירה נתונים בין הלקוח לשרת, בלי לוגיקה.
+// - DataContract ו־DataMember = מסמנים איזו מחלקה ואילו מאפיינים מותר לשלוח ברשת. Order קובע את הסדר בהודעה.
+// - תכונה ומאפיין (field, property) = תכונה היא משתנה של המחלקה, בדרך כלל פרטי. מאפיין
+//     הוא דרך מסודרת לקרוא ערך (get) ולשנות אותו (set).
+// - סריאליזציה (serialization) = הופכים עצם לטקסט (JSON או XML) כדי לשלוח או לשמור אותו, ובחזרה.
+// - דריסה (override) = המחלקה היורשת כותבת מחדש פעולה של מחלקת הבסיס.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Runtime.Serialization;
 
@@ -52,7 +58,7 @@ public sealed class TeamDto
     /// <summary>התקציב.</summary>
     [DataMember(Order = 5)] public decimal Budget { get; set; }
 
-    /// <summary>איך הקבוצה נראית כטקסט ברשימה.</summary>
+    /// <summary>דריסה (override): איך הקבוצה נראית כטקסט ברשימה.</summary>
     public override string ToString() => $"{Name} · {Country} · {League}";
 }
 

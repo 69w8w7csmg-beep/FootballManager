@@ -2,6 +2,12 @@
 // התיקייה: tests = בדיקות אוטומטיות שהשרת עובד נכון.
 // איך מריצים: dotnet run בתיקייה הזאת. כל בדיקה שעברה מדפיסה PASS.
 // הבדיקות עובדות על מסד זמני ועל נתונים מזויפים. הן לא נוגעות במסד האמיתי ולא פונות לאינטרנט.
+// מושגים שחובה לדעת בקובץ הזה:
+// - בדיקת עשן (smoke test) = בדיקה מהירה שהפעולות החשובות עובדות.
+// - ספק מזויף (fake) = מחלקה שמחזירה תשובות קבועות, כדי לבדוק בלי אינטרנט.
+// - ירושה (inheritance) = מחלקה מקבלת את מה שיש במחלקה אחרת ומוסיפה עליו. בקוד: נקודתיים אחרי שם המחלקה.
+// - דריסה (override) = המחלקה היורשת כותבת מחדש פעולה של מחלקת הבסיס.
+// - אימות והרשאה (authentication, authorization) = אימות: מי אתה. הרשאה: מה מותר לך לעשות.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Text;
 using System.Text.Json;
@@ -36,7 +42,7 @@ var service = new FootballManagerService(database,users,new AccessFootballReposi
     new AccessTransferRepository(database),new AccessPlayerStatisticRepository(database),hasher,sessions,new GeminiPlayerAnalysisProvider(gemini),gemini,
     new AiChatHistoryStore(),feed,profiles,plans,builder.Configuration);
 var checkedCases=new List<string>();
-// הפעולה שבודקת: אם התנאי לא נכון, ההרצה נעצרת עם FAILED.
+// הפעולה שבודקת (assert): אם התנאי לא נכון, נזרקת חריגה וההרצה נעצרת עם FAILED.
 void Check(bool ok,string name){if(!ok)throw new Exception("FAILED: "+name);checkedCases.Add(name);Console.WriteLine("PASS: "+name);}
 // קיצור לשליחת פעולה לשרת.
 async Task<FootballHubResponseDto> Call(string action,object payload,string token="")=>await service.FootballHubAsync(token,new(){Action=action,PayloadJson=JsonSerializer.Serialize(payload)});
@@ -54,9 +60,9 @@ var b=await Call("register",new{username="OtherPlayer",password,role="Player",di
 Check(b.Status==200,"Second account registers");
 // אי אפשר להירשם כאדמין.
 Check((await Call("register",new{username="AttackAdmin",password,role="Admin"})).Status==400,"Public registration cannot create Admin");
-// מי שלא מחובר מקבל 401.
+// בדיקת אימות: מי שלא מחובר מקבל 401.
 Check((await Call("session",new{})).Status==401,"Guest cannot read a private profile");
-// שחקן שמנסה פעולה של מאמן מקבל 403.
+// בדיקת הרשאה: שחקן שמנסה פעולה של מאמן מקבל 403.
 Check((await Call("coach.prepare",new{match=10},a.SessionToken)).Status==403,"Player cannot invoke coach AI");
 // כל משתמש משנה רק את הפרופיל שלו.
 Check((await Call("profile.save",new{displayName="שם מעודכן",league=383,season=2024,team=1,userId=999},a.SessionToken)).Status==200,"Profile saves with server-derived owner");
@@ -101,10 +107,10 @@ if(args.Contains("--live"))
 }
 Console.WriteLine($"ALL {checkedCases.Count} CHECKS PASSED. Isolated test artifacts: {root}");
 
-/// <summary>ספק נתונים מזויף. מחזיר תשובות קבועות במקום לפנות לאינטרנט.</summary>
+/// <summary>ספק נתונים מזויף (fake). יורש מ־HttpMessageHandler ומחזיר תשובות קבועות במקום לפנות לאינטרנט.</summary>
 sealed class TestFeed : HttpMessageHandler
 {
-    /// <summary>מחזירה סגל, משחק או קבוצה לפי הכתובת שביקשו.</summary>
+    /// <summary>דריסה (override): מחזירה סגל, משחק או קבוצה לפי הכתובת שביקשו.</summary>
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)
     {
         var path=request.RequestUri!.PathAndQuery;object data;

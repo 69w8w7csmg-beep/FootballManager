@@ -4,7 +4,16 @@
   זוג קבצים: MainWindow.xaml הוא העיצוב, MainWindow.xaml.cs הוא הקוד שרץ בלחיצה.
   מבנה החלון: סרגל עליון, תפריט בצד, ובמרכז ארבעה אזורים שרק אחד מהם מוצג.
   האזורים: GuestHomePanel (בית האורח), ContentBrowsePanel (תוכן), AuthPanel (כניסה והרשמה), DashboardPanel (אחרי כניסה).
-  מילים להכיר: x:Name = השם של הפקד בקוד. Click = הפעולה שרצה בלחיצה. Visibility = מוצג או מוסתר. Style = עיצוב שחוזר על עצמו.
+  מושגים שחובה לדעת בקובץ הזה:
+  - XAML = השפה שבה כותבים את מבנה המסך ב־WPF. כל תג הוא פקד, למשל Button.
+  - פקד (control) = רכיב במסך: Button כפתור, TextBox תיבת טקסט, PasswordBox סיסמה, ComboBox רשימה נפתחת, ListBox רשימה, DataGrid טבלה.
+  - פריסה (layout) = פקדים שמסדרים פקדים אחרים: Grid בשורות ובעמודות, StackPanel אחד אחרי השני, Border מסגרת.
+  - x:Name = השם של הפקד. בעזרתו הקוד ב־C# פונה אל הפקד.
+  - מטפל באירוע (event handler) = הפעולה שרצה כשקורה אירוע. Click מחבר בין לחיצה על כפתור לבין הפעולה.
+  - עיצוב ומשאב (Style, Resource) = עיצוב או צבע שכותבים פעם אחת, ומשתמשים בו בהרבה פקדים עם StaticResource.
+  - Trigger = משנה את העיצוב כשמשהו קורה, למשל כשהעכבר מעל הכפתור.
+  - תבנית (DataTemplate) = קובעת איך נראה כל פריט ברשימה.
+  - ניווט (navigation) = מעבר בין מסכים. כאן שלושה סוגים: החלפת אזור (Visibility), לשוניות (TabControl) וחלון חדש (ShowDialog).
   סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 -->
 <Window x:Class="FootballManager.WPF.Views.MainWindow"
@@ -20,7 +29,7 @@
         Background="#0B1421"
         FontFamily="Segoe UI"
         FlowDirection="LeftToRight">
-    <!-- עיצובים משותפים לחלון. כותבים עיצוב פעם אחת ומשתמשים בו בהרבה כפתורים עם StaticResource. -->
+    <!-- משאבים (Resources) של החלון: עיצובים (Style) שכותבים פעם אחת, ומשתמשים בהם בהרבה כפתורים עם StaticResource. -->
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -206,7 +215,7 @@
         </ResourceDictionary>
     </Window.Resources>
 
-    <!-- Grid מחלק את החלון לשורות ולעמודות. כאן: סרגל עליון, ומתחתיו שאר המסך. -->
+    <!-- פריסה (layout): Grid מחלק את החלון לשורות ולעמודות. כאן: סרגל עליון, ומתחתיו שאר המסך. -->
     <Grid Background="{StaticResource PageBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="76" />
@@ -245,7 +254,7 @@
             </Grid>
         </Border>
 
-        <!-- החלק המרכזי: עמודה אחת לתפריט הצד ועמודה אחת לתוכן. -->
+        <!-- החלק המרכזי. Grid.Row="1" אומר „השורה השנייה”, כי הספירה מתחילה מ־0. עמודה אחת לתפריט הצד ועמודה אחת לתוכן. -->
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="224" />
@@ -340,8 +349,8 @@
                                     <TextBlock Text="לוח המשחקים" Foreground="#F3F6FA" FontSize="17" FontWeight="Bold" />
                                     <TextBlock Text="תוכן לדוגמה שמוצג עד לחיבור טבלאות משחקים למסד הנתונים." Foreground="#91A2B7" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0" />
                                 </StackPanel>
-                                <!-- רשימה (ListBox) בשם MatchesListBox. משחקי הדוגמה של האורח. ItemTemplate קובע איך נראה כל כרטיס. בחירה בשורה מפעילה את
-                                     MatchesListBox_SelectionChanged. -->
+                                <!-- רשימה (ListBox) בשם MatchesListBox. משחקי הדוגמה של האורח. ItemTemplate (תבנית) קובע איך נראה כל
+                                     כרטיס. בחירה בשורה מפעילה את MatchesListBox_SelectionChanged. -->
                                 <ListBox x:Name="MatchesListBox"
                                          Background="Transparent"
                                          BorderThickness="0"
@@ -490,8 +499,8 @@
                             <TextBlock Text="מידע ציבורי נטען משירות WCF" Foreground="#91A2B7" FontSize="13" Margin="0,4,0,0" />
                         </StackPanel>
                     </DockPanel>
-                    <!-- אזור לשוניות (TabControl) בשם ContentTabs. ארבע לשוניות. מעבר ביניהן הוא ניווט בתוך אותו חלון. בחירה בשורה מפעילה את
-                         ContentTabs_SelectionChanged. -->
+                    <!-- אזור לשוניות (TabControl) בשם ContentTabs. ארבע לשוניות. מעבר ביניהן הוא סוג של ניווט בתוך
+                         אותו חלון. בחירה בשורה מפעילה את ContentTabs_SelectionChanged. -->
                     <TabControl x:Name="ContentTabs" Grid.Row="1" Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource DarkTabItemStyle}" SelectionChanged="ContentTabs_SelectionChanged">
                         <!-- לשונית השחקנים: חיפוש לפי שם ועמדה. -->
                         <TabItem Header="שחקנים">
@@ -503,10 +512,10 @@
                                 <DockPanel Grid.Row="0" Margin="0,0,0,10">
                                     <!-- כפתור (Button) ששולח את החיפוש לשרת. לחיצה מפעילה את SearchPlayers_Click. -->
                                     <Button Content="חפש" DockPanel.Dock="Left" Style="{StaticResource PrimaryButtonStyle}" Click="SearchPlayers_Click" />
-                                    <!-- רשימה נפתחת (ComboBox) בשם PlayerPositionFilter. סינון לפי עמדה. -->
+                                    <!-- רשימה נפתחת (ComboBox) בשם PlayerPositionFilter. סינון לפי עמדה. ה־Tag הוא הערך באנגלית שנשלח לשרת. -->
                                     <ComboBox x:Name="PlayerPositionFilter" DockPanel.Dock="Left" Width="150" Margin="0,0,8,0" SelectedIndex="0">
                                         <ComboBoxItem Content="כל העמדות" Tag="" />
-                                        <!-- Content מוצג למשתמש. Tag נשלח לשרת וחייב להיות זהה לערך של Position במסד. -->
+                                        <!-- Content הוא מה שהמשתמש רואה. Tag הוא הערך שנשלח לשרת, והוא חייב להיות כמו Position במסד. -->
                                         <ComboBoxItem Content="שוער" Tag="Goalkeeper" />
                                         <ComboBoxItem Content="הגנה" Tag="Defender" />
                                         <ComboBoxItem Content="קישור" Tag="Midfielder" />
@@ -558,8 +567,8 @@
                             <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="10">
                                 <StackPanel>
                                     <TextBlock Text="ניהול שחקנים" Foreground="#F3F6FA" FontSize="16" FontWeight="Bold" Margin="0,0,0,7" />
-                                    <!-- רשימה (ListBox) בשם ManagerPlayersList. כל השחקנים. בחירה ממלאת את הטופס שמתחת. בחירה בשורה מפעילה את
-                                         ManagerPlayersList_SelectionChanged. -->
+                                    <!-- רשימה (ListBox) בשם ManagerPlayersList. כל השחקנים. בחירה ממלאת את הטופס שמתחת. בחירה
+                                         בשורה מפעילה את ManagerPlayersList_SelectionChanged. -->
                                     <ListBox x:Name="ManagerPlayersList" Height="115" Background="#0D1928" Foreground="#F3F6FA" BorderBrush="#30445C" SelectionChanged="ManagerPlayersList_SelectionChanged" />
                                     <WrapPanel Margin="0,8,0,6">
                                         <!-- תיבת טקסט (TextBox) בשם ManagerPlayerFirstName. שם פרטי. -->
@@ -591,8 +600,8 @@
                                     </WrapPanel>
 
                                     <TextBlock Text="ניהול קבוצות וסגלים" Foreground="#F3F6FA" FontSize="16" FontWeight="Bold" Margin="0,0,0,7" />
-                                    <!-- רשימה (ListBox) בשם ManagerTeamsList. כל הקבוצות. בחירה ממלאת את הטופס ומציגה את הסגל. בחירה בשורה מפעילה את
-                                         ManagerTeamsList_SelectionChanged. -->
+                                    <!-- רשימה (ListBox) בשם ManagerTeamsList. כל הקבוצות. בחירה ממלאת את הטופס ומציגה את הסגל.
+                                         בחירה בשורה מפעילה את ManagerTeamsList_SelectionChanged. -->
                                     <ListBox x:Name="ManagerTeamsList" Height="95" Background="#0D1928" Foreground="#F3F6FA" BorderBrush="#30445C" SelectionChanged="ManagerTeamsList_SelectionChanged" />
                                     <WrapPanel Margin="0,8,0,6">
                                         <!-- תיבת טקסט (TextBox) בשם ManagerTeamName. שם הקבוצה. -->
@@ -665,18 +674,20 @@
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <!-- תיבת סיסמה (PasswordBox) בשם LoginPasswordBox. הסיסמה, מוסתרת בנקודות. כל הקלדה מפעילה את LoginPassword_Changed. -->
+                                        <!-- תיבת סיסמה (PasswordBox) בשם LoginPasswordBox. הסיסמה, מוסתרת בנקודות. PasswordBox הוא פקד
+                                             מיוחד לסיסמאות. כל הקלדה מפעילה את LoginPassword_Changed. -->
                                         <PasswordBox x:Name="LoginPasswordBox" Style="{StaticResource DarkPasswordBoxStyle}" MaxLength="128" PasswordChanged="LoginPassword_Changed" />
-                                        <!-- תיבת טקסט (TextBox) בשם LoginPasswordTextBox. אותה סיסמה בטקסט גלוי. מוצגת רק אחרי לחיצה על העין. כל הקלדה מפעילה את
-                                             LoginPasswordText_Changed. -->
+                                        <!-- תיבת טקסט (TextBox) בשם LoginPasswordTextBox. אותה סיסמה בטקסט גלוי. מוצגת רק אחרי לחיצה
+                                             על העין. כל הקלדה מפעילה את LoginPasswordText_Changed. -->
                                         <TextBox x:Name="LoginPasswordTextBox" Grid.Column="0" Style="{StaticResource DarkTextBoxStyle}" MaxLength="128" Visibility="Collapsed" TextChanged="LoginPasswordText_Changed" />
-                                        <!-- כפתור הצגה והסתרה (ToggleButton) בשם LoginShowPasswordButton. העין: מציג או מסתיר את הסיסמה. לחיצה מפעילה את
-                                             LoginShowPassword_Click. -->
+                                        <!-- כפתור הצגה והסתרה (ToggleButton) בשם LoginShowPasswordButton. העין: מציג או מסתיר
+                                             את הסיסמה. לחיצה מפעילה את LoginShowPassword_Click. -->
                                         <ToggleButton x:Name="LoginShowPasswordButton" Grid.Column="1" Style="{StaticResource PasswordEyeStyle}" Click="LoginShowPassword_Click" automation:AutomationProperties.Name="הצגה או הסתרה של הסיסמה" />
                                     </Grid>
                                     <!-- טקסט לתצוגה (TextBlock) בשם LoginValidationText. הערה אדומה כשמשהו לא תקין. -->
                                     <TextBlock x:Name="LoginValidationText" Foreground="#FF8C83" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10" />
-                                    <!-- כפתור (Button) בשם LoginButton. כבוי בהתחלה, ונדלק רק כשהשם והסיסמה תקינים. לחיצה מפעילה את Login_Click. -->
+                                    <!-- כפתור (Button) בשם LoginButton. כבוי בהתחלה (IsEnabled), ונדלק רק אחרי בדיקת תקינות
+                                         (validation) של השם והסיסמה. לחיצה מפעילה את Login_Click. -->
                                     <Button x:Name="LoginButton" Style="{StaticResource PrimaryButtonStyle}" Content="התחבר" Height="44" IsEnabled="False" Click="Login_Click" />
                                     <!-- טקסט לתצוגה (TextBlock) בשם LoginMessageText. מה השרת ענה, למשל „שם המשתמש או הסיסמה שגויים”. -->
                                     <TextBlock x:Name="LoginMessageText" Foreground="#BFD0E0" TextWrapping="Wrap" Margin="0,12,0,0" />
@@ -713,21 +724,22 @@
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <!-- תיבת סיסמה (PasswordBox) בשם RegisterConfirmPasswordBox. הקלדת הסיסמה בפעם השנייה, כדי לוודא שאין טעות. כל הקלדה מפעילה את
-                                             RegisterConfirmPassword_Changed. -->
+                                        <!-- תיבת סיסמה (PasswordBox) בשם RegisterConfirmPasswordBox. הקלדת הסיסמה בפעם השנייה, כדי לוודא
+                                             שאין טעות. כל הקלדה מפעילה את RegisterConfirmPassword_Changed. -->
                                         <PasswordBox x:Name="RegisterConfirmPasswordBox" Style="{StaticResource DarkPasswordBoxStyle}" MaxLength="128" PasswordChanged="RegisterConfirmPassword_Changed" />
-                                        <!-- תיבת טקסט (TextBox) בשם RegisterConfirmPasswordTextBox. אותו אישור בטקסט גלוי. כל הקלדה מפעילה את
-                                             RegisterConfirmPasswordText_Changed. -->
+                                        <!-- תיבת טקסט (TextBox) בשם RegisterConfirmPasswordTextBox. אותו אישור בטקסט גלוי. כל
+                                             הקלדה מפעילה את RegisterConfirmPasswordText_Changed. -->
                                         <TextBox x:Name="RegisterConfirmPasswordTextBox" Style="{StaticResource DarkTextBoxStyle}" MaxLength="128" Visibility="Collapsed" TextChanged="RegisterConfirmPasswordText_Changed" />
-                                        <!-- כפתור הצגה והסתרה (ToggleButton) בשם RegisterShowConfirmButton. העין של אישור הסיסמה. לחיצה מפעילה את
-                                             RegisterShowConfirm_Click. -->
+                                        <!-- כפתור הצגה והסתרה (ToggleButton) בשם RegisterShowConfirmButton. העין של אישור
+                                             הסיסמה. לחיצה מפעילה את RegisterShowConfirm_Click. -->
                                         <ToggleButton x:Name="RegisterShowConfirmButton" Grid.Column="1" Style="{StaticResource PasswordEyeStyle}" Click="RegisterShowConfirm_Click" automation:AutomationProperties.Name="הצגה או הסתרה של אישור הסיסמה" />
                                     </Grid>
                                     <!-- טקסט לתצוגה (TextBlock) בשם RegisterConfirmPasswordHint. הערה כשהסיסמאות לא זהות. -->
                                     <TextBlock x:Name="RegisterConfirmPasswordHint" Foreground="#FF8C83" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,11" />
                                     <!-- טקסט לתצוגה (TextBlock) בשם RegisterValidationText. הודעה כללית על הטופס. -->
                                     <TextBlock x:Name="RegisterValidationText" Foreground="#91A2B7" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,9" />
-                                    <!-- כפתור (Button) בשם RegisterButton. כבוי בהתחלה, ונדלק רק כשכל השדות תקינים. לחיצה מפעילה את Register_Click. -->
+                                    <!-- כפתור (Button) בשם RegisterButton. כבוי בהתחלה (IsEnabled), ונדלק רק אחרי בדיקת תקינות
+                                         (validation) של כל השדות. לחיצה מפעילה את Register_Click. -->
                                     <Button x:Name="RegisterButton" Style="{StaticResource PrimaryButtonStyle}" Content="יצירת חשבון" Height="44" IsEnabled="False" Click="Register_Click" />
                                     <!-- טקסט לתצוגה (TextBlock) בשם RegisterMessageText. מה השרת ענה. -->
                                     <TextBlock x:Name="RegisterMessageText" Foreground="#BFD0E0" TextWrapping="Wrap" Margin="0,12,0,0" />
@@ -760,7 +772,7 @@
                         <!-- טקסט לתצוגה (TextBlock) בשם RoleHomeText. הסבר קצר לפי התפקיד. -->
                         <TextBlock x:Name="RoleHomeText" Foreground="#E5ECF4" FontSize="15" TextWrapping="Wrap" />
                     </Border>
-                    <!-- הכפתורים מוצגים לפי תפקיד לנוחות; שירות WCF מאמת הרשאה מחדש לכל בקשה. -->
+                    <!-- הכפתורים מוצגים לפי התפקיד, לנוחות בלבד. השרת בודק הרשאה (authorization) בכל בקשה. -->
                     <StackPanel Grid.Row="2" HorizontalAlignment="Right" Margin="0,0,0,12">
                         <StackPanel Orientation="Horizontal">
                             <!-- כפתור (Button) בשם OpenMatchesButton. פותח את חלון המשחקים. מוצג לשחקן ולמאמן. לחיצה מפעילה את OpenMatches_Click. -->
@@ -769,8 +781,8 @@
                             <!-- כפתור (Button) בשם OpenCycle4Button. פותח את חלון ההעברות והסטטיסטיקות. מוצג רק למאמן. לחיצה מפעילה את OpenCycle4_Click. -->
                             <Button x:Name="OpenCycle4Button" Content="העברות וסטטיסטיקות" Style="{StaticResource PrimaryButtonStyle}"
                                     Padding="20,10" Margin="8,0,0,0" Visibility="Collapsed" Click="OpenCycle4_Click"/>
-                            <!-- כפתור (Button) בשם PlayerTransferAttemptButton. מוצג לשחקן אחרי שמאמן שמר העברה. מראה שהשרת חוסם פעולה בלי הרשאה. לחיצה
-                                 מפעילה את PlayerTransferAttempt_Click. -->
+                            <!-- כפתור (Button) בשם PlayerTransferAttemptButton. מוצג לשחקן אחרי שמאמן שמר העברה. מראה שהשרת חוסם
+                                 פעולה בלי הרשאה. לחיצה מפעילה את PlayerTransferAttempt_Click. -->
                             <Button x:Name="PlayerTransferAttemptButton" Content="בדיקת הרשאה להעברה"
                                     Style="{StaticResource SecondaryButtonStyle}" Padding="20,10" Margin="8,0,0,0"
                                     Visibility="Collapsed" Click="PlayerTransferAttempt_Click"/>
@@ -793,7 +805,8 @@
                         <Button Background="{StaticResource PanelBrush}" BorderBrush="#30445C" Padding="12" Margin="0,0,8,0" Click="AdminCardStats_Click"><StackPanel><TextBlock Text="סטטיסטיקות" Foreground="#F3F6FA" FontWeight="Bold" /><TextBlock x:Name="AdminStatsCardValue" Text="טוען חשבונות…" Foreground="#BFD0E0" FontSize="11" Margin="0,5,0,0" /></StackPanel></Button>
                         <Button Background="{StaticResource PanelBrush}" BorderBrush="#30445C" Padding="12" Click="AdminCardCommunication_Click"><StackPanel><TextBlock Text="תקשורת" Foreground="#F3F6FA" FontWeight="Bold" /><TextBlock x:Name="AdminCommunicationCardValue" Text="ספר משתמשים" Foreground="#BFD0E0" FontSize="11" Margin="0,5,0,0" /></StackPanel></Button>
                     </UniformGrid>
-                    <!-- קבוצת פקדים (GroupBox) בשם AdminPanel. ניהול החשבונות. מוצג רק לאדמין. גם אם מישהו יציג אותו בכוח, השרת יחסום. -->
+                    <!-- קבוצת פקדים (GroupBox) בשם AdminPanel. ניהול החשבונות. מוצג רק לאדמין. גם אם
+                         מישהו יציג אותו בכוח, השרת יחסום אותו (authorization). -->
                     <GroupBox x:Name="AdminPanel" Grid.Row="3" Header="ניהול משתמשים" Foreground="#F3F6FA" Background="{StaticResource PanelBrush}" Visibility="Collapsed" Padding="14">
                         <Grid>
                             <Grid.RowDefinitions>
@@ -824,8 +837,8 @@
                                         <TextBox x:Name="AdminNewUsernameTextBox" Grid.Column="0" Style="{StaticResource DarkTextBoxStyle}" MaxLength="30" ToolTip="שם משתמש" TextChanged="AdminCreateInput_Changed" Margin="0,0,6,0" />
                                         <!-- תיבת סיסמה (PasswordBox) בשם AdminNewPasswordBox. סיסמה התחלתית לחשבון החדש. כל הקלדה מפעילה את AdminCreateInput_Changed. -->
                                         <PasswordBox x:Name="AdminNewPasswordBox" Grid.Column="1" Style="{StaticResource DarkPasswordBoxStyle}" MaxLength="128" ToolTip="סיסמה התחלתית" PasswordChanged="AdminCreateInput_Changed" Margin="0,0,6,0" />
-                                        <!-- רשימה נפתחת (ComboBox) בשם AdminNewRoleComboBox. התפקיד של החשבון החדש. בחירה בשורה מפעילה את
-                                             AdminCreateRole_SelectionChanged. -->
+                                        <!-- רשימה נפתחת (ComboBox) בשם AdminNewRoleComboBox. התפקיד של החשבון החדש. בחירה
+                                             בשורה מפעילה את AdminCreateRole_SelectionChanged. -->
                                         <ComboBox x:Name="AdminNewRoleComboBox" Grid.Column="2" SelectedIndex="0" SelectionChanged="AdminCreateRole_SelectionChanged" Margin="0,0,6,0">
                                             <ComboBoxItem Content="שחקן" Tag="Player" />
                                             <ComboBoxItem Content="מאמן" Tag="Manager" />
@@ -838,8 +851,8 @@
                             </Border>
                             <StackPanel Grid.Row="3" Margin="0,3,0,8">
                                 <TextBlock Text="תפקיד חדש" Foreground="#B9C7D6" Margin="0,0,0,4" />
-                                <!-- רשימה נפתחת (ComboBox) בשם AdminRoleComboBox. התפקיד החדש למשתמש שנבחר. בחירה בשורה מפעילה את
-                                     AdminRoleComboBox_SelectionChanged. -->
+                                <!-- רשימה נפתחת (ComboBox) בשם AdminRoleComboBox. התפקיד החדש למשתמש שנבחר. בחירה
+                                     בשורה מפעילה את AdminRoleComboBox_SelectionChanged. -->
                                 <ComboBox x:Name="AdminRoleComboBox" SelectionChanged="AdminRoleComboBox_SelectionChanged" SelectedIndex="0">
                                     <ComboBoxItem Content="שחקן" Tag="Player" />
                                     <ComboBoxItem Content="מאמן" Tag="Manager" />

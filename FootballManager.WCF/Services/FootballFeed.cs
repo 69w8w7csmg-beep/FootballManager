@@ -2,6 +2,13 @@
 // התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
 // מי משתמש בו: FootballManagerService.FootballHub.cs והקבצים בתיקייה Web.
 // המפתח של API-Football נמצא רק בשרת, במשתנה סביבה. הלקוח אף פעם לא רואה אותו.
+// מושגים שחובה לדעת בקובץ הזה:
+// - API = הדרך שבה תוכנה אחת מבקשת נתונים מתוכנה אחרת.
+// - מפתח API ומשתנה סביבה = המפתח מזהה אותנו אצל שירות חיצוני. הוא נשמר בהגדרות Windows (environment variable) ולא בקוד.
+// - HTTP = הדרך שבה לקוח שולח בקשה (request) והשרת מחזיר תשובה (response). GET קורא, POST שולח, PUT שומר, DELETE מוחק.
+// - מטמון (cache) = שומרים תשובה לזמן קצר, כדי לא לבקש שוב את אותו הדבר.
+// - מנעול (SemaphoreSlim) = נותן רק לפעולה אחת להיכנס בכל רגע, כדי ששתי בקשות לא יפריעו זו לזו.
+// - חריגה (exception) = שגיאה בזמן ריצה. try מנסה, catch מטפל בשגיאה, finally רץ תמיד.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Net;
 using System.Text.Json;
@@ -21,7 +28,7 @@ public sealed class FootballFeed(HttpClient http, IMemoryCache cache, IConfigura
     // התיקייה שבה נשמרות תשובות של הספק.
     private readonly string _cacheDirectory = configuration["FootballFeed:CacheDirectory"] ??
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FootballManager", "FootballFeed");
-    /// <summary>קוראת את המפתח ממשתנה הסביבה. מחפשת בשני שמות אפשריים.</summary>
+    /// <summary>קוראת את מפתח ה־API ממשתנה סביבה (environment variable), ולא מהקוד. מחפשת בשני שמות אפשריים.</summary>
     internal static string? ApiKey
     {
         get
@@ -30,10 +37,10 @@ public sealed class FootballFeed(HttpClient http, IMemoryCache cache, IConfigura
             return (string.IsNullOrWhiteSpace(key) ? Environment.GetEnvironmentVariable("FOOTBALLMANAGER_FOOTBALL_API_KEY") : key)?.Trim();
         }
     }
-    /// <summary>מחזירה נתונים. אם יש תשובה שמורה שעדיין טרייה, משתמשת בה. אחרת פונה לספק ושומרת את התשובה (מטמון, cache).</summary>
+    /// <summary>מחזירה נתונים. אם יש במטמון (cache) תשובה שעדיין טרייה, משתמשת בה. אחרת פונה לספק ושומרת את התשובה.</summary>
     public async Task<JsonElement> GetAsync(string path, TimeSpan lifetime, CancellationToken cancellationToken)
     {
-        // המטמון מכיל תשובות ספק אמיתיות בלבד. אין החלפה בנתוני ההדגמה של Access.
+        // במטמון (cache) יש רק תשובות אמיתיות של הספק, לא נתוני דוגמה.
         var file = Path.Combine(_cacheDirectory, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path))) + ".json");
         await Gate.WaitAsync(cancellationToken);
         try
@@ -83,9 +90,9 @@ public sealed class FootballFeed(HttpClient http, IMemoryCache cache, IConfigura
         }
         RequestTimes.Enqueue(DateTime.UtcNow);
 
-        // המפתח נשלח בכותרת של הבקשה ולא בכתובת.
+        // המפתח נשלח בכותרת (header) של הבקשה ולא בכתובת.
         using var request = new HttpRequestMessage(HttpMethod.Get, path);
-        // המפתח נשלח בכותרת HTTPS רק לספק. הוא אינו חלק מהתשובה לדפדפן.
+        // המפתח נשלח רק לספק, ולא חוזר לדפדפן.
         request.Headers.Add("x-apisports-key", key);
         try
         {
@@ -108,7 +115,7 @@ public sealed class FootballFeed(HttpClient http, IMemoryCache cache, IConfigura
                 ((errors.ValueKind == JsonValueKind.Array && errors.GetArrayLength() > 0) ||
                  (errors.ValueKind == JsonValueKind.Object && errors.EnumerateObject().Any())))
             {
-                // הספק עשוי להחזיר שגיאה גם עם HTTP 200, למשל עונה שאינה זמינה במנוי.
+                // למשל: העונה לא כלולה במנוי.
                 if (errors.ValueKind == JsonValueKind.Object && errors.EnumerateObject().Any(e =>
                     e.Name.Contains("rate", StringComparison.OrdinalIgnoreCase) || e.Name.Contains("requests", StringComparison.OrdinalIgnoreCase)))
                     throw new FootballFeedException(429, "מכסת הבקשות או קצב הבקשות של ספק הנתונים הושגו. נסה שוב בהמשך.");
@@ -130,7 +137,7 @@ public sealed class FootballFeed(HttpClient http, IMemoryCache cache, IConfigura
     }
 }
 
-/// <summary>שגיאה שלנו: קוד HTTP והודעה שמותר להציג למשתמש.</summary>
+/// <summary>סוג חריגה משלנו. יורשת מ־Exception ומוסיפה קוד HTTP. ההודעה שלה מותרת להצגה למשתמש.</summary>
 public sealed class FootballFeedException(int status, string message) : Exception(message)
 {
     // קוד ה־HTTP שיוחזר ללקוח.

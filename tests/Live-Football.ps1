@@ -2,6 +2,9 @@
 # התיקייה: tests = בדיקות אוטומטיות שהשרת עובד נכון.
 # איך מריצים: ב־PowerShell 7, כששרת פועל. מעבירים את הכתובת שלו ב־BaseUrl. הבדיקה יוצרת חשבון מאמן חדש במסד של השרת הזה.
 # היא משתמשת במכסת הבקשות של API-Football ושל Gemini.
+# מושגים שחובה לדעת בקובץ הזה:
+# - סקריפט (script) = קובץ של פקודות שרצות אחת אחרי השנייה. כאן הוא כתוב ב־PowerShell.
+# - קוד תשובה (status code) = מספר שאומר מה קרה לבקשה: 200 הצליחה, 400 לא תקינה, 401 לא מחובר, 403 אין הרשאה.
 # סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 # הכתובת של השרת שבודקים.
 param([string]$BaseUrl='http://localhost:5153')
@@ -56,7 +59,7 @@ $analysis=Call-Hub 'scout' @{league=383;season=2024;team=$club.team.id;player=$s
 if($analysis.answer.Length -lt 40){throw 'AI analysis missing'}
 $preparation=Call-Hub 'coach.prepare' @{match=$game.fixture.id} $manager
 if($preparation.answer.Length -lt 40){throw 'Coach preparation missing'}
-# פרטי בדיקה זמניים נשארים רק בתיקייה qa המוחרגת מגיטהאב.
+# הדוח נשמר רק בתיקייה qa, שלא עולה ל־GitHub.
 @{username=$username;password=$password;team=$club.team.id;match=$game.fixture.id;player=$selected.player.id}|ConvertTo-Json|Set-Content (Join-Path $qaRoot 'test-account.json') -Encoding utf8
 # שומרים דוח קצר בקובץ JSON.
 $report=[ordered]@{IsraelTeams=$teams.Count;Club=$club.team.name;SeasonPlayers=$squad.players.Count;CurrentPlayers=$players.Count;Fixtures=$games.Count;Fixture=$game.fixture.id;LineupTeams=$lineups.Count;StartingPlayers=@($lineups|ForEach-Object {$_.startXI}).Count;PerformanceTeams=$performance.Count;Events=$events.Count;ManagerRole=$session.role;SavedStarters=$loaded.plan.starters.Count;AnalysisPlayer=$selected.player.name;AnalysisCharacters=$analysis.answer.Length;PreparationCharacters=$preparation.answer.Length;MissingPreparationData=$preparation.missing}

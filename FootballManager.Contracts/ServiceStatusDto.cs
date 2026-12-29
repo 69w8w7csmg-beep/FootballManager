@@ -1,7 +1,14 @@
 // מה הקובץ עושה: מבני הנתונים של מצב השרת, הרשמה, התחברות וניהול חשבונות.
 // התיקייה: FootballManager.Contracts = מבני הנתונים שעוברים בין הלקוח לשרת (DTO).
 // מי משתמש בו: כל הלקוחות והשרת.
-// DataContract = מותר לשלוח את המחלקה דרך WCF. DataMember = השדה נשלח. Order = הסדר בהודעה.
+// מושגים שחובה לדעת בקובץ הזה:
+// - DTO (Data Transfer Object) = מחלקה שרק מעבירה נתונים בין הלקוח לשרת, בלי לוגיקה.
+// - DataContract ו־DataMember = מסמנים איזו מחלקה ואילו מאפיינים מותר לשלוח ברשת. Order קובע את הסדר בהודעה.
+// - תכונה ומאפיין (field, property) = תכונה היא משתנה של המחלקה, בדרך כלל פרטי. מאפיין
+//     הוא דרך מסודרת לקרוא ערך (get) ולשנות אותו (set).
+// - Hash ו־Salt = Hash הוא חישוב לכיוון אחד: אי אפשר להחזיר ממנו את הסיסמה. Salt הוא
+//     תוספת אקראית, ולכן גם שתי סיסמאות זהות נשמרות אחרת.
+// - אסימון (token) = טקסט אקראי שהשרת נותן אחרי התחברות. הלקוח שולח אותו בכל בקשה, במקום הסיסמה.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Runtime.Serialization;
 
@@ -129,7 +136,7 @@ public sealed class ManagedUserDto
     [DataMember(Order = 4)]
     public bool IsBlocked { get; set; }
 
-    /// <summary>איך החשבון נראה כטקסט ברשימה.</summary>
+    /// <summary>דריסה (override): איך החשבון נראה כטקסט ברשימה.</summary>
     public override string ToString()
     {
         return $"{Username} | {Role} | {(IsBlocked ? "חסום" : "פעיל")}";

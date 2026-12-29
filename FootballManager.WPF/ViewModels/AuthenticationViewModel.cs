@@ -1,10 +1,15 @@
 // מה הקובץ עושה: בודק את טפסי ההתחברות וההרשמה עוד לפני ששולחים לשרת.
 // התיקייה: ViewModels = הנתונים והפעולות של המסכים, בלי העיצוב (MVVM).
 // מי משתמש בו: MainWindow. השרת בודק שוב את אותם הכללים ב־AccountRules.
+// מושגים שחובה לדעת בקובץ הזה:
+// - בדיקת תקינות (validation) = בודקים שהקלט הגיוני לפני שמשתמשים בו. בלקוח זה לנוחות, ובשרת זה לאבטחה.
+// - פעולה סטטית (static) = שייכת למחלקה עצמה. משתמשים בה בלי ליצור עצם.
+// - רשומה (record) = מחלקה קצרה שתפקידה רק להחזיק נתונים.
+// - null = אין ערך. סימן שאלה אחרי הטיפוס, למשל int?, אומר שמותר שהערך יהיה ריק.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 namespace FootballManager.WPF.ViewModels;
 
-/// <summary>כללי הטפסים: אורך שם משתמש, אורך סיסמה ואישור סיסמה.</summary>
+/// <summary>בדיקת התקינות (validation) של טופסי הכניסה וההרשמה: אורך השם, אורך הסיסמה ואישור הסיסמה.</summary>
 public sealed class AuthenticationViewModel
 {
     // „Touched” אומר שהמשתמש כבר הקליד בשדה. לפני זה לא מציגים שגיאה אדומה.
@@ -66,7 +71,7 @@ public sealed class AuthenticationViewModel
     /// <summary>כללי שם המשתמש: 3 עד 30 תווים, רק אותיות באנגלית, ספרות וקו תחתון.
     /// מחזירה הודעת שגיאה, או null אם השם תקין.</summary>
     /// <param name="username">שם המשתמש.</param>
-    /// <returns>הודעת שגיאה אם הבדיקה נכשלה, או null אם הנתונים תקינים.</returns>
+    /// <returns>הודעת שגיאה, או null אם הכול תקין.</returns>
     public static string? ValidateUsername(string? username)
     {
         if (string.IsNullOrWhiteSpace(username))
@@ -86,7 +91,7 @@ public sealed class AuthenticationViewModel
 
     /// <summary>כללי הסיסמה: 8 עד 128 תווים. מחזירה הודעת שגיאה, או null אם היא תקינה.</summary>
     /// <param name="password">הסיסמה שהוקלדה.</param>
-    /// <returns>הודעת שגיאה אם הבדיקה נכשלה, או null אם הנתונים תקינים.</returns>
+    /// <returns>הודעת שגיאה, או null אם הכול תקין.</returns>
     public static string? ValidatePassword(string? password)
     {
         if (string.IsNullOrEmpty(password))
@@ -100,10 +105,10 @@ public sealed class AuthenticationViewModel
     }
 }
 
-/// <summary>תוצאת הבדיקה של טופס הכניסה: הודעה והאם אפשר לשלוח.</summary>
+/// <summary>רשומה (record): תוצאת הבדיקה של טופס הכניסה: הודעה והאם אפשר לשלוח.</summary>
 public readonly record struct LoginValidation(string Message, bool CanSubmit);
 
-/// <summary>תוצאת הבדיקה של טופס ההרשמה: הודעה לכל שדה והאם אפשר לשלוח.</summary>
+/// <summary>רשומה (record): תוצאת הבדיקה של טופס ההרשמה: הודעה לכל שדה והאם אפשר לשלוח.</summary>
 public readonly record struct RegistrationValidation(
     string? UsernameHint, string? PasswordHint, string? ConfirmationHint,
     string Message, bool CanSubmit);

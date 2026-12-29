@@ -2,6 +2,13 @@
 // התיקייה: Services = הקוד שמדבר עם השרת.
 // מי משתמש בו: MainPage ו־FootballWorkspacePage.
 // ב־WPF יש ספרייה מוכנה ל־WCF. כאן ההודעה נבנית בקוד שלנו.
+// מושגים שחובה לדעת בקובץ הזה:
+// - WCF = טכנולוגיה של Microsoft לבניית שירות, שתוכנות אחרות קוראות לפעולות שלו. כאן משתמשים ב־CoreWCF, שמתאים ל־.NET החדש.
+// - SOAP = מבנה קבוע של הודעה ב־XML. כך הלקוח והשרת של WCF מדברים.
+// - סריאליזציה (serialization) = הופכים עצם לטקסט (JSON או XML) כדי לשלוח או לשמור אותו, ובחזרה.
+// - async ו־await = מחכים לפעולה ארוכה, כמו פנייה לשרת, בלי לתקוע את התוכנה. Task הוא הפעולה שמחכים לה.
+// - גנריות (generics) = האות T בסוגריים משולשים אומרת שאותו קוד מתאים לכל סוג של נתון.
+// - חריגה (exception) = שגיאה בזמן ריצה. try מנסה, catch מטפל בשגיאה, finally רץ תמיד.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Net;
 using System.Runtime.Serialization;
@@ -33,13 +40,13 @@ public sealed class WcfClient(HttpClient http)
     // השם שמאפשר לכתוב שערך הוא ריק (nil).
     private static readonly XNamespace Xsi = "http://www.w3.org/2001/XMLSchema-instance";
 
-    /// <summary>שולחת כל פעולה לשרת לפי השם שלה, ומחזירה תשובה מהסוג T. &lt;T&gt; הוא טיפוס גנרי: פעולה אחת לכל סוגי התשובות.</summary>
-    /// <param name="operation">שם הפעולה בחוזה ה־SOAP.</param>
-    /// <param name="arguments">שמות פרמטרים וערכים לפי חוזה WCF.</param>
-    /// <returns>ה־DTO שחזר מהשירות. דחיית HTTP מועברת למסך כ־WcfRequestException.</returns>
+    /// <summary>שולחת כל פעולה לשרת לפי השם שלה, ומחזירה תשובה מהסוג T (גנריות): פעולה אחת לכל סוגי התשובות.</summary>
+    /// <param name="operation">שם הפעולה, כמו שהוא כתוב בחוזה (Service Contract).</param>
+    /// <param name="arguments">הפרמטרים של הפעולה: שם וערך.</param>
+    /// <returns>ה־DTO שחזר מהשרת. אם השרת דחה את הבקשה, נזרקת חריגה מסוג WcfRequestException.</returns>
     public async Task<T> CallAsync<T>(string operation, params (string Name, object? Value)[] arguments)
     {
-        // בונים את הודעת ה־XML: מעטפה, גוף, שם הפעולה והפרמטרים.
+        // בונים הודעת SOAP ב־XML: מעטפה (Envelope), גוף (Body), שם הפעולה והפרמטרים.
         var payload = new XElement(Soap + "Envelope",
             new XElement(Soap + "Body", new XElement(Service + operation, arguments.Select(WriteArgument))));
         using var request = new HttpRequestMessage(HttpMethod.Post, Address);
@@ -53,7 +60,7 @@ public sealed class WcfClient(HttpClient http)
             throw new WcfRequestException(response.StatusCode);
         }
 
-        // מוציאים את התוצאה מתוך ה־XML והופכים אותה לאובייקט.
+        // דה־סריאליזציה: מוציאים את התוצאה מתוך ה־XML והופכים אותה לעצם.
         var envelope = XElement.Parse(await response.Content.ReadAsStringAsync());
         var result = envelope.Element(Soap + "Body")?.Element(Service + (operation + "Response"))
             ?.Element(Service + (operation + "Result"));
@@ -67,7 +74,7 @@ public sealed class WcfClient(HttpClient http)
     }
 
     /// <summary>הופכת פרמטר אחד ל־XML.</summary>
-    /// <param name="argument">שם פרמטר WCF והערך שמקודד עבורו.</param>
+    /// <param name="argument">פרמטר אחד: שם וערך.</param>
     private static XElement WriteArgument((string Name, object? Value) argument)
     {
         var name = Service + argument.Name;
@@ -79,8 +86,8 @@ public sealed class WcfClient(HttpClient http)
         };
     }
 
-    /// <summary>הופכת אובייקט שלם (DTO) ל־XML.</summary>
-    /// <param name="value">הערך הראשוני לתצוגה.</param>
+    /// <summary>סריאליזציה: הופכת עצם שלם (DTO) ל־XML.</summary>
+    /// <param name="value">העצם שהופכים ל־XML.</param>
     private static XElement WriteDto(XName name, object value)
     {
         var serializer = new DataContractSerializer(value.GetType(), name.LocalName, name.NamespaceName);
@@ -90,7 +97,7 @@ public sealed class WcfClient(HttpClient http)
     }
 }
 
-/// <summary>שגיאה ששומרת את קוד ה־HTTP של השרת.</summary>
+/// <summary>סוג חריגה משלנו. יורשת מ־Exception ושומרת את קוד התשובה של השרת.</summary>
 public sealed class WcfRequestException(HttpStatusCode status) : Exception
 {
     // הקוד שחזר מהשרת.

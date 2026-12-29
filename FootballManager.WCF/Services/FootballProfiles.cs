@@ -2,6 +2,12 @@
 // התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
 // מי משתמש בו: FootballManagerService.FootballHub.cs.
 // הפרופיל נשמר בקובץ JSON במחשב של השרת, ולא במסד Access.
+// מושגים שחובה לדעת בקובץ הזה:
+// - JSON = טקסט שמתאר נתונים בזוגות של שם וערך.
+// - סריאליזציה (serialization) = הופכים עצם לטקסט (JSON או XML) כדי לשלוח או לשמור אותו, ובחזרה.
+// - רשומה (record) = מחלקה קצרה שתפקידה רק להחזיק נתונים.
+// - async ו־await = מחכים לפעולה ארוכה, כמו פנייה לשרת, בלי לתקוע את התוכנה. Task הוא הפעולה שמחכים לה.
+// - מנעול (SemaphoreSlim) = נותן רק לפעולה אחת להיכנס בכל רגע, כדי ששתי בקשות לא יפריעו זו לזו.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Security.Cryptography;
 using System.Text;
@@ -35,7 +41,8 @@ public sealed class FootballProfiles(AccessDatabase database, IConfiguration con
         return await JsonSerializer.DeserializeAsync<FootballProfile>(input, Json);
     }
 
-    /// <summary>שומרת פרופיל. קודם כותבת לקובץ זמני ורק אז מחליפה, כדי שהקובץ לא ייהרס אם משהו נקטע באמצע.</summary>
+    /// <summary>סריאליזציה: הופכת את הפרופיל ל־JSON ושומרת בקובץ. קודם כותבת לקובץ זמני ורק אז
+    /// מחליפה, כדי שהקובץ לא ייהרס אם משהו נקטע באמצע.</summary>
     public async Task SaveAsync(int owner, FootballProfile profile)
     {
         await _gate.WaitAsync();

@@ -1,10 +1,16 @@
 // מה הקובץ עושה: משחק לדוגמה שהאורח רואה במסך הבית, לפני שהתחבר.
 // התיקייה: Models = מחלקות נתונים שקיימות רק בלקוח.
 // מי משתמש בו: GuestMatchesViewModel. הנתונים כתובים כאן בקוד ולא מגיעים מהמסד.
+// מושגים שחובה לדעת בקובץ הזה:
+// - מחלקה ועצם (class, object) = מחלקה היא תבנית. עצם הוא דבר אחד שנוצר ממנה, בעזרת new.
+// - תכונה ומאפיין (field, property) = תכונה היא משתנה של המחלקה, בדרך כלל פרטי. מאפיין
+//     הוא דרך מסודרת לקרוא ערך (get) ולשנות אותו (set).
+// - MVVM = חלוקה לשלושה: Model הוא הנתונים, View הוא המסך, ViewModel מחזיק את הנתונים והפעולות של המסך.
+// - פעולה סטטית (static) = שייכת למחלקה עצמה. משתמשים בה בלי ליצור עצם.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 namespace FootballManager.WPF.Models;
 
-/// <summary>משחק אחד לדוגמה. sealed אומר שאי אפשר לרשת מהמחלקה.</summary>
+/// <summary>משחק אחד לדוגמה. זה Model: מחזיק נתונים בלבד. sealed אומר שאי אפשר לרשת מהמחלקה.</summary>
 public sealed class GuestMatch
 {
     // שם הליגה.
@@ -22,7 +28,7 @@ public sealed class GuestMatch
     // true אם המשחק נגמר. לפי זה עובד הסינון.
     public bool IsFinished { get; init; }
 
-    /// <summary>ארבעה משחקים לדוגמה למסך האורח.</summary>
+    /// <summary>ארבעה משחקים לדוגמה. static אומר שהרשימה שייכת למחלקה, ולא צריך ליצור עצם כדי לקרוא אותה.</summary>
     public static IReadOnlyList<GuestMatch> DemoFixtures =>
     [
         new()

@@ -1,7 +1,14 @@
 // מה הקובץ עושה: כל הפעולות על טבלת המשתמשים (Users): חיפוש, יצירה, עדכון ומחיקה.
 // התיקייה: Data = הקוד שמדבר עם מסד הנתונים Access.
 // מי משתמש בו: FootballManagerService בהרשמה, בהתחברות ובניהול החשבונות, ו־Program.cs בפקודות התחזוקה.
-// סימן השאלה בתוך ה־SQL הוא פרמטר. הערך נשלח בנפרד מהפקודה, וכך משתמש לא יכול להכניס SQL משלו (SQL Injection).
+// מושגים שחובה לדעת בקובץ הזה:
+// - Repository = מחלקה שכל תפקידה לדבר עם טבלאות במסד. שאר הקוד לא כותב SQL.
+// - SQL ו־CRUD = SQL היא השפה של מסד הנתונים: INSERT מוסיף, SELECT קורא, UPDATE מעדכן, DELETE מוחק. ארבע הפעולות יחד נקראות CRUD.
+// - פרמטר ו־SQL Injection = סימן השאלה בשאילתה הוא פרמטר. הערך נשלח בנפרד, ולכן משתמש לא יכול להכניס פקודת SQL דרך שדה קלט.
+// - טרנזקציה (transaction) = כמה פקודות שנחשבות לאחת: או שכולן נשמרות (Commit), או שאף אחת לא (Rollback).
+// - using = סוגר לבד משאב בסוף השימוש, למשל חיבור למסד.
+// - Hash ו־Salt = Hash הוא חישוב לכיוון אחד: אי אפשר להחזיר ממנו את הסיסמה. Salt הוא
+//     תוספת אקראית, ולכן גם שתי סיסמאות זהות נשמרות אחרת.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Data.OleDb;
 using FootballManager.Contracts;
@@ -23,19 +30,19 @@ public sealed class UserRecord
     public bool IsBlocked { get; set; }
 }
 
-/// <summary>המחלקה שמדברת עם טבלת Users. Repository = מחלקה שכל תפקידה הוא גישה לנתונים.</summary>
+/// <summary>Repository: המחלקה היחידה שכותבת SQL על טבלת Users.</summary>
 public sealed class AccessUserRepository
 {
     // ממנו פותחים חיבור למסד.
     private readonly AccessDatabase _database;
 
-    /// <summary>מקבלת את החיבור למסד ושומרת אותו.</summary>
+    /// <summary>פעולה בונה (constructor): מקבלת את החיבור למסד ושומרת אותו (הזרקת תלויות).</summary>
     public AccessUserRepository(AccessDatabase database)
     {
         _database = database;
     }
 
-    /// <summary>מחפשת משתמש לפי שם. מחזירה null אם אין כזה. משמשת בהתחברות.</summary>
+    /// <summary>שאילתת SELECT עם WHERE לפי שם המשתמש. מחזירה null אם אין כזה. משמשת בהתחברות.</summary>
     /// <param name="username">שם המשתמש.</param>
     public UserRecord? FindByUsername(string username)
     {
@@ -48,7 +55,7 @@ public sealed class AccessUserRepository
         return reader.Read() ? ReadUser(reader) : null;
     }
 
-    /// <summary>מחפשת משתמש לפי המספר שלו. משמשת בכל בקשה של משתמש מחובר.</summary>
+    /// <summary>שאילתת SELECT עם WHERE לפי המפתח הראשי. משמשת בכל בקשה של משתמש מחובר.</summary>
     /// <param name="userId">מספר המשתמש.</param>
     public UserRecord? FindById(int userId)
     {
@@ -89,7 +96,7 @@ public sealed class AccessUserRepository
     public void CreateDemoAccounts(string playerPasswordHash, string managerPasswordHash)
     {
         using var connection = _database.OpenConnection();
-        // Transaction = או ששתי הפקודות מצליחות, או ששום דבר לא נשמר.
+        // טרנזקציה: או ששתי הפקודות נשמרות (Commit), או ששום דבר לא נשמר (Rollback).
         using var transaction = connection.BeginTransaction();
 
         using (var check = new OleDbCommand(
@@ -139,7 +146,7 @@ public sealed class AccessUserRepository
         transaction.Commit();
     }
 
-    /// <summary>בודקת שהשם פנוי, ורק אז מוסיפה את החשבון. הכול בתוך Transaction אחד.</summary>
+    /// <summary>בודקת שהשם פנוי, ורק אז מוסיפה את החשבון. הכול בתוך טרנזקציה (transaction) אחת.</summary>
     /// <param name="username">שם המשתמש.</param>
     /// <param name="role">התפקיד: Player, Manager או Admin.</param>
     /// <param name="passwordHash">ה־Hash של הסיסמה.</param>
@@ -166,7 +173,7 @@ public sealed class AccessUserRepository
         return true;
     }
 
-    /// <summary>הפקודה עצמה שמוסיפה שורה לטבלה (INSERT). חשבון חדש אינו חסום.</summary>
+    /// <summary>פקודת INSERT: מוסיפה רשומה לטבלת Users. חשבון חדש אינו חסום.</summary>
     /// <param name="username">שם המשתמש.</param>
     /// <param name="role">התפקיד: Player, Manager או Admin.</param>
     /// <param name="passwordHash">ה־Hash של הסיסמה.</param>
@@ -187,7 +194,7 @@ public sealed class AccessUserRepository
         insert.ExecuteNonQuery();
     }
 
-    /// <summary>מחזירה את כל החשבונות למסך האדמין, בלי ה־Hash של הסיסמה.</summary>
+    /// <summary>שאילתת SELECT על כל החשבונות, למסך האדמין. ה־Hash של הסיסמה לא נשלח.</summary>
     /// <returns>הרשימה שנמצאה.</returns>
     public IReadOnlyList<ManagedUserDto> GetAll()
     {
@@ -221,7 +228,7 @@ public sealed class AccessUserRepository
         return Convert.ToInt32(command.ExecuteScalar());
     }
 
-    /// <summary>משנה את התפקיד של משתמש (UPDATE).</summary>
+    /// <summary>פקודת UPDATE: משנה את התפקיד של משתמש.</summary>
     /// <param name="userId">מספר המשתמש.</param>
     /// <param name="role">התפקיד: Player, Manager או Admin.</param>
     public bool UpdateRole(int userId, string role)
@@ -235,7 +242,7 @@ public sealed class AccessUserRepository
         return command.ExecuteNonQuery() == 1;
     }
 
-    /// <summary>חוסמת משתמש או מבטלת חסימה (UPDATE).</summary>
+    /// <summary>פקודת UPDATE: חוסמת משתמש או מבטלת חסימה.</summary>
     /// <param name="userId">מספר המשתמש.</param>
     /// <param name="isBlocked">true = לחסום. false = לבטל את החסימה.</param>
     public bool SetBlocked(int userId, bool isBlocked)
@@ -249,7 +256,7 @@ public sealed class AccessUserRepository
         return command.ExecuteNonQuery() == 1;
     }
 
-    /// <summary>מוחקת משתמש (DELETE). המועדפים שלו נמחקים לבד.</summary>
+    /// <summary>פקודת DELETE: מוחקת משתמש. המועדפים שלו נמחקים לבד (CASCADE).</summary>
     /// <param name="userId">מספר המשתמש.</param>
     public bool DeleteUser(int userId)
     {
@@ -304,7 +311,7 @@ public sealed class AccessUserRepository
         transaction.Commit();
     }
 
-    /// <summary>הופכת שורה מהמסד לאובייקט UserRecord.</summary>
+    /// <summary>הופכת רשומה שחזרה מהמסד לעצם מסוג UserRecord.</summary>
     private static UserRecord ReadUser(OleDbDataReader reader)
     {
         return new UserRecord

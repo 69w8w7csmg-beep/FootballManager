@@ -2,16 +2,22 @@
 // התיקייה: Views = המסכים של האפליקציה.
 // מי משתמש בו: הכפתורים בתפריט של MainPage.cs.
 // הכפתורים מוצגים לפי התפקיד, והשרת בודק את ההרשאה שוב.
+// מושגים שחובה לדעת בקובץ הזה:
+// - מחלקה חלקית (partial) = מחלקה אחת שמחולקת לכמה קבצים. בזמן הבנייה הם מתחברים למחלקה אחת.
+// - פקדים ב־MAUI = Button כפתור, Entry תיבת הקלדה, Picker רשימת בחירה, Label טקסט, DatePicker תאריך.
+// - async ו־await = מחכים לפעולה ארוכה, כמו פנייה לשרת, בלי לתקוע את התוכנה. Task הוא הפעולה שמחכים לה.
+// - DTO (Data Transfer Object) = מחלקה שרק מעבירה נתונים בין הלקוח לשרת, בלי לוגיקה.
+// - LINQ = סינון וחיפוש ברשימות בתוך הקוד, עם פעולות כמו Where, Select ו־Any.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using FootballManager.Contracts;
 
 namespace FootballManager.AndroidClient.Views;
 
-/// <summary>המשך של MainPage. partial = אותה מחלקה בשני קבצים.</summary>
+/// <summary>מחלקה חלקית (partial): ההמשך של MainPage: שחקנים, קבוצות, סגלים, משחקים ומשתמשים.</summary>
 public sealed partial class MainPage
 {
     /// <summary>מסך השחקנים או המועדפים. שחקן רואה כפתור מועדפים, ומאמן רואה עריכה ומחיקה.</summary>
-    /// <param name="favorites">רשימת המועדפים של החשבון, או דגל מצב במסך השחקנים.</param>
+    /// <param name="favorites">true = להציג רק מועדפים. false = להציג את כל השחקנים.</param>
     private async Task ShowPlayersAsync(bool favorites)
     {
         StartScreen(favorites ? "המועדפים שלי" : "שחקנים");
@@ -89,7 +95,7 @@ public sealed partial class MainPage
     }
 
     /// <summary>טופס להוספת קבוצה או לעריכה.</summary>
-    /// <param name="team">רשומת הקבוצה שבחר המשתמש.</param>
+    /// <param name="team">הקבוצה שנבחרה.</param>
     private void EditTeam(TeamDto team)
     {
         StartScreen(team.TeamId == 0 ? "קבוצה חדשה" : "עריכת קבוצה");
@@ -106,7 +112,7 @@ public sealed partial class MainPage
     }
 
     /// <summary>הסגל של קבוצה. מאמן יכול להוסיף ולהסיר שחקנים.</summary>
-    /// <param name="team">רשומת הקבוצה שבחר המשתמש.</param>
+    /// <param name="team">הקבוצה שנבחרה.</param>
     private async Task ShowRosterAsync(TeamDto team)
     {
         StartScreen("סגל " + team.Name);
@@ -115,7 +121,7 @@ public sealed partial class MainPage
         if (_role == "Manager")
         {
             var all = await GetPlayersAsync();
-            // מציגים לבחירה רק שחקנים שעוד לא בסגל.
+            // Where הוא LINQ: משאיר לבחירה רק שחקנים שעוד לא בסגל.
             var assigned = result.Players.Select(p => p.PlayerId).ToHashSet();
             var available = all.Players.Where(p => !assigned.Contains(p.PlayerId)).ToList();
             if (available.Count > 0)
@@ -206,7 +212,7 @@ public sealed partial class MainPage
     }
 
     /// <summary>טופס ליצירת חשבון או לשינוי תפקיד. user ריק אומר חשבון חדש.</summary>
-    /// <param name="user">רשומת החשבון הנבחר, או null כשפותחים חשבון.</param>
+    /// <param name="user">החשבון שנבחר, או null כשיוצרים חשבון חדש.</param>
     private void EditUser(ManagedUserDto? user)
     {
         StartScreen(user is null ? "יצירת משתמש" : $"תפקיד של {user.Username}");
@@ -232,10 +238,10 @@ public sealed partial class MainPage
     }
 
     /// <summary>שואלת „למחוק את הרשומה?” ורק אז שולחת מחיקה לשרת.</summary>
-    /// <param name="operation">שם המתודה לפי חוזה WCF.</param>
-    /// <param name="key">שם הפרמטר עבור מזהה הרשומה.</param>
-    /// <param name="id">מזהה הרשומה למחיקה.</param>
-    /// <param name="reload">פעולה שקוראת מחדש את הרשומות לאחר שינוי מוצלח.</param>
+    /// <param name="operation">שם הפעולה, כמו שהוא כתוב בחוזה (Service Contract).</param>
+    /// <param name="key">שם הפרמטר של המפתח, למשל playerId.</param>
+    /// <param name="id">המספר של הרשומה שמוחקים.</param>
+    /// <param name="reload">Delegate: הפעולה שטוענת את הרשימה מחדש אחרי שינוי.</param>
     private async Task DeleteAsync(string operation, string key, int id, Func<Task> reload)
     {
         if (await DisplayAlert("מחיקת רשומה", "למחוק את הרשומה מהמערכת?", "מחק", "ביטול"))
@@ -243,9 +249,9 @@ public sealed partial class MainPage
     }
 
     /// <summary>שולחת כל שינוי לשרת עם האסימון, מרעננת את המסך ומציגה את ההודעה. reload הוא Delegate: הפעולה שמרעננת את המסך.</summary>
-    /// <param name="operation">שם המתודה לפי חוזה WCF.</param>
-    /// <param name="reload">פעולה שקוראת מחדש את הרשומות לאחר שינוי מוצלח.</param>
-    /// <param name="fields">פרמטרים נוספים שנשלחים לצד האסימון.</param>
+    /// <param name="operation">שם הפעולה, כמו שהוא כתוב בחוזה (Service Contract).</param>
+    /// <param name="reload">Delegate: הפעולה שטוענת את הרשימה מחדש אחרי שינוי.</param>
+    /// <param name="fields">שאר הפרמטרים שנשלחים עם האסימון.</param>
     private async Task ChangeAsync(string operation, Func<Task> reload, params (string Name, object? Value)[] fields)
     {
         var arguments = new (string Name, object? Value)[] { ("sessionToken", _token) }.Concat(fields).ToArray();
@@ -260,8 +266,8 @@ public sealed partial class MainPage
         ("searchText", ""), ("position", ""), ("minimumRating", 0), ("maximumRating", 100));
 
     /// <summary>בונה כרטיס עם כותרת ופרטים. הכפתורים נוספים אליו אחר כך.</summary>
-    /// <param name="title">טקסט הכותרת או הכפתור.</param>
-    /// <param name="details">שורת הפרטים מתחת לשם הרשומה.</param>
+    /// <param name="title">הטקסט שמוצג.</param>
+    /// <param name="details">שורת הפרטים שמתחת לכותרת.</param>
     private VerticalStackLayout Card(string title, string details)
     {
         var headline = Text(title, 18, Amber);

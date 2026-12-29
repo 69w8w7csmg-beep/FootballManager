@@ -2,12 +2,20 @@
   מה הקובץ עושה: העיצוב של חלון ההעברות והסטטיסטיקות. מוצג רק למאמן.
   התיקייה: Views = המסכים שהמשתמש רואה. לכל מסך יש קובץ xaml לעיצוב וקובץ xaml.cs לקוד.
   זוג קבצים: Cycle4Window.xaml הוא העיצוב, Cycle4Window.xaml.cs הוא הקוד. הנתונים והפקודות נמצאים ב־Cycle4ContentViewModel.
-  Binding = חיבור לנתון ב־ViewModel. Command = כפתור שמפעיל פקודה ב־ViewModel, בלי קוד בחלון.
+  מושגים שחובה לדעת בקובץ הזה:
+  - XAML = השפה שבה כותבים את מבנה המסך ב־WPF. כל תג הוא פקד, למשל Button.
+  - פקד (control) = רכיב במסך: Button כפתור, TextBox תיבת טקסט, PasswordBox סיסמה, ComboBox רשימה נפתחת, ListBox רשימה, DataGrid טבלה.
+  - פריסה (layout) = פקדים שמסדרים פקדים אחרים: Grid בשורות ובעמודות, StackPanel אחד אחרי השני, Border מסגרת.
+  - MVVM = חלוקה לשלושה: Model הוא הנתונים, View הוא המסך, ViewModel מחזיק את הנתונים והפעולות של המסך.
+  - קישור נתונים (Data Binding) = חיבור בין פקד למאפיין ב־ViewModel. כשהמאפיין משתנה, המסך מתעדכן.
+  - TwoWay = קישור לשני הכיוונים: גם מה שהמשתמש בוחר או מקליד עובר ל־ViewModel.
+  - ICommand = פעולה שכפתור מפעיל דרך Binding. CanExecute קובע אם הכפתור פעיל, ו־Execute מבצע.
+  - עיצוב ומשאב (Style, Resource) = עיצוב או צבע שכותבים פעם אחת, ומשתמשים בו בהרבה פקדים עם StaticResource.
   סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 -->
-<!-- שכבה: View של WPF. -->
-<!-- משתמשים: Cycle4Window.xaml.cs ו־Cycle4ContentViewModel. -->
-<!-- קשר בפרויקט: Binding ופקודות מחברים בין הפקדים ל־ViewModel ולשירות WCF. -->
+<!-- זה ה־View ב־MVVM: רק מה שרואים. -->
+<!-- הקוד של החלון קצר מאוד, כי הלוגיקה נמצאת ב־Cycle4ContentViewModel. -->
+<!-- הפקדים מחוברים אליו עם Binding, והכפתורים עם Command. -->
 <Window x:Class="FootballManager.WPF.Views.Cycle4Window"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -88,7 +96,8 @@
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
-                    <!-- טבלה (DataGrid) בשם TransfersList. כל ההעברות. בחירת שורה ממלאת את הטופס שמתחת. -->
+                    <!-- טבלה (DataGrid) בשם TransfersList. כל ההעברות. ItemsSource מקושר ב־Binding. בחירת
+                         שורה עוברת ל־ViewModel (TwoWay) וממלאת את הטופס שמתחת. -->
                     <DataGrid x:Name="TransfersList" ItemsSource="{Binding Transfers}" SelectedItem="{Binding SelectedTransfer, Mode=TwoWay}"
                               IsReadOnly="True" IsEnabled="{Binding Ready}" AutoGenerateColumns="False" SelectionMode="Single"
                               SelectionUnit="FullRow" CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"
@@ -174,7 +183,8 @@
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
-                    <!-- טבלה (DataGrid) בשם StatisticsList. כל הסטטיסטיקות. בחירת שורה ממלאת את הטופס שמתחת. -->
+                    <!-- טבלה (DataGrid) בשם StatisticsList. כל הסטטיסטיקות. ItemsSource מקושר ב־Binding. בחירת
+                         שורה עוברת ל־ViewModel (TwoWay) וממלאת את הטופס שמתחת. -->
                     <DataGrid x:Name="StatisticsList" ItemsSource="{Binding Statistics}" SelectedItem="{Binding SelectedStatistic, Mode=TwoWay}"
                               IsReadOnly="True" IsEnabled="{Binding Ready}" AutoGenerateColumns="False" SelectionMode="Single"
                               SelectionUnit="FullRow" CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"

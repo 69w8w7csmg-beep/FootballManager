@@ -1,6 +1,10 @@
 // מה הקובץ עושה: הסינון של משחקי הדוגמה במסך האורח: הכול, הסתיימו או בקרוב.
 // התיקייה: ViewModels = הנתונים והפעולות של המסכים, בלי העיצוב (MVVM).
 // מי משתמש בו: MainWindow, בפעולה ApplyMatchFilter.
+// מושגים שחובה לדעת בקובץ הזה:
+// - MVVM = חלוקה לשלושה: Model הוא הנתונים, View הוא המסך, ViewModel מחזיק את הנתונים והפעולות של המסך.
+// - LINQ = סינון וחיפוש ברשימות בתוך הקוד, עם פעולות כמו Where, Select ו־Any.
+// - ביטוי למבדה (lambda) = פעולה קצרה בלי שם, שכותבים עם חץ. לפני החץ הפרמטרים, ואחריו מה עושים.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using FootballManager.WPF.Models;
 
@@ -12,7 +16,7 @@ public sealed class GuestMatchesViewModel
     // ארבעת משחקי הדוגמה.
     private readonly IReadOnlyList<GuestMatch> _fixtures = GuestMatch.DemoFixtures;
 
-    /// <summary>מחזירה את המשחקים המתאימים. Where משאיר רק שורות שעומדות בתנאי (LINQ).</summary>
+    /// <summary>מחזירה את המשחקים שמתאימים לסינון. Where הוא LINQ: משאיר רק פריטים שעומדים בתנאי. התנאי כתוב כביטוי למבדה.</summary>
     /// <returns>הרשימה שנמצאה.</returns>
     public IReadOnlyList<GuestMatch> Filter(string filter) => filter switch
     {

@@ -2,7 +2,14 @@
 // התיקייה: Data = הקוד שמדבר עם מסד הנתונים Access.
 // מי משתמש בו: Program.cs בהפעלה, וכל מחלקות ה־Repository בתיקייה הזאת.
 // הטבלאות: Users, Teams, Players, TeamPlayers, Matches, PlayerStatistics, Transfers, Favorites.
-// PRIMARY KEY = מפתח ראשי, מספר שמזהה כל שורה. FOREIGN KEY = מפתח זר, קישור לשורה בטבלה אחרת. COUNTER = מספר שגדל לבד.
+// מושגים שחובה לדעת בקובץ הזה:
+// - טבלה, רשומה ושדה (table, record, field) = טבלה היא נושא אחד, רשומה היא שורה, ושדה הוא עמודה.
+// - מפתח ראשי (Primary Key) = עמודה שמזהה כל רשומה. COUNTER הוא מספר שגדל לבד.
+// - מפתח זר (Foreign Key) = עמודה שמצביעה על רשומה בטבלה אחרת. המסד לא מרשה להצביע על רשומה שלא קיימת.
+// - קשרים בין טבלאות = יחיד לרבים: קבוצה אחת מופיעה בהרבה משחקים. רבים לרבים: שחקנים וקבוצות, דרך טבלה מקשרת.
+// - מחרוזת חיבור (connection string) = הטקסט שאומר לאיזה מסד להתחבר. OleDb הוא הרכיב שמתחבר ל־Access.
+// - SQL ו־CRUD = SQL היא השפה של מסד הנתונים: INSERT מוסיף, SELECT קורא, UPDATE מעדכן, DELETE מוחק. ארבע הפעולות יחד נקראות CRUD.
+// - using = סוגר לבד משאב בסוף השימוש, למשל חיבור למסד.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Data;
 using System.Data.OleDb;
@@ -16,10 +23,10 @@ public sealed class AccessDatabase
 {
     // המקום של קובץ המסד במחשב.
     private readonly string _databasePath;
-    // הטקסט שאומר ל־OleDb לאיזה קובץ להתחבר.
+    // מחרוזת החיבור (connection string): אומרת ל־OleDb לאיזה קובץ Access להתחבר.
     private readonly string _connectionString;
 
-    /// <summary>קוראת מההגדרות איפה קובץ המסד. אם לא כתוב, משתמשת ב־Data/FootballManager.accdb.</summary>
+    /// <summary>פעולה בונה (constructor): קוראת מההגדרות איפה קובץ המסד. אם לא כתוב, משתמשת ב־Data/FootballManager.accdb.</summary>
     public AccessDatabase(IConfiguration configuration, IHostEnvironment environment)
     {
         var relativePath = configuration["AccessDatabase:Path"] ?? "Data/FootballManager.accdb";
@@ -54,7 +61,8 @@ public sealed class AccessDatabase
         using var connection = new OleDbConnection(_connectionString);
         connection.Open();
 
-        // טבלת המשתמשים. שומרת PasswordHash ולא את הסיסמה. CHECK מרשה רק שלושה תפקידים: Player, Manager, Admin.
+        // טבלת המשתמשים. UserId הוא מפתח ראשי (Primary Key). נשמר PasswordHash ולא הסיסמה.
+        // CHECK הוא אילוץ: מרשה רק Player, Manager או Admin.
         EnsureTable(connection, "Users",
             "CREATE TABLE [Users] (" +
             "[UserId] COUNTER CONSTRAINT [PK_Users] PRIMARY KEY, " +
@@ -76,7 +84,7 @@ public sealed class AccessDatabase
             "[League] TEXT(60) NOT NULL, " +
             "[Budget] CURRENCY NOT NULL)");
 
-        // טבלת השחקנים. CHECK בודק שכל ציון נמצא בין 0 ל־100.
+        // טבלת השחקנים. PlayerId הוא מפתח ראשי. CHECK הוא אילוץ שבודק שכל ציון נמצא בין 0 ל־100.
         EnsureTable(connection, "Players",
             "CREATE TABLE [Players] (" +
             "[PlayerId] COUNTER CONSTRAINT [PK_Players] PRIMARY KEY, " +
@@ -94,8 +102,8 @@ public sealed class AccessDatabase
             "[Shooting] BETWEEN 0 AND 100 AND [Passing] BETWEEN 0 AND 100 AND " +
             "[Defense] BETWEEN 0 AND 100))");
 
-        // טבלת הסגלים: איזה שחקן בקבוצה. טבלה מקשרת בין Teams ל־Players (קשר רבים לרבים).
-        // המפתח הוא שתי העמודות ביחד. ON DELETE CASCADE = אם מוחקים שחקן או קבוצה, השיוך נמחק לבד.
+        // טבלה מקשרת בין Teams ל־Players: קשר רבים לרבים. שחקן אחד וקבוצה אחת בכל רשומה.
+        // המפתח הראשי מורכב משתי העמודות ביחד. ON DELETE CASCADE = אם מוחקים שחקן או קבוצה, השיוך נמחק לבד.
         EnsureTable(connection, "TeamPlayers",
             "CREATE TABLE [TeamPlayers] (" +
             "[TeamId] LONG NOT NULL, " +
@@ -106,7 +114,7 @@ public sealed class AccessDatabase
             "CONSTRAINT [FK_TeamPlayers_Teams] FOREIGN KEY ([TeamId]) REFERENCES [Teams] ([TeamId]) ON DELETE CASCADE, " +
             "CONSTRAINT [FK_TeamPlayers_Players] FOREIGN KEY ([PlayerId]) REFERENCES [Players] ([PlayerId]) ON DELETE CASCADE)");
 
-        // טבלת המשחקים. קבוצת הבית וקבוצת החוץ הן שני מפתחות זרים לאותה טבלה, Teams.
+        // טבלת המשחקים. HomeTeamId ו־AwayTeamId הם שני מפתחות זרים (Foreign Key) לאותה טבלה, Teams.
         EnsureTable(connection, "Matches",
             "CREATE TABLE [Matches] (" +
             "[MatchId] COUNTER CONSTRAINT [PK_Matches] PRIMARY KEY, " +
@@ -118,7 +126,7 @@ public sealed class AccessDatabase
             "CONSTRAINT [FK_Matches_HomeTeam] FOREIGN KEY ([HomeTeamId]) REFERENCES [Teams] ([TeamId]), " +
             "CONSTRAINT [FK_Matches_AwayTeam] FOREIGN KEY ([AwayTeamId]) REFERENCES [Teams] ([TeamId]))");
 
-        // טבלת הסטטיסטיקות: מה שחקן אחד עשה במשחק אחד. מקושרת ל־Players ול־Matches.
+        // טבלת הסטטיסטיקות: מה שחקן אחד עשה במשחק אחד. שני מפתחות זרים: ל־Players ול־Matches.
         EnsureTable(connection, "PlayerStatistics",
             "CREATE TABLE [PlayerStatistics] (" +
             "[StatisticId] COUNTER CONSTRAINT [PK_PlayerStatistics] PRIMARY KEY, " +
@@ -131,7 +139,7 @@ public sealed class AccessDatabase
             "CONSTRAINT [FK_PlayerStatistics_Players] FOREIGN KEY ([PlayerId]) REFERENCES [Players] ([PlayerId]), " +
             "CONSTRAINT [FK_PlayerStatistics_Matches] FOREIGN KEY ([MatchId]) REFERENCES [Matches] ([MatchId]))");
 
-        // טבלת ההעברות: איזה שחקן עבר, מאיזו קבוצה, לאיזו קבוצה, מתי ובכמה.
+        // טבלת ההעברות: מי עבר, מאיפה, לאן, מתי ובכמה. שלושה מפתחות זרים: שחקן, קבוצה קודמת וקבוצה חדשה.
         EnsureTable(connection, "Transfers",
             "CREATE TABLE [Transfers] (" +
             "[TransferId] COUNTER CONSTRAINT [PK_Transfers] PRIMARY KEY, " +
@@ -144,7 +152,7 @@ public sealed class AccessDatabase
             "CONSTRAINT [FK_Transfers_FromTeam] FOREIGN KEY ([FromTeamId]) REFERENCES [Teams] ([TeamId]), " +
             "CONSTRAINT [FK_Transfers_ToTeam] FOREIGN KEY ([ToTeamId]) REFERENCES [Teams] ([TeamId]))");
 
-        // טבלת המועדפים: טבלה מקשרת בין Users ל־Players.
+        // טבלת המועדפים: טבלה מקשרת בין Users ל־Players (קשר רבים לרבים).
         EnsureTable(connection, "Favorites",
             "CREATE TABLE [Favorites] (" +
             "[UserId] LONG NOT NULL, " +
@@ -215,7 +223,7 @@ public sealed class AccessDatabase
         }
     }
 
-    /// <summary>יוצרת אינדקס ייחודי (UNIQUE), כדי שלא יהיו שני משתמשים עם אותו שם.</summary>
+    /// <summary>יוצרת אינדקס ייחודי (UNIQUE INDEX): המסד עצמו לא מרשה שני משתמשים עם אותו שם.</summary>
     private static void EnsureUsernameIndex(OleDbConnection connection)
     {
         var indexes = connection.GetSchema("Indexes");

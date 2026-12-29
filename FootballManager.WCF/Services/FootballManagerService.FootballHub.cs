@@ -2,6 +2,14 @@
 // התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
 // מי משתמש בו: workspace.js, שרץ בתוך ה־WPF, בדפדפן ובאפליקציה.
 // הרעיון: פעולה אחת בשרת, והשדה Action אומר מה לעשות. הנתונים מגיעים כטקסט JSON.
+// מושגים שחובה לדעת בקובץ הזה:
+// - מחלקה חלקית (partial) = מחלקה אחת שמחולקת לכמה קבצים. בזמן הבנייה הם מתחברים למחלקה אחת.
+// - JSON = טקסט שמתאר נתונים בזוגות של שם וערך.
+// - סריאליזציה (serialization) = הופכים עצם לטקסט (JSON או XML) כדי לשלוח או לשמור אותו, ובחזרה.
+// - אימות והרשאה (authentication, authorization) = אימות: מי אתה. הרשאה: מה מותר לך לעשות.
+// - קוד תשובה (status code) = מספר שאומר מה קרה לבקשה: 200 הצליחה, 400 לא תקינה, 401 לא מחובר, 403 אין הרשאה.
+// - בדיקת תקינות (validation) = בודקים שהקלט הגיוני לפני שמשתמשים בו. בלקוח זה לנוחות, ובשרת זה לאבטחה.
+// - מילון (Dictionary) = אוסף של מפתח וערך. לפי המפתח מוצאים מיד את הערך.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Net;
 using System.Text.Json;
@@ -10,7 +18,7 @@ using FootballManager.WCF.Data;
 
 namespace FootballManager.WCF.Services;
 
-/// <summary>המשך של מחלקת השרת. partial = אותה מחלקה בכמה קבצים.</summary>
+/// <summary>מחלקה חלקית (partial): ההמשך של FootballManagerService: מסך הכדורגל האמיתי.</summary>
 public sealed partial class FootballManagerService
 {
     // נתונים אמיתיים מ־API-Football.
@@ -21,7 +29,7 @@ public sealed partial class FootballManagerService
     private readonly LineupPlans _plans;
     // ההגדרות מ־appsettings.json.
     private readonly IConfiguration _configuration;
-    // הליגות שמוצגות במערכת. המספר הוא המספר של הליגה אצל API-Football.
+    // מילון (Dictionary) של הליגות שמוצגות במערכת. המפתח הוא המספר של הליגה אצל API-Football, והערך הוא השם.
     private static readonly Dictionary<int, string> HubLeagues = new()
     { [383] = "ליגת העל", [39] = "פרמייר ליג", [140] = "לה ליגה", [135] = "סרייה א׳", [78] = "בונדסליגה", [61] = "ליג 1" };
     // הגדרות הכתיבה ל־JSON.
@@ -121,7 +129,7 @@ public sealed partial class FootballManagerService
                 };
                 return HubOk(await _feed.GetAsync(path, TimeSpan.FromMinutes(action is "teams" or "squad" or "season" ? 60 : 10), default));
             }
-            // מכאן והלאה צריך להיות מחובר.
+            // מכאן והלאה צריך להיות מחובר (אימות). אחרת מחזירים 401.
             if (!TryGetAuthenticatedUser(sessionToken, out var account)) return HubError(401, "יש להתחבר לחשבון פעיל.");
             // מחזירה מי מחובר ומה הפרופיל שלו.
             if (action == "session") return HubOk(new { account.Username, account.Role, profile = await _profiles.LoadAsync(account.UserId) });
@@ -180,7 +188,7 @@ public sealed partial class FootballManagerService
                 var selectedPlan = await _plans.LoadAsync(account.UserId, match, profile.Team, default);
                 if (!string.IsNullOrEmpty(S("formation")))
                 {
-                    // עורך ההרכבים יכול לבקש עצה גם לפני שמירה; השרת מאמת את ההרכב אך אינו שומר אותו אוטומטית.
+                    // מאמן יכול לבקש עצה גם לפני ששמר. השרת בודק את ההרכב ולא שומר אותו לבד.
                     selectedPlan = new LineupPlan(S("formation"), Ids("starters"), Ids("bench"));
                     await Web.LineupEndpoints.CheckPlanAsync(_feed, match, profile.Team, selectedPlan, default);
                 }

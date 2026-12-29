@@ -1,6 +1,12 @@
 // מה הקובץ עושה: הספק שמנתח שחקן בעזרת Gemini. זה הספק שהשרת באמת משתמש בו.
 // התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
 // מי משתמש בו: Program.cs בוחר אותו, ו־FootballManagerService.AiScout.cs מפעיל אותו.
+// מושגים שחובה לדעת בקובץ הזה:
+// - ירושה (inheritance) = מחלקה מקבלת את מה שיש במחלקה אחרת ומוסיפה עליו. בקוד: נקודתיים אחרי שם המחלקה.
+// - פולימורפיזם (polymorphism) = קוראים לאותה פעולה, וכל מחלקה יורשת מבצעת אותה בדרך שלה.
+// - דריסה (override) = המחלקה היורשת כותבת מחדש פעולה של מחלקת הבסיס.
+// - הנחיה (prompt) = הטקסט ששולחים ל־AI: מה לעשות ועם אילו נתונים.
+// - הזרקת תלויות (Dependency Injection) = המחלקה לא יוצרת בעצמה את מה שהיא צריכה, אלא מקבלת אותו בפעולה הבונה.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using FootballManager.Contracts;
 
@@ -12,11 +18,12 @@ public sealed class GeminiPlayerAnalysisProvider : PlayerAnalysisProvider
     // החיבור ל־Gemini.
     private readonly GeminiChatProvider _chat;
 
-    /// <summary>מקבלת את החיבור ל־Gemini ושומרת אותו.</summary>
+    /// <summary>פעולה בונה (constructor): מקבלת את החיבור ל־Gemini ושומרת אותו.</summary>
     /// <param name="chat">החיבור ל־AI.</param>
     public GeminiPlayerAnalysisProvider(GeminiChatProvider chat) => _chat = chat;
 
-    /// <summary>בונה שאלה עם נתוני השחקן, שולחת ל־Gemini ומחזירה את התשובה.</summary>
+    /// <summary>דריסה (override): בונה הנחיה (prompt) עם נתוני השחקן, שולחת ל־Gemini ומחזירה את
+    /// התשובה. זו הגרסה של Gemini לאותה פעולה (פולימורפיזם).</summary>
     public override async Task<string> AnalyzePlayerAsync(PlayerDto player, CancellationToken cancellationToken = default)
     {
         try

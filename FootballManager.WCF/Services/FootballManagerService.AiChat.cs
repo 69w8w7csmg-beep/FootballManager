@@ -1,6 +1,12 @@
 // מה הקובץ עושה: החלק של השרת שמטפל בצ׳אט עם ה־AI. רק שחקן יכול להשתמש בו.
 // התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
 // מי משתמש בו: AiChatWindow ב־WPF.
+// מושגים שחובה לדעת בקובץ הזה:
+// - מחלקה חלקית (partial) = מחלקה אחת שמחולקת לכמה קבצים. בזמן הבנייה הם מתחברים למחלקה אחת.
+// - אימות והרשאה (authentication, authorization) = אימות: מי אתה. הרשאה: מה מותר לך לעשות.
+// - הנחיה (prompt) = הטקסט ששולחים ל־AI: מה לעשות ועם אילו נתונים.
+// - async ו־await = מחכים לפעולה ארוכה, כמו פנייה לשרת, בלי לתקוע את התוכנה. Task הוא הפעולה שמחכים לה.
+// - מנעול (SemaphoreSlim) = נותן רק לפעולה אחת להיכנס בכל רגע, כדי ששתי בקשות לא יפריעו זו לזו.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Data.OleDb;
 using System.Net;
@@ -8,7 +14,7 @@ using FootballManager.Contracts;
 
 namespace FootballManager.WCF.Services;
 
-/// <summary>המשך של מחלקת השרת. partial = אותה מחלקה בכמה קבצים.</summary>
+/// <summary>מחלקה חלקית (partial): ההמשך של FootballManagerService: הצ׳אט עם ה־AI.</summary>
 public sealed partial class FootballManagerService
 {
     // החיבור ל־AI.
@@ -100,7 +106,7 @@ public sealed partial class FootballManagerService
     }
 
     /// <summary>מוצאת אילו שחקנים מוזכרים בטקסט לפי השם המלא.</summary>
-    /// <param name="players">רשומות שחקנים שנטענו מהקטלוג.</param>
+    /// <param name="players">כל השחקנים מהמסד.</param>
     private static List<PlayerDto> FindMentionedPlayers(IEnumerable<PlayerDto> players, string text) =>
         players.Where(player => text.Contains($"{player.FirstName} {player.LastName}",
             StringComparison.OrdinalIgnoreCase)).ToList();

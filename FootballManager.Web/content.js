@@ -1,11 +1,18 @@
 // מה הקובץ עושה: הפעולות של content.html: לשוניות, טעינת רשומות, הוספה, עריכה ומחיקה.
 // התיקייה: FootballManager.Web = האתר: HTML למבנה, CSS לעיצוב ו־JavaScript לפעולות.
 // הרעיון: קוד אחד לכל הנושאים. האובייקט schemas אומר לכל נושא מה הכתובת ומה השדות.
+// מושגים שחובה לדעת בקובץ הזה:
+// - DOM = הדף כמו שהקוד רואה אותו. JavaScript משנה את ה־DOM, והמסך מתעדכן מיד.
+// - מאזין לאירוע (event listener) = פעולה שרצה כשקורה משהו בדף, למשל לחיצה או שליחת טופס.
+// - fetch = שולחת בקשת HTTP לשרת בלי לטעון את הדף מחדש.
+// - JSON = טקסט שמתאר נתונים בזוגות של שם וערך.
+// - XSS = ניסיון להכניס קוד לדף דרך טקסט שמשתמש כתב. מונעים אותו כשמציגים את הטקסט כטקסט בלבד.
+// - קוד תשובה (status code) = מספר שאומר מה קרה לבקשה: 200 הצליחה, 400 לא תקינה, 401 לא מחובר, 403 אין הרשאה.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 (() => {
-  // קיצור למציאת אלמנט בדף.
+  // קיצור למציאת רכיב בדף.
   const $ = (selector) => document.querySelector(selector);
-  // הופכת סימנים מיוחדים לטקסט רגיל, כדי שלא יוכלו להכניס קוד לדף (XSS).
+  // הגנה מ־XSS: הופכת סימנים מיוחדים לטקסט רגיל, כדי שלא יוכלו להכניס קוד לדף.
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   // לכל נושא: כותרת, כתובת לקריאה (url), כתובת לשמירה (write) והשדות של הטופס.
   const schemas = {
@@ -18,7 +25,7 @@
   };
   // התפקיד, הלשונית, הרשומות ומספר הטעינה האחרונה.
   let role = 'Guest', current = 'players', rows = [], loadVersion = 0;
-  // שולחת בקשה לשרת. 401 = לא מחובר, 403 = אין הרשאה.
+  // שולחת בקשת HTTP לשרת עם fetch. קוד 401 = לא מחובר, 403 = אין הרשאה.
   async function api(url, options) {
     const response = await fetch(url,{credentials:'same-origin',...options});
     const data = await response.json().catch(()=>({}));
@@ -85,7 +92,7 @@
     // הדפדפן בודק כדי לחסוך שליחה מיותרת. השרת בודק שוב.
     submit.disabled = !form.checkValidity() || Array.from(form.querySelectorAll('input')).some(input => !input.value.trim());
   }
-  // כל הקלדה בטופס מפעילה בדיקה.
+  // מאזין לאירוע (event listener): כל הקלדה בטופס מפעילה בדיקה.
   $('#record-form').addEventListener('input', updateEditorButton);
   // מאזין אחד לכל הלחיצות: לשונית, הוספה, עריכה, מחיקה ומועדפים.
   document.addEventListener('click',async event=>{
@@ -95,7 +102,7 @@
     const action=event.target.closest('[data-delete],[data-favorite],[data-remove]');if(!action)return;
     try{const schema=schemas[current];if(action.dataset.delete!==undefined){const row=rows[Number(action.dataset.delete)];await api(`${schema.write}/${row[schema.id]}`,{method:'DELETE'});}else{const id=action.dataset.favorite||action.dataset.remove;await api(`/api/favorites/${id}`,{method:action.dataset.favorite?'POST':'DELETE'});}await load(current);}catch(error){message(error.message);}
   });
-  // שמירת הטופס: אוספת את השדות ושולחת לשרת.
+  // מאזין לאירוע (event listener): שמירת הטופס: אוספת את השדות ושולחת לשרת.
   $('#record-form').addEventListener('submit',async event=>{
     event.preventDefault();const schema=schemas[current], index=Number(event.target.dataset.index), body=index>=0?{...rows[index]}:{};
     for(const [field,,type] of schema.fields){const value=event.target.elements.namedItem(field).value;body[field]=type==='number'?Number(value):type==='date'?new Date(value).toISOString():value;}
