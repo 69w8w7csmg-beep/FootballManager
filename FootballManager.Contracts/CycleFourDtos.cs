@@ -1,6 +1,8 @@
-// מה הקובץ עושה: מבני הנתונים של ההעברות והסטטיסטיקות.
+// מטרה: מבני הנתונים של ההעברות והסטטיסטיקות.
+// מי משתמש: Cycle4Window בלקוח ו־FootballManagerService.CycleFour.cs בשרת.
+// פעולות: TransferDto, PlayerStatisticDto ותשובות הרשימות.
+// תלויות: DataContract של WCF.
 // התיקייה: FootballManager.Contracts = מבני הנתונים שעוברים בין הלקוח לשרת (DTO).
-// מי משתמש בו: Cycle4Window בלקוח ו־FootballManagerService.CycleFour.cs בשרת.
 // מושגים שחובה לדעת בקובץ הזה:
 // - DTO (Data Transfer Object) = מחלקה שרק מעבירה נתונים בין הלקוח לשרת, בלי לוגיקה.
 // - DataContract ו־DataMember = מסמנים איזו מחלקה ואילו מאפיינים מותר לשלוח ברשת. Order קובע את הסדר בהודעה.

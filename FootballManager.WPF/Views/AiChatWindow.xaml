@@ -1,5 +1,8 @@
 <!--
-  מה הקובץ עושה: העיצוב של חלון הצ׳אט עם ה־AI.
+  מטרה: העיצוב של חלון הצ׳אט עם ה־AI.
+  מי משתמש: MainWindow ושחקן מחובר.
+  פעולות: Send_Click ו־Reset_Click.
+  תלויות: AiChatWindow.xaml.cs ו־AccountSessionViewModel.
   התיקייה: Views = המסכים שהמשתמש רואה. לכל מסך יש קובץ xaml לעיצוב וקובץ xaml.cs לקוד.
   זוג קבצים: AiChatWindow.xaml הוא העיצוב, AiChatWindow.xaml.cs הוא הקוד. החלון נפתח מהכפתור „צ׳אט בינה”.
   מושגים שחובה לדעת בקובץ הזה:

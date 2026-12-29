@@ -1,6 +1,8 @@
-// מה הקובץ עושה: הכתובות של תכנון ההרכב באתר, והבדיקות של ההרכב.
+// מטרה: הכתובות של תכנון ההרכב באתר, והבדיקות של ההרכב.
+// מי משתמש: lineup-planner.js. גם FootballManagerService.FootballHub.cs משתמש בבדיקת ההרכב שכאן.
+// פעולות: MapLineupPlans רושמת טעינה, שמירה ועצה. CheckPlanAsync בודקת את ההרכב.
+// תלויות: FootballManagerService, FootballFeed, LineupPlans ו־GeminiChatProvider.
 // התיקייה: Web = הכתובות שהאתר פונה אליהן (HTTP).
-// מי משתמש בו: lineup-planner.js. גם FootballManagerService.FootballHub.cs משתמש בבדיקת ההרכב שכאן.
 // מושגים שחובה לדעת בקובץ הזה:
 // - HTTP = הדרך שבה לקוח שולח בקשה (request) והשרת מחזיר תשובה (response). GET קורא, POST שולח, PUT שומר, DELETE מוחק.
 // - נקודת קצה (Endpoint) = כתובת בשרת שמבצעת פעולה אחת, למשל הכתובת של רשימת השחקנים.

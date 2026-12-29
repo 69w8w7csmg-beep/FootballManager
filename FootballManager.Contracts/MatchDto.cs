@@ -1,6 +1,8 @@
-// מה הקובץ עושה: מבני הנתונים של משחקים ותוצאות.
+// מטרה: מבני הנתונים של משחקים ותוצאות.
+// מי משתמש: MatchesWindow בלקוח ו־FootballManagerService.Matches.cs בשרת.
+// פעולות: MatchDto ו־MatchesResponseDto.
+// תלויות: DataContract של WCF.
 // התיקייה: FootballManager.Contracts = מבני הנתונים שעוברים בין הלקוח לשרת (DTO).
-// מי משתמש בו: MatchesWindow בלקוח ו־FootballManagerService.Matches.cs בשרת.
 // מושגים שחובה לדעת בקובץ הזה:
 // - DTO (Data Transfer Object) = מחלקה שרק מעבירה נתונים בין הלקוח לשרת, בלי לוגיקה.
 // - DataContract ו־DataMember = מסמנים איזו מחלקה ואילו מאפיינים מותר לשלוח ברשת. Order קובע את הסדר בהודעה.

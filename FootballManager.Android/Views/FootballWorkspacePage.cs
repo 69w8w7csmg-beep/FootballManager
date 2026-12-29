@@ -1,6 +1,8 @@
-// מה הקובץ עושה: המסך הראשון באפליקציה: מציג את workspace.html בתוך WebView ומחבר אותו לשרת.
+// מטרה: המסך הראשון באפליקציה: מציג את workspace.html בתוך WebView ומחבר אותו לשרת.
+// מי משתמש: App.cs. ב־WPF יש מסך דומה: FootballWorkspaceWindow.
+// פעולות: OnAppearing טוענת את הדף, Receive מקבלת ממנו בקשה ומחזירה תשובה.
+// תלויות: WcfClient, MainPage, WebView והקובץ workspace.html.
 // התיקייה: Views = המסכים של האפליקציה.
-// מי משתמש בו: App.cs. ב־WPF יש מסך דומה: FootballWorkspaceWindow.
 // המסך כתוב כולו ב־C#, בלי קובץ XAML.
 // מושגים שחובה לדעת בקובץ הזה:
 // - ContentPage = מסך אחד באפליקציה.

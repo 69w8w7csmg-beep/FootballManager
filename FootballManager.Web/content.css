@@ -1,4 +1,7 @@
-/* מה הקובץ עושה: העיצוב של content.html. גם football.html משתמש בו. */
+/* מטרה: העיצוב של content.html. גם football.html משתמש בו. */
+/* מי משתמש: content.html ו־football.html. */
+/* פעולות: פריסת כרטיסים, תפריט והדגשת הודעת חסימה. */
+/* תלויות: מזהי ורכיבי HTML של מסך התוכן. */
 /* התיקייה: FootballManager.Web = האתר: HTML למבנה, CSS לעיצוב ו־JavaScript לפעולות. */
 /* record = כרטיס של רשומה. editor = טופס העריכה. message.error = הודעת שגיאה. */
 /* מושגים שחובה לדעת בקובץ הזה: */

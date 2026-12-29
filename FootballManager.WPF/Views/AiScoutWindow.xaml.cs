@@ -1,4 +1,7 @@
-// מה הקובץ עושה: הקוד של חלון הסקאוט. מחבר בין המסך לבין AiScoutViewModel.
+// מטרה: הקוד של חלון הסקאוט. מחבר בין המסך לבין AiScoutViewModel.
+// מי משתמש: AiScoutWindow.xaml ו־MainWindow.
+// פעולות: טעינת החלון וניתוח שחקן.
+// תלויות: AiScoutViewModel, WcfServiceClient ו־Session.
 // התיקייה: Views = המסכים שהמשתמש רואה. לכל מסך יש קובץ xaml לעיצוב וקובץ xaml.cs לקוד.
 // זוג קבצים: AiScoutWindow.xaml הוא העיצוב, הקובץ הזה הוא הקוד.
 // מושגים שחובה לדעת בקובץ הזה:

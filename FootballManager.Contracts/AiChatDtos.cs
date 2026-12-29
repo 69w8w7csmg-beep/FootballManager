@@ -1,6 +1,8 @@
-// מה הקובץ עושה: מה שנשלח לצ׳אט ה־AI ומה שחוזר ממנו.
+// מטרה: מה שנשלח לצ׳אט ה־AI ומה שחוזר ממנו.
+// מי משתמש: AiChatWindow בלקוח ו־FootballManagerService.AiChat.cs בשרת.
+// פעולות: AiChatRequestDto ו־AiChatResponseDto.
+// תלויות: DataContract של WCF.
 // התיקייה: FootballManager.Contracts = מבני הנתונים שעוברים בין הלקוח לשרת (DTO).
-// מי משתמש בו: AiChatWindow בלקוח ו־FootballManagerService.AiChat.cs בשרת.
 // מושגים שחובה לדעת בקובץ הזה:
 // - DTO (Data Transfer Object) = מחלקה שרק מעבירה נתונים בין הלקוח לשרת, בלי לוגיקה.
 // - DataContract ו־DataMember = מסמנים איזו מחלקה ואילו מאפיינים מותר לשלוח ברשת. Order קובע את הסדר בהודעה.

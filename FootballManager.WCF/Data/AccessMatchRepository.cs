@@ -1,6 +1,8 @@
-// מה הקובץ עושה: כל הפעולות על טבלת המשחקים (Matches).
+// מטרה: כל הפעולות על טבלת המשחקים (Matches).
+// מי משתמש: FootballManagerService.Matches.cs.
+// פעולות: GetMatches קוראת, Save מוסיפה או מעדכנת, Delete מוחקת.
+// תלויות: AccessDatabase, OleDb ו־MatchDto.
 // התיקייה: Data = הקוד שמדבר עם מסד הנתונים Access.
-// מי משתמש בו: FootballManagerService.Matches.cs.
 // מושגים שחובה לדעת בקובץ הזה:
 // - Repository = מחלקה שכל תפקידה לדבר עם טבלאות במסד. שאר הקוד לא כותב SQL.
 // - SQL ו־CRUD = SQL היא השפה של מסד הנתונים: INSERT מוסיף, SELECT קורא, UPDATE מעדכן, DELETE מוחק. ארבע הפעולות יחד נקראות CRUD.

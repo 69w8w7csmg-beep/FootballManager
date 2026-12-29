@@ -1,6 +1,8 @@
-// מה הקובץ עושה: כל הפעולות על טבלת הסטטיסטיקות (PlayerStatistics).
+// מטרה: כל הפעולות על טבלת הסטטיסטיקות (PlayerStatistics).
+// מי משתמש: FootballManagerService.CycleFour.cs.
+// פעולות: GetStatistics ופעולות שמירה ומחיקה.
+// תלויות: AccessDatabase, OleDb ו־PlayerStatisticDto.
 // התיקייה: Data = הקוד שמדבר עם מסד הנתונים Access.
-// מי משתמש בו: FootballManagerService.CycleFour.cs.
 // מושגים שחובה לדעת בקובץ הזה:
 // - Repository = מחלקה שכל תפקידה לדבר עם טבלאות במסד. שאר הקוד לא כותב SQL.
 // - SQL ו־CRUD = SQL היא השפה של מסד הנתונים: INSERT מוסיף, SELECT קורא, UPDATE מעדכן, DELETE מוחק. ארבע הפעולות יחד נקראות CRUD.

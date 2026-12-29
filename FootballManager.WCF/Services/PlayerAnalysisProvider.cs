@@ -1,6 +1,8 @@
-// מה הקובץ עושה: מגדיר מה זה „ספק שמנתח שחקן”, ומכיל ספק אחד לדוגמה: OpenAI.
+// מטרה: מגדיר מה זה „ספק שמנתח שחקן”, ומכיל ספק אחד לדוגמה: OpenAI.
+// מי משתמש: FootballManagerService.AiScout.cs. בפועל השרת משתמש ב־GeminiPlayerAnalysisProvider.
+// פעולות: AnalyzePlayerAsync ושגיאת PlayerAnalysisProviderException.
+// תלויות: PlayerDto מהספרייה המשותפת.
 // התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
-// מי משתמש בו: FootballManagerService.AiScout.cs. בפועל השרת משתמש ב־GeminiPlayerAnalysisProvider.
 // זו דוגמה לירושה ולפולימורפיזם: אותה פעולה, וכל ספק מבצע אותה אחרת.
 // מושגים שחובה לדעת בקובץ הזה:
 // - מחלקה מופשטת (abstract class) = מחלקה שאי אפשר ליצור ממנה עצם. היא קיימת כדי שירשו ממנה.

@@ -1,6 +1,8 @@
-// מה הקובץ עושה: מחלקת בסיס ל־ViewModels. דואגת שהמסך יתעדכן כשנתון משתנה.
+// מטרה: מחלקת בסיס ל־ViewModels. דואגת שהמסך יתעדכן כשנתון משתנה.
+// מי משתמש: AiScoutViewModel ו־MatchesViewModel יורשים ממנו.
+// פעולות: OnPropertyChanged.
+// תלויות: INotifyPropertyChanged ו־Binding.
 // התיקייה: ViewModels = הנתונים והפעולות של המסכים, בלי העיצוב (MVVM).
-// מי משתמש בו: AiScoutViewModel ו־MatchesViewModel יורשים ממנו.
 // מושגים שחובה לדעת בקובץ הזה:
 // - MVVM = חלוקה לשלושה: Model הוא הנתונים, View הוא המסך, ViewModel מחזיק את הנתונים והפעולות של המסך.
 // - ירושה (inheritance) = מחלקה מקבלת את מה שיש במחלקה אחרת ומוסיפה עליו. בקוד: נקודתיים אחרי שם המחלקה.

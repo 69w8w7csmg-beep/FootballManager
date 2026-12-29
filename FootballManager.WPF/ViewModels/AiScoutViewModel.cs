@@ -1,6 +1,8 @@
-// מה הקובץ עושה: הנתונים והפעולות של מסך הסקאוט: בחירת שחקן וקבלת ניתוח AI.
+// מטרה: הנתונים והפעולות של מסך הסקאוט: בחירת שחקן וקבלת ניתוח AI.
+// מי משתמש: AiScoutWindow, דרך Binding.
+// פעולות: LoadPlayersAsync ו־AnalyzeSelectedPlayerAsync.
+// תלויות: ViewModelBase, WcfServiceClient ו־AccountSessionViewModel.
 // התיקייה: ViewModels = הנתונים והפעולות של המסכים, בלי העיצוב (MVVM).
-// מי משתמש בו: AiScoutWindow, דרך Binding.
 // מושגים שחובה לדעת בקובץ הזה:
 // - MVVM = חלוקה לשלושה: Model הוא הנתונים, View הוא המסך, ViewModel מחזיק את הנתונים והפעולות של המסך.
 // - ירושה (inheritance) = מחלקה מקבלת את מה שיש במחלקה אחרת ומוסיפה עליו. בקוד: נקודתיים אחרי שם המחלקה.

@@ -1,4 +1,7 @@
-// מה הקובץ עושה: המחלקה הראשית של השרת: כאן הקוד של הפעולות שהלקוח מבקש.
+// מטרה: המחלקה הראשית של השרת: כאן הקוד של הפעולות שהלקוח מבקש.
+// מי משתמש: CoreWCF בשביל WPF והטלפון, ו־FootballManagerWebApi בשביל האתר.
+// פעולות: Login, Register, GetManagedUsers, GetPlayers ופעולות המועדפים והסגלים.
+// תלויות: AccessUserRepository, AccessFootballRepository, LoginSessionStore ו־PasswordHasher.
 // התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
 // זה החלק הראשון: הרשמה, התחברות, ניהול חשבונות, שחקנים, קבוצות, סגלים ומועדפים.
 // המחלקה מחולקת לכמה קבצים (partial): Matches, CycleFour, AiChat, AiScout, FootballHub.

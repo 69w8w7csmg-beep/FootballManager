@@ -1,6 +1,8 @@
-// מה הקובץ עושה: יוצר את קובץ מסד הנתונים Access ואת הטבלאות, ופותח חיבור אליו.
+// מטרה: יוצר את קובץ מסד הנתונים Access ואת הטבלאות, ופותח חיבור אליו.
+// מי משתמש: Program.cs בהפעלה, וכל מחלקות ה־Repository בתיקייה הזאת.
+// פעולות: Initialize, EnsureTable ו־OpenConnection.
+// תלויות: OleDb, ACE 16 וקובץ FootballManager.accdb.
 // התיקייה: Data = הקוד שמדבר עם מסד הנתונים Access.
-// מי משתמש בו: Program.cs בהפעלה, וכל מחלקות ה־Repository בתיקייה הזאת.
 // הטבלאות: Users, Teams, Players, TeamPlayers, Matches, PlayerStatistics, Transfers, Favorites.
 // מושגים שחובה לדעת בקובץ הזה:
 // - טבלה, רשומה ושדה (table, record, field) = טבלה היא נושא אחד, רשומה היא שורה, ושדה הוא עמודה.

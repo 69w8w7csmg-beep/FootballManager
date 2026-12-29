@@ -1,6 +1,8 @@
-// מה הקובץ עושה: הבקשה והתשובה של מסך הכדורגל האמיתי.
+// מטרה: הבקשה והתשובה של מסך הכדורגל האמיתי.
+// מי משתמש: FootballWorkspaceWindow, האתר והאפליקציה, ו־FootballManagerService.FootballHub.cs בשרת.
+// פעולות: FootballHubRequestDto ו־FootballHubResponseDto.
+// תלויות: DataContract של WCF.
 // התיקייה: FootballManager.Contracts = מבני הנתונים שעוברים בין הלקוח לשרת (DTO).
-// מי משתמש בו: FootballWorkspaceWindow, האתר והאפליקציה, ו־FootballManagerService.FootballHub.cs בשרת.
 // מושגים שחובה לדעת בקובץ הזה:
 // - DTO (Data Transfer Object) = מחלקה שרק מעבירה נתונים בין הלקוח לשרת, בלי לוגיקה.
 // - DataContract ו־DataMember = מסמנים איזו מחלקה ואילו מאפיינים מותר לשלוח ברשת. Order קובע את הסדר בהודעה.

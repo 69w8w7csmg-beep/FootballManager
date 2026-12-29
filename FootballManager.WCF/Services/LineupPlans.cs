@@ -1,6 +1,8 @@
-// מה הקובץ עושה: שומר את ההרכב שמאמן הכין למשחק.
+// מטרה: שומר את ההרכב שמאמן הכין למשחק.
+// מי משתמש: FootballManagerService.FootballHub.cs ו־LineupEndpoints.cs.
+// פעולות: LoadAsync טוענת תוכנית, SaveAsync שומרת אותה.
+// תלויות: AccessDatabase, קובצי JSON ו־SemaphoreSlim.
 // התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
-// מי משתמש בו: FootballManagerService.FootballHub.cs ו־LineupEndpoints.cs.
 // ההרכב נשמר בקובץ JSON במחשב של השרת, ולא במסד Access.
 // מושגים שחובה לדעת בקובץ הזה:
 // - JSON = טקסט שמתאר נתונים בזוגות של שם וערך.

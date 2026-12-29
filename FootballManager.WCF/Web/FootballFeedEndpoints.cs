@@ -1,6 +1,8 @@
-// מה הקובץ עושה: הכתובות של נתוני הכדורגל האמיתיים באתר.
+// מטרה: הכתובות של נתוני הכדורגל האמיתיים באתר.
+// מי משתמש: football.js ו־player-performance.js, בעמוד football.html.
+// פעולות: MapFootballFeed רושמת את הכתובות, ValidSeason בודקת ליגה ועונה, ReadAsync מביאה נתונים.
+// תלויות: FootballFeed ו־LineupEndpoints.
 // התיקייה: Web = הכתובות שהאתר פונה אליהן (HTTP).
-// מי משתמש בו: football.js ו־player-performance.js, בעמוד football.html.
 // הדפדפן פונה לשרת שלנו, והשרת פונה ל־API-Football. כך המפתח נשאר בשרת.
 // מושגים שחובה לדעת בקובץ הזה:
 // - HTTP = הדרך שבה לקוח שולח בקשה (request) והשרת מחזיר תשובה (response). GET קורא, POST שולח, PUT שומר, DELETE מוחק.

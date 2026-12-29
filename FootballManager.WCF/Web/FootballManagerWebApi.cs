@@ -1,6 +1,8 @@
-// מה הקובץ עושה: הכתובות שהאתר פונה אליהן. כל כתובת קוראת לאותה פעולה בשרת שגם ה־WPF משתמש בה.
+// מטרה: הכתובות שהאתר פונה אליהן. כל כתובת קוראת לאותה פעולה בשרת שגם ה־WPF משתמש בה.
+// מי משתמש: site.js ו־content.js.
+// פעולות: MapFootballManagerWebApi, ProtectedResult וקריאת עוגיית Session.
+// תלויות: HttpContext, IFootballManagerService ו־FootballManagerService.
 // התיקייה: Web = הכתובות שהאתר פונה אליהן (HTTP).
-// מי משתמש בו: site.js ו־content.js.
 // האסימון נשמר בעוגייה (cookie) בדפדפן, ולכן ה־JavaScript לא רואה אותו.
 // מושגים שחובה לדעת בקובץ הזה:
 // - HTTP = הדרך שבה לקוח שולח בקשה (request) והשרת מחזיר תשובה (response). GET קורא, POST שולח, PUT שומר, DELETE מוחק.

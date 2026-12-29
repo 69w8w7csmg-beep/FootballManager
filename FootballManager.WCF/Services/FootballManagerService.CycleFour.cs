@@ -1,6 +1,8 @@
-// מה הקובץ עושה: החלק של השרת שמטפל בהעברות ובסטטיסטיקות. רק מאמן יכול להשתמש בו.
+// מטרה: החלק של השרת שמטפל בהעברות ובסטטיסטיקות. רק מאמן יכול להשתמש בו.
+// מי משתמש: Cycle4Window ב־WPF והאתר, דרך IFootballManagerService.
+// פעולות: GetTransfers, SaveTransfer ופעולות הסטטיסטיקות.
+// תלויות: AccessTransferRepository, AccessPlayerStatisticRepository ואימות חשבון.
 // התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
-// מי משתמש בו: Cycle4Window ב־WPF והאתר, דרך IFootballManagerService.
 // מושגים שחובה לדעת בקובץ הזה:
 // - מחלקה חלקית (partial) = מחלקה אחת שמחולקת לכמה קבצים. בזמן הבנייה הם מתחברים למחלקה אחת.
 // - אימות והרשאה (authentication, authorization) = אימות: מי אתה. הרשאה: מה מותר לך לעשות.

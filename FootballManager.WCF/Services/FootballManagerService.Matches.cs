@@ -1,6 +1,8 @@
-// מה הקובץ עושה: החלק של השרת שמטפל במשחקים ובתוצאות.
+// מטרה: החלק של השרת שמטפל במשחקים ובתוצאות.
+// מי משתמש: MatchesWindow ב־WPF, האתר והאפליקציה, דרך IFootballManagerService.
+// פעולות: GetMatches, SaveMatch, DeleteMatch ובדיקת הרשאה.
+// תלויות: AccessMatchRepository וזיהוי Session.
 // התיקייה: Services = החוקים של השרת: בדיקת נתונים, הרשאות וקריאה למסד.
-// מי משתמש בו: MatchesWindow ב־WPF, האתר והאפליקציה, דרך IFootballManagerService.
 // מושגים שחובה לדעת בקובץ הזה:
 // - מחלקה חלקית (partial) = מחלקה אחת שמחולקת לכמה קבצים. בזמן הבנייה הם מתחברים למחלקה אחת.
 // - אימות והרשאה (authentication, authorization) = אימות: מי אתה. הרשאה: מה מותר לך לעשות.

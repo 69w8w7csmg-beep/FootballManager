@@ -1,6 +1,8 @@
-// מה הקובץ עושה: כל הפעולות על טבלת ההעברות (Transfers).
+// מטרה: כל הפעולות על טבלת ההעברות (Transfers).
+// מי משתמש: FootballManagerService.CycleFour.cs.
+// פעולות: GetTransfers ופעולות שמירה ומחיקה.
+// תלויות: AccessDatabase, OleDb ו־TransferDto.
 // התיקייה: Data = הקוד שמדבר עם מסד הנתונים Access.
-// מי משתמש בו: FootballManagerService.CycleFour.cs.
 // מושגים שחובה לדעת בקובץ הזה:
 // - Repository = מחלקה שכל תפקידה לדבר עם טבלאות במסד. שאר הקוד לא כותב SQL.
 // - SQL ו־CRUD = SQL היא השפה של מסד הנתונים: INSERT מוסיף, SELECT קורא, UPDATE מעדכן, DELETE מוחק. ארבע הפעולות יחד נקראות CRUD.
