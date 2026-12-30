@@ -33,7 +33,7 @@ public sealed class ServiceStatusDto
     public string Message { get; set; } = string.Empty;
 }
 
-/// <summary>מה שנשלח בהרשמה.</summary>
+/// <summary>מה שנשלח בהרשמה. אין כאן תפקיד: השרת קובע שכל מי שנרשם הוא Player.</summary>
 [DataContract(Namespace = "urn:footballmanager:contracts")]
 public sealed class RegisterRequestDto
 {
@@ -44,10 +44,6 @@ public sealed class RegisterRequestDto
     /// <summary>הסיסמה. נשלחת לשרת, ושם נשמר רק ה־Hash שלה.</summary>
     [DataMember(Order = 2)]
     public string Password { get; set; } = string.Empty;
-
-    /// <summary>התפקיד המבוקש. אם לא שלחו תפקיד, הוא Player.</summary>
-    [DataMember(Order = 3)]
-    public string Role { get; set; } = "Player";
 }
 
 /// <summary>מה שהאדמין שולח כדי ליצור חשבון.</summary>

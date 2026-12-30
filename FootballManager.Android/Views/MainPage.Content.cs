@@ -55,7 +55,9 @@ public sealed partial class MainPage
         StartScreen(player.PlayerId == 0 ? "שחקן חדש" : "עריכת שחקן");
         var first = Field("שם פרטי", player.FirstName);
         var last = Field("שם משפחה", player.LastName);
-        var position = Field("עמדה", player.Position);
+        // העמדה נבחרת מרשימה. המשתמש רואה עברית, ולשרת נשלח הערך באנגלית שבאותו מקום במערך.
+        string[] positions = ["Goalkeeper", "Defender", "Midfielder", "Forward"];
+        var position = Choice("עמדה", new[] { "שוער", "הגנה", "קישור", "התקפה" }, Array.IndexOf(positions, player.Position));
         var values = new[] { ("גיל", player.Age), ("דירוג", player.Rating), ("מהירות", player.Speed),
             ("בעיטה", player.Shooting), ("מסירה", player.Passing), ("הגנה", player.Defense) };
         var entries = values.Select(field => Field(field.Item1, field.Item2.ToString(), number: true)).ToArray();
@@ -71,8 +73,13 @@ public sealed partial class MainPage
                     return;
                 }
             }
+            if (position.SelectedIndex < 0)
+            {
+                SetNotice("יש לבחור עמדה.", true);
+                return;
+            }
             var updated = new PlayerDto { PlayerId = player.PlayerId, FirstName = first.Text ?? "", LastName = last.Text ?? "",
-                Position = position.Text ?? "", Age = data[0], Rating = data[1], Speed = data[2], Shooting = data[3],
+                Position = positions[position.SelectedIndex], Age = data[0], Rating = data[1], Speed = data[2], Shooting = data[3],
                 Passing = data[4], Defense = data[5] };
             await ChangeAsync("SavePlayer", () => ShowPlayersAsync(false), ("player", updated));
         }, primary: true));

@@ -2,7 +2,7 @@
 <!--
   מטרה: דף הליגות וההרכבים: משחקים, סגלים, ביצועי שחקן ותכנון הרכב, עם נתונים אמיתיים מ־API-Football.
   מי משתמש: הגולש באתר, מתוך index.html.
-  פעולות: בחירת ליגה, עונה, קבוצה, משחק ומערך להמחשה.
+  פעולות: בחירת ליגה ועונה, טבלת הליגה, רשימת משחקים, הרכבים על מגרש, סגל וביצועי שחקן.
   תלויות: football.js, גיליון הסגנונות של האתר ונתיבי FootballFeedEndpoints.
   התיקייה: FootballManager.Web = האתר: HTML למבנה, CSS לעיצוב ו־JavaScript לפעולות.
   הדף משתמש בשלושה קובצי פעולות: football.js, player-performance.js ו־lineup-planner.js.
@@ -41,43 +41,59 @@
     </form>
     <!-- הודעות מהשרת. -->
     <p role="status" id="message"></p>
-    <!-- העמודות של הדף. -->
-    <div class="football-columns">
-      <section class="record">
-        <!-- בחירת משחק (match), התוצאה, וכפתורים להרכבים (lineups) ולאירועים (match-events). -->
-        <h2>משחקים</h2>
-        <label>בחר משחק<select id="match" disabled></select></label>
-        <p id="match-score"></p>
-        <button type="button" id="lineups" disabled>הרכבים שפורסמו</button>
-        <p role="status" id="lineup-message"></p>
-        <div id="match-lineups"></div>
-        <button type="button" id="match-events" disabled>אירועי המשחק</button>
-        <p role="status" id="events-status"></p><ul id="events-list"></ul>
-      </section>
-      <section class="record">
-        <!-- בחירת קבוצה (team) וכפתור „הצג סגל” (squad). -->
-        <h2>קבוצות וסגלים</h2>
+    <!-- טבלת הליגה: standings-message = הודעה, standings = המקום ש־football.js ממלא בקבוצות. -->
+    <section class="record">
+      <h2>טבלת הליגה</h2>
+      <p role="status" id="standings-message">בחר ליגה ולחץ „טען משחקים וקבוצות”.</p>
+      <div id="standings"></div>
+    </section>
+    <section class="record">
+      <h2>משחקים והרכבים</h2>
+      <div class="match-columns">
+        <!-- matches = רשימת המשחקים. כל משחק הוא כפתור, ולחיצה בוחרת אותו. -->
+        <div id="matches"></div>
+        <div>
+          <!-- match-score = לוח התוצאה של המשחק שנבחר. lineups = כפתור ההרכבים. match-events = כפתור האירועים. -->
+          <div id="match-score"></div>
+          <div class="actions">
+            <button type="button" id="lineups" disabled>הרכבים שפורסמו</button>
+            <button type="button" id="match-events" disabled>אירועי המשחק</button>
+          </div>
+          <p role="status" id="lineup-message"></p>
+          <p role="status" id="events-status"></p>
+          <ul id="events-list" class="events"></ul>
+        </div>
+      </div>
+      <!-- שני מגרשים: הרכב של קבוצת הבית והרכב של קבוצת החוץ. -->
+      <div id="match-lineups" class="two-pitches"></div>
+    </section>
+    <section class="record">
+      <!-- בחירת קבוצה (team) וכפתור „הצג סגל” (squad). players = כרטיסי השחקנים, לפי עמדה. -->
+      <h2>קבוצות וסגלים</h2>
+      <div class="picker">
         <label>בחר קבוצה<select id="team" disabled></select></label>
         <button type="button" id="squad" disabled>הצג סגל</button>
-        <p role="status" id="squad-message"></p>
-        <ul id="players"></ul>
-      </section>
-    </div>
+      </div>
+      <p role="status" id="squad-message"></p>
+      <div id="players"></div>
+    </section>
     <!-- ביצועי שחקן: performance-player = בחירת שחקן, performance-load = כפתור „הצג ביצועים”. -->
     <section class="record" aria-labelledby="performance-heading">
       <h2 id="performance-heading">ביצועי שחקן</h2>
       <p>בחר קבוצה והצג את הסגל שלה כדי לבחור שחקן. הנתונים מתייחסים לכדורגלן שבחרת מהקטלוג.</p>
-      <label>שחקן<select id="performance-player" disabled></select></label>
-      <button type="button" id="performance-load" disabled>הצג ביצועים</button>
+      <div class="picker">
+        <label>שחקן<select id="performance-player" disabled></select></label>
+        <button type="button" id="performance-load" disabled>הצג ביצועים</button>
+      </div>
       <p role="status" id="performance-status"></p>
-      <p id="performance-season"></p><ul id="performance-games"></ul>
+      <p id="performance-season"></p><ul id="performance-games" class="events"></ul>
       <p id="performance-next"></p>
     </section>
     <!-- תצוגת מערך על מגרש. להמחשה בלבד, לא נשמר. -->
     <section class="record formation-card">
       <h2>תצוגת מערך</h2>
       <label>מערך להמחשה<select id="formation"></select></label>
-      <div id="pitch" aria-label="מיקום העמדות על המגרש"></div>
+      <div id="pitch" class="pitch" aria-label="מיקום העמדות על המגרש"></div>
     </section>
     <!-- תכנון הרכב. plan-controls מוצג רק למאמן מחובר. -->
     <section class="record planner">

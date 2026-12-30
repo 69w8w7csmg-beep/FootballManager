@@ -19,7 +19,7 @@
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   // לכל נושא: כותרת, כתובת לקריאה (url), כתובת לשמירה (write) והשדות של הטופס.
   const schemas = {
-    players: {title:'שחקנים',url:'/api/players',items:'players',id:'playerId',write:'/api/manager/players',fields:[['firstName','שם פרטי','text'],['lastName','שם משפחה','text'],['age','גיל','number'],['position','עמדה','text'],['rating','דירוג','number'],['speed','מהירות','number'],['shooting','בעיטה','number'],['passing','מסירה','number'],['defense','הגנה','number']]},
+    players: {title:'שחקנים',url:'/api/players',items:'players',id:'playerId',write:'/api/manager/players',fields:[['firstName','שם פרטי','text'],['lastName','שם משפחה','text'],['age','גיל','number'],['position','עמדה','position'],['rating','דירוג','number'],['speed','מהירות','number'],['shooting','בעיטה','number'],['passing','מסירה','number'],['defense','הגנה','number']]},
     teams: {title:'קבוצות',url:'/api/teams',items:'teams',id:'teamId',write:'/api/manager/teams',fields:[['name','שם','text'],['country','מדינה','text'],['league','ליגה','text'],['budget','תקציב','number']]},
     matches: {title:'משחקים',url:'/api/matches',items:'matches',id:'matchId',write:'/api/matches',fields:[['homeTeamId','קבוצת בית','number'],['awayTeamId','קבוצת חוץ','number'],['matchDate','תאריך','date'],['homeScore','שערי בית','number'],['awayScore','שערי חוץ','number']]},
     transfers: {title:'העברות',url:'/api/transfers',items:'transfers',id:'transferId',write:'/api/transfers',fields:[['playerId','שחקן','number'],['fromTeamId','מקבוצת','number'],['toTeamId','לקבוצת','number'],['transferDate','תאריך','date'],['price','מחיר','number']]},
@@ -72,6 +72,8 @@
       if (version === loadVersion) message(error.message, true);
     }
   }
+  // העמדות: הערך שנשמר במסד, והשם שהמשתמש רואה.
+  const positions = [['Goalkeeper','שוער'],['Defender','הגנה'],['Midfielder','קישור'],['Forward','התקפה']];
   // פותחת טופס: ריק להוספה, או מלא לעריכה.
   function editor(index=-1) {
     const schema=schemas[current], row=rows[index]||{};
@@ -82,6 +84,8 @@
       const decimal = field === 'price' || field === 'budget' || (field === 'rating' && current === 'statistics');
       const step = decimal ? ' step="any"' : '';
       const value = type === 'date' && row[field] ? String(row[field]).slice(0, 10) : row[field] ?? '';
+      // עמדה נבחרת מרשימה, כי השרת מקבל רק את ארבע המילים האלה.
+      if (type === 'position') return `<label>${label}<select name="${field}" required><option value="">בחר עמדה</option>${positions.map(([key, name]) => `<option value="${key}"${key === value ? ' selected' : ''}>${name}</option>`).join('')}</select></label>`;
       return `<label>${label}<input name="${field}" type="${type}" value="${esc(value)}"${step} required></label>`;
     }).join('') + '<button class="primary" type="submit" disabled>שמור דרך השירות</button>';
     updateEditorButton();

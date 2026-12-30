@@ -70,7 +70,7 @@ public sealed class AccessUserRepository
         return reader.Read() ? ReadUser(reader) : null;
     }
 
-    /// <summary>יוצרת חשבון שחקן. כרגע אף אחד לא משתמש בה: ההרשמה משתמשת ב־TryCreateManagedAccount.</summary>
+    /// <summary>יוצרת חשבון בהרשמה. התפקיד הוא תמיד Player. מחזירה false אם השם תפוס.</summary>
     /// <param name="username">שם המשתמש.</param>
     /// <param name="passwordHash">ה־Hash של הסיסמה.</param>
     public bool TryCreatePublicAccount(string username, string passwordHash)
@@ -78,7 +78,7 @@ public sealed class AccessUserRepository
         return TryInsertAccount(username, "Player", passwordHash);
     }
 
-    /// <summary>יוצרת חשבון עם תפקיד. משמשת בהרשמה וביצירת חשבון על ידי האדמין. מחזירה false אם השם תפוס או שהתפקיד לא קיים.</summary>
+    /// <summary>יוצרת חשבון עם תפקיד שהאדמין בחר. מחזירה false אם השם תפוס או שהתפקיד לא קיים.</summary>
     /// <param name="username">שם המשתמש.</param>
     /// <param name="role">התפקיד: Player, Manager או Admin.</param>
     /// <param name="passwordHash">ה־Hash של הסיסמה.</param>

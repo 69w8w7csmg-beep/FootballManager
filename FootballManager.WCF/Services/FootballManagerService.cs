@@ -96,7 +96,7 @@ public sealed partial class FootballManagerService : IFootballManagerService
     }
 
     /// <summary>הרשמה.
-    /// 1. בדיקת תקינות (validation) של השם והסיסמה. 2. התפקיד חייב להיות שחקן או מאמן, אף פעם לא אדמין.
+    /// 1. בדיקת תקינות (validation) של השם והסיסמה. 2. כל מי שנרשם הוא Player. רק אדמין יכול לשנות תפקיד.
     /// 3. הסיסמה הופכת ל־Hash. 4. נוספת רשומה לטבלת Users (INSERT).</summary>
     /// <param name="request">הנתונים שנשלחו בבקשה.</param>
     /// <returns>האם הפעולה הצליחה, והודעה להצגה.</returns>
@@ -116,14 +116,13 @@ public sealed partial class FootballManagerService : IFootballManagerService
             return Failure(passwordError);
         }
 
-        // כאן נחסם ניסיון להירשם כאדמין.
-        if (request?.Role is not ("Player" or "Manager")) return Failure("הרשמה ציבורית מותרת לשחקן או למאמן בלבד.");
-        var account = new UserRecord { Username = username, Role = request.Role };
+        // התפקיד נקבע כאן בשרת ולא מגיע מהלקוח. לכן אי אפשר להירשם כמאמן או כאדמין.
+        var account = new UserRecord { Username = username, Role = "Player" };
         var passwordHash = _passwordHasher.HashPassword(account, request!.Password);
         try
         {
-            return _users.TryCreateManagedAccount(username, account.Role, passwordHash)
-                ? Success("החשבון נוצר. אפשר להתחבר ללא אישור אדמין.")
+            return _users.TryCreatePublicAccount(username, passwordHash)
+                ? Success("החשבון נוצר. אפשר להתחבר.")
                 : Failure("שם המשתמש כבר קיים.");
         }
         catch
@@ -697,10 +696,15 @@ public sealed partial class FootballManagerService : IFootballManagerService
             return "יש להזין שם פרטי ושם משפחה.";
         }
 
-        if (player.FirstName.Trim().Length > 50 || player.LastName.Trim().Length > 50 ||
-            string.IsNullOrWhiteSpace(player.Position) || player.Position.Trim().Length > 30)
+        if (player.FirstName.Trim().Length > 50 || player.LastName.Trim().Length > 50)
         {
             return "אחד מפרטי השחקן ארוך מהמותר.";
+        }
+
+        // רק ארבע העמדות האלה. עמדה אחרת לא הייתה נמצאת בסינון לפי עמדה.
+        if (player.Position?.Trim() is not ("Goalkeeper" or "Defender" or "Midfielder" or "Forward"))
+        {
+            return "יש לבחור עמדה: שוער, הגנה, קישור או התקפה.";
         }
 
         if (player.Age < 1 || player.Age > 120 ||

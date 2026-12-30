@@ -12,6 +12,7 @@
 // - הנחיה (prompt) = הטקסט ששולחים ל־AI: מה לעשות ועם אילו נתונים.
 // - async ו־await = מחכים לפעולה ארוכה, כמו פנייה לשרת, בלי לתקוע את התוכנה. Task הוא הפעולה שמחכים לה.
 // - חריגה (exception) = שגיאה בזמן ריצה. try מנסה, catch מטפל בשגיאה, finally רץ תמיד.
+// - יומן (log) = הודעות שהשרת כותב לעצמו כדי שנדע מה קרה. לא כותבים בו מפתח או סיסמה.
 // סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
 using System.Net;
 using System.Net.Http.Headers;
@@ -19,6 +20,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using FootballManager.Contracts;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 
 namespace FootballManager.WCF.Services;
 
@@ -29,14 +31,18 @@ public sealed class GeminiChatProvider
     private readonly HttpClient _http;
     // ההגדרות מ־appsettings.json, למשל שם המודל.
     private readonly IConfiguration _configuration;
+    // כותב הודעות ליומן של השרת.
+    private readonly ILogger<GeminiChatProvider> _logger;
 
     /// <summary>פעולה בונה (constructor): מקבלת את הכלים שהיא צריכה ושומרת אותם.</summary>
     /// <param name="http">שולח בקשות לאינטרנט.</param>
     /// <param name="configuration">ההגדרות מ־appsettings.json, למשל שם המודל.</param>
-    public GeminiChatProvider(HttpClient http, IConfiguration configuration)
+    /// <param name="logger">היומן של השרת.</param>
+    public GeminiChatProvider(HttpClient http, IConfiguration configuration, ILogger<GeminiChatProvider> logger)
     {
         _http = http;
         _configuration = configuration;
+        _logger = logger;
     }
 
     /// <summary>שאלה מהצ׳אט. שולחת ל־AI את השאלה, את השיחה הקודמת, את רשימת השחקנים ואת המועדפים.</summary>
@@ -91,10 +97,10 @@ public sealed class GeminiChatProvider
         // קוראים את המפתח ממשתנה הסביבה. בלי מפתח מחזירים הודעה ברורה.
         var key = Environment.GetEnvironmentVariable("FOOTBALLMANAGER_GEMINI_API_KEY");
         if (string.IsNullOrWhiteSpace(key))
-            throw new GeminiChatException(HttpStatusCode.ServiceUnavailable, "חסר מפתח Gemini בשרת. יש להגדיר אותו ולהפעיל את השירות מחדש.");
+            throw Fail(HttpStatusCode.ServiceUnavailable, "חסר מפתח Gemini בשרת. יש להגדיר אותו ולהפעיל את השירות מחדש.");
         var model = _configuration["Gemini:Model"] ?? "gemini-3.1-flash-lite";
         if (!System.Text.RegularExpressions.Regex.IsMatch(model, "^[a-zA-Z0-9._-]+$"))
-            throw new GeminiChatException(HttpStatusCode.ServiceUnavailable, "שם מודל Gemini בהגדרות השרת אינו תקין.");
+            throw Fail(HttpStatusCode.ServiceUnavailable, "שם מודל Gemini בהגדרות השרת אינו תקין.");
         // השיחה הקודמת ואחריה השאלה החדשה.
         var contents = history.Select(t => new
         {
@@ -126,7 +132,7 @@ public sealed class GeminiChatProvider
         var key = Environment.GetEnvironmentVariable("FOOTBALLMANAGER_LOCAL_AI_KEY");
         if (!Uri.TryCreate(_configuration["LocalAi:Endpoint"], UriKind.Absolute, out var endpoint) ||
             !endpoint.IsLoopback || endpoint.Scheme != Uri.UriSchemeHttp || string.IsNullOrWhiteSpace(key))
-            throw new GeminiChatException(HttpStatusCode.ServiceUnavailable, "שירות הבינה המקומי אינו מוגדר בשרת.");
+            throw Fail(HttpStatusCode.ServiceUnavailable, "שירות הבינה המקומי אינו מוגדר בשרת.");
 
         var messages = new List<object> { new { role = "system", content = system } };
         messages.AddRange(history.Select(turn => new { role = turn.IsUser ? "user" : "assistant", content = turn.Text }));
@@ -154,12 +160,12 @@ public sealed class GeminiChatProvider
         HttpResponseMessage response;
         // אין תשובה בזמן או אין חיבור? מחזירים הודעה ברורה במקום שהשרת ייפול.
         try { response = await _http.SendAsync(request, cancellationToken); }
-        catch (TaskCanceledException) { throw new GeminiChatException(HttpStatusCode.GatewayTimeout, "שירות הבינה לא ענה בזמן."); }
-        catch (HttpRequestException) { throw new GeminiChatException(HttpStatusCode.ServiceUnavailable, "לא ניתן להתחבר לשירות הבינה."); }
+        catch (TaskCanceledException) { throw Fail(HttpStatusCode.GatewayTimeout, "שירות הבינה לא ענה בזמן."); }
+        catch (HttpRequestException) { throw Fail(HttpStatusCode.ServiceUnavailable, "לא ניתן להתחבר לשירות הבינה."); }
         using (response)
         {
             if (!response.IsSuccessStatusCode)
-                throw new GeminiChatException(HttpStatusCode.ServiceUnavailable, "שירות הבינה החיצוני אינו זמין. יש לבדוק את המפתח, המודל והחיבור.");
+                throw Fail(HttpStatusCode.ServiceUnavailable, "שירות הבינה החיצוני אינו זמין. יש לבדוק את המפתח, המודל והחיבור.", (int)response.StatusCode);
             try
             {
                 using var result = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
@@ -179,9 +185,19 @@ public sealed class GeminiChatProvider
             catch (Exception exception) when (exception is JsonException or KeyNotFoundException or
                 InvalidOperationException or IndexOutOfRangeException or FormatException)
             {
-                throw new GeminiChatException(HttpStatusCode.BadGateway, "שירות הבינה החזיר תשובה לא תקינה. אפשר לנסות שוב.");
+                throw Fail(HttpStatusCode.BadGateway, "שירות הבינה החזיר תשובה לא תקינה. אפשר לנסות שוב.");
             }
         }
+    }
+
+    /// <summary>רושמת את התקלה ביומן של השרת ומחזירה חריגה עם הודעה למשתמש. ביומן אין מפתח, שאלה או תשובה.</summary>
+    /// <param name="status">קוד ה־HTTP שהלקוח יקבל.</param>
+    /// <param name="message">ההודעה שהמשתמש יראה.</param>
+    /// <param name="providerStatus">הקוד שהספק החזיר, אם הייתה תשובה.</param>
+    private GeminiChatException Fail(HttpStatusCode status, string message, int? providerStatus = null)
+    {
+        _logger.LogError("שגיאת AI: קוד {Status}, קוד מהספק {ProviderStatus}. {Message}", (int)status, providerStatus?.ToString() ?? "אין", message);
+        return new GeminiChatException(status, message);
     }
 }
 

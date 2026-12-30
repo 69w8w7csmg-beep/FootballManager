@@ -92,7 +92,7 @@ public interface IFootballManagerService
     [OperationContract(Name = "GetServiceStatus")]
     ServiceStatusDto GetServiceStatus();
 
-    /// <summary>הרשמה: יוצרת חשבון חדש של שחקן או מאמן. פתוחה לכולם.</summary>
+    /// <summary>הרשמה: יוצרת חשבון חדש, תמיד בתפקיד Player. פתוחה לכולם.</summary>
     /// <param name="request">הנתונים שנשלחו בבקשה.</param>
     /// <returns>האם הפעולה הצליחה, והודעה להצגה.</returns>
     [OperationContract(Name = "Register")]

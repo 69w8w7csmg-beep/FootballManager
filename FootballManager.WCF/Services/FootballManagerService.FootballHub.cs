@@ -71,12 +71,11 @@ public sealed partial class FootballManagerService
                 response.SessionToken = login.SessionToken;
                 return response;
             }
-            // הרשמה: בודקת תפקיד ופרופיל, יוצרת חשבון, שומרת פרופיל ומחברת את המשתמש מיד.
+            // הרשמה: בודקת פרופיל, יוצרת חשבון שחקן, שומרת פרופיל ומחברת את המשתמש מיד.
             if (action == "register")
             {
-                if (S("role") is not ("Player" or "Manager")) return HubError(400, "בחר שחקן או מאמן.");
                 var profile = await ValidateHubProfileAsync(p);
-                var result = Register(new RegisterRequestDto { Username = S("username"), Password = S("password"), Role = S("role") });
+                var result = Register(new RegisterRequestDto { Username = S("username"), Password = S("password") });
                 if (!result.Succeeded) return HubError(400, result.Message);
                 var user = _users.FindByUsername(S("username").Trim())!;
                 try { await _profiles.SaveAsync(user.UserId, profile); }

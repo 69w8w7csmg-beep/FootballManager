@@ -9,8 +9,9 @@
 # - סקריפט (script) = קובץ של פקודות שרצות אחת אחרי השנייה. כאן הוא כתוב ב־PowerShell.
 # - קוד תשובה (status code) = מספר שאומר מה קרה לבקשה: 200 הצליחה, 400 לא תקינה, 401 לא מחובר, 403 אין הרשאה.
 # סימון AI: הקוד בקובץ הזה נכתב בעזרת כלי AI.
-# הכתובת של השרת שבודקים.
-param([string]$BaseUrl='http://localhost:5153')
+# BaseUrl היא הכתובת של השרת שבודקים.
+# חשבון אדמין של השרת הזה. כל מי שנרשם הוא שחקן, ולכן האדמין הופך את חשבון הבדיקה למאמן.
+param([string]$BaseUrl='http://localhost:5153',[Parameter(Mandatory)][string]$AdminUser,[Parameter(Mandatory)][string]$AdminPassword)
 $ErrorActionPreference='Stop'
 # התיקייה שבה נשמר הדוח.
 $qaRoot=Join-Path $PSScriptRoot '..\qa'
@@ -42,8 +43,14 @@ $manager=New-Object Microsoft.PowerShell.Commands.WebRequestSession
 $password='Qa-'+[Guid]::NewGuid().ToString('N')+'!'
 $username='QaCoach'+[DateTime]::Now.ToString('HHmmss')
 $profile=@{displayName='בדיקת מאמן';league=383;season=2024;team=$club.team.id;player=0}
-$register=$profile.Clone();$register.username=$username;$register.password=$password;$register.role='Manager'
+$register=$profile.Clone();$register.username=$username;$register.password=$password
 $account=Call-Hub 'register' $register $manager
+# האדמין נכנס, מוצא את החשבון החדש ומשנה את התפקיד שלו.
+$admin=New-Object Microsoft.PowerShell.Commands.WebRequestSession
+$entry=Invoke-RestMethod "$BaseUrl/api/auth/login" -Method Post -ContentType 'application/json' -Body (@{username=$AdminUser;password=$AdminPassword}|ConvertTo-Json) -WebSession $admin
+if(-not $entry.succeeded){throw 'Admin login failed'}
+$created=(Invoke-RestMethod "$BaseUrl/api/admin/users" -WebSession $admin).users|Where-Object {$_.username -eq $username}
+Invoke-RestMethod "$BaseUrl/api/admin/users/$($created.userId)/role" -Method Post -ContentType 'application/json' -Body (@{role='Manager'}|ConvertTo-Json) -WebSession $admin | Out-Null
 $session=Call-Hub 'session' @{} $manager
 if($session.role -ne 'Manager' -or $session.profile.team -ne $club.team.id){throw 'Manager profile mismatch'}
 # בונים הרכב מהסגל האמיתי: שוער, 10 שחקני שדה ומחליפים.

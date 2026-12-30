@@ -52,6 +52,11 @@ public static class FootballFeedEndpoints
             ValidSeason(league, season)
                 ? ReadAsync(feed, $"teams?league={league}&season={season}", 60, token)
                 : Task.FromResult(Invalid()));
+        // טבלת הליגה בעונה: מקום, קבוצה, נקודות ומשחקים.
+        app.MapGet("/api/football/standings", (int league, int season, FootballFeed feed, CancellationToken token) =>
+            ValidSeason(league, season)
+                ? ReadAsync(feed, $"standings?league={league}&season={season}", 60, token)
+                : Task.FromResult(Invalid()));
         // הסגל של קבוצה.
         app.MapGet("/api/football/squad/{team:int}", (int team, FootballFeed feed, CancellationToken token) =>
             team > 0 ? ReadAsync(feed, $"players/squads?team={team}", 60, token) : Task.FromResult(Invalid()));

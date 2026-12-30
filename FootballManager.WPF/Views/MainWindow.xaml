@@ -580,8 +580,13 @@
                                         <TextBox x:Name="ManagerPlayerLastName" Width="115" Style="{StaticResource DarkTextBoxStyle}" ToolTip="שם משפחה" Margin="0,0,5,5" />
                                         <!-- תיבת טקסט (TextBox) בשם ManagerPlayerAge. גיל. חייב להיות מספר. -->
                                         <TextBox x:Name="ManagerPlayerAge" Width="70" Style="{StaticResource DarkTextBoxStyle}" ToolTip="גיל" Margin="0,0,5,5" />
-                                        <!-- תיבת טקסט (TextBox) בשם ManagerPlayerPosition. עמדה באנגלית, למשל Goalkeeper. זה טקסט חופשי, ולכן צריך לכתוב בדיוק כמו במסד. -->
-                                        <TextBox x:Name="ManagerPlayerPosition" Width="90" Style="{StaticResource DarkTextBoxStyle}" ToolTip="עמדה" Margin="0,0,5,5" />
+                                        <!-- רשימה נפתחת (ComboBox) בשם ManagerPlayerPosition. המאמן רואה עמדה בעברית, ולשרת נשלח ה־Tag באנגלית. SelectedValuePath אומר לקחת את הערך מה־Tag. -->
+                                        <ComboBox x:Name="ManagerPlayerPosition" Width="90" SelectedValuePath="Tag" ToolTip="עמדה" Margin="0,0,5,5" VerticalContentAlignment="Center">
+                                            <ComboBoxItem Content="שוער" Tag="Goalkeeper" />
+                                            <ComboBoxItem Content="הגנה" Tag="Defender" />
+                                            <ComboBoxItem Content="קישור" Tag="Midfielder" />
+                                            <ComboBoxItem Content="התקפה" Tag="Forward" />
+                                        </ComboBox>
                                         <!-- תיבת טקסט (TextBox) בשם ManagerPlayerRating. דירוג כללי. -->
                                         <TextBox x:Name="ManagerPlayerRating" Width="75" Style="{StaticResource DarkTextBoxStyle}" ToolTip="דירוג 0–100" Margin="0,0,5,5" />
                                         <!-- תיבת טקסט (TextBox) בשם ManagerPlayerSpeed. מהירות. -->

@@ -116,6 +116,10 @@
     $('performance-load').disabled = false;
   }
 
+  // הספק כותב את פרטי האירוע באנגלית. כאן התרגום לעברית.
+  const details = { 'Normal Goal': 'שער', 'Own Goal': 'שער עצמי', Penalty: 'שער מפנדל', 'Missed Penalty': 'פנדל שהוחמץ', 'Yellow Card': 'כרטיס צהוב', 'Red Card': 'כרטיס אדום', 'Second Yellow card': 'צהוב שני' };
+  const icons = { Goal: '⚽', 'Yellow Card': '🟨', 'Red Card': '🟥', 'Second Yellow card': '🟥', subst: '🔄', Var: '📺' };
+
   // כפתור „אירועי המשחק”.
   async function loadEvents() {
     const request = ++eventsVersion;
@@ -125,9 +129,10 @@
       const events = await read('events/' + match.fixture.id);
       if (request !== eventsVersion) return;
       for (const row of events) {
-        const type = { Goal: 'שער', Card: 'כרטיס', subst: 'חילוף', Var: 'בדיקת וידאו' }[row.type] || row.type;
+        const type = details[row.detail] || { subst: 'חילוף', Var: 'בדיקת וידאו' }[row.type] || row.detail;
+        const icon = icons[row.detail] || icons[row.type] || '';
         const minute = row.time?.elapsed == null ? '' : `${row.time.elapsed}${row.time.extra ? '+' + row.time.extra : ''}׳`;
-        item('events-list', [minute, type, row.detail, row.team?.name, row.player?.name, row.assist?.name].filter(Boolean).join(' · '));
+        item('events-list', [`${minute} ${icon} ${type}`, row.player?.name, row.assist?.name && (row.type === 'Goal' ? 'בישול: ' : '') + row.assist.name, row.team?.name].filter(Boolean).join(' · '));
       }
       $('events-status').textContent = events.length ? '' : 'הספק לא פרסם אירועים למשחק הזה.';
     } catch (error) {

@@ -366,6 +366,25 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>שולחת לשרת פעולה שמשנה נתונים ומציגה את ההודעה שחזרה. אם השרת כבוי, מוצגת הודעה והתוכנה לא נסגרת.</summary>
+    /// <param name="change">הפעולה שצריך להריץ. Func הוא delegate: מעבירים פעולה כפרמטר, וכך כל הכפתורים משתמשים באותו try/catch.</param>
+    /// <param name="messageText">המקום במסך שבו מציגים את ההודעה.</param>
+    /// <returns>true אם השרת ביצע את הפעולה.</returns>
+    private static async Task<bool> TryChangeAsync(Func<Task<OperationResultDto>> change, TextBlock messageText)
+    {
+        try
+        {
+            var result = await change();
+            messageText.Text = result.Message;
+            return result.Succeeded;
+        }
+        catch (Exception exception)
+        {
+            messageText.Text = $"לא הצלחתי להתחבר לשירות. ודא שהשרת פועל. פרטים: {exception.Message}";
+            return false;
+        }
+    }
+
     /// <summary>מטפל באירוע (event handler): המאמן בחר שחקן. הטופס מתמלא בפרטים שלו לעריכה.</summary>
     private void ManagerPlayersList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -377,7 +396,8 @@ public partial class MainWindow : Window
         ManagerPlayerFirstName.Text = player.FirstName;
         ManagerPlayerLastName.Text = player.LastName;
         ManagerPlayerAge.Text = player.Age.ToString();
-        ManagerPlayerPosition.Text = player.Position;
+        // SelectedValue בוחר ברשימה את השורה שה־Tag שלה שווה לעמדה של השחקן.
+        ManagerPlayerPosition.SelectedValue = player.Position;
         ManagerPlayerRating.Text = player.Rating.ToString();
         ManagerPlayerSpeed.Text = player.Speed.ToString();
         ManagerPlayerShooting.Text = player.Shooting.ToString();
@@ -392,7 +412,7 @@ public partial class MainWindow : Window
         ManagerPlayerFirstName.Clear();
         ManagerPlayerLastName.Clear();
         ManagerPlayerAge.Clear();
-        ManagerPlayerPosition.Clear();
+        ManagerPlayerPosition.SelectedIndex = -1;
         ManagerPlayerRating.Clear();
         ManagerPlayerSpeed.Clear();
         ManagerPlayerShooting.Clear();
@@ -414,23 +434,27 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (ManagerPlayerPosition.SelectedValue is not string position)
+        {
+            ContentMessageText.Text = "יש לבחור עמדה.";
+            return;
+        }
+
         // אם נבחר שחקן מעדכנים אותו. אם לא נבחר, נשלח מספר 0 והשרת מוסיף שחקן חדש.
         var selected = ManagerPlayersList.SelectedItem as PlayerDto;
-        var result = await _serviceClient.SavePlayerAsync(_sessionToken, new PlayerDto
+        if (await TryChangeAsync(() => _serviceClient.SavePlayerAsync(_sessionToken, new PlayerDto
         {
             PlayerId = selected?.PlayerId ?? 0,
             FirstName = ManagerPlayerFirstName.Text,
             LastName = ManagerPlayerLastName.Text,
             Age = age,
-            Position = ManagerPlayerPosition.Text,
+            Position = position,
             Rating = rating,
             Speed = speed,
             Shooting = shooting,
             Passing = passing,
             Defense = defense
-        });
-        ContentMessageText.Text = result.Message;
-        if (result.Succeeded)
+        }), ContentMessageText))
         {
             ClearPlayerForm_Click(sender, e);
             await RefreshManagerContentAsync();
@@ -452,9 +476,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var result = await _serviceClient.DeletePlayerAsync(_sessionToken, player.PlayerId);
-        ContentMessageText.Text = result.Message;
-        if (result.Succeeded)
+        if (await TryChangeAsync(() => _serviceClient.DeletePlayerAsync(_sessionToken, player.PlayerId), ContentMessageText))
         {
             ClearPlayerForm_Click(sender, e);
             await RefreshManagerContentAsync();
@@ -513,16 +535,14 @@ public partial class MainWindow : Window
         }
 
         var selected = ManagerTeamsList.SelectedItem as TeamDto;
-        var result = await _serviceClient.SaveTeamAsync(_sessionToken, new TeamDto
+        if (await TryChangeAsync(() => _serviceClient.SaveTeamAsync(_sessionToken, new TeamDto
         {
             TeamId = selected?.TeamId ?? 0,
             Name = ManagerTeamName.Text,
             Country = ManagerTeamCountry.Text,
             League = ManagerTeamLeague.Text,
             Budget = budget
-        });
-        ContentMessageText.Text = result.Message;
-        if (result.Succeeded)
+        }), ContentMessageText))
         {
             ClearTeamForm_Click(sender, e);
             await RefreshManagerContentAsync();
@@ -544,9 +564,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var result = await _serviceClient.DeleteTeamAsync(_sessionToken, team.TeamId);
-        ContentMessageText.Text = result.Message;
-        if (result.Succeeded)
+        if (await TryChangeAsync(() => _serviceClient.DeleteTeamAsync(_sessionToken, team.TeamId), ContentMessageText))
         {
             ClearTeamForm_Click(sender, e);
             await RefreshManagerContentAsync();
@@ -563,9 +581,10 @@ public partial class MainWindow : Window
             return;
         }
 
-        var result = await _serviceClient.AddPlayerToTeamAsync(_sessionToken, team.TeamId, player.PlayerId);
-        ContentMessageText.Text = result.Message;
-        await RefreshManagerRosterAsync(team.TeamId);
+        if (await TryChangeAsync(() => _serviceClient.AddPlayerToTeamAsync(_sessionToken, team.TeamId, player.PlayerId), ContentMessageText))
+        {
+            await RefreshManagerRosterAsync(team.TeamId);
+        }
     }
 
     /// <summary>מטפל באירוע (event handler): לחיצה על „הסר מהסגל”. מוחקת את הקשר בין השחקן לקבוצה. השחקן עצמו נשאר במסד.</summary>
@@ -577,9 +596,10 @@ public partial class MainWindow : Window
             return;
         }
 
-        var result = await _serviceClient.RemovePlayerFromTeamAsync(_sessionToken, team.TeamId, player.PlayerId);
-        ContentMessageText.Text = result.Message;
-        await RefreshManagerRosterAsync(team.TeamId);
+        if (await TryChangeAsync(() => _serviceClient.RemovePlayerFromTeamAsync(_sessionToken, team.TeamId, player.PlayerId), ContentMessageText))
+        {
+            await RefreshManagerRosterAsync(team.TeamId);
+        }
     }
 
     /// <summary>מטפל באירוע (event handler): לחיצה על „משחקים” בתפריט. משתמש מחובר מגיע לחלון המשחקים, ואורח רואה את משחקי הדוגמה.</summary>
@@ -1084,12 +1104,10 @@ public partial class MainWindow : Window
             return;
         }
 
-        var result = await _serviceClient.UpdateUserRoleAsync(
+        if (await TryChangeAsync(() => _serviceClient.UpdateUserRoleAsync(
             _sessionToken,
             selected.UserId,
-            roleItem.Tag?.ToString() ?? string.Empty);
-        AdminMessageText.Text = result.Message;
-        if (result.Succeeded)
+            roleItem.Tag?.ToString() ?? string.Empty), AdminMessageText))
         {
             await RefreshManagedUsersAsync();
         }
@@ -1103,12 +1121,10 @@ public partial class MainWindow : Window
             return;
         }
 
-        var result = await _serviceClient.SetUserBlockedAsync(
+        if (await TryChangeAsync(() => _serviceClient.SetUserBlockedAsync(
             _sessionToken,
             selected.UserId,
-            !selected.IsBlocked);
-        AdminMessageText.Text = result.Message;
-        if (result.Succeeded)
+            !selected.IsBlocked), AdminMessageText))
         {
             await RefreshManagedUsersAsync();
         }
@@ -1147,14 +1163,12 @@ public partial class MainWindow : Window
         }
 
         CreateManagedUserButton.IsEnabled = false;
-        var result = await _serviceClient.CreateManagedUserAsync(_sessionToken, new CreateManagedUserRequestDto
+        if (await TryChangeAsync(() => _serviceClient.CreateManagedUserAsync(_sessionToken, new CreateManagedUserRequestDto
         {
             Username = AdminNewUsernameTextBox.Text.Trim(),
             Password = AdminNewPasswordBox.Password,
             Role = roleItem.Tag?.ToString() ?? string.Empty
-        });
-        AdminMessageText.Text = result.Message;
-        if (result.Succeeded)
+        }), AdminMessageText))
         {
             AdminNewPasswordBox.Clear();
             await RefreshManagedUsersAsync();
@@ -1183,9 +1197,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var result = await _serviceClient.DeleteManagedUserAsync(_sessionToken, selected.UserId);
-        AdminMessageText.Text = result.Message;
-        if (result.Succeeded)
+        if (await TryChangeAsync(() => _serviceClient.DeleteManagedUserAsync(_sessionToken, selected.UserId), AdminMessageText))
         {
             await RefreshManagedUsersAsync();
         }

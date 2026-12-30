@@ -49,6 +49,9 @@
     $('plan-open').disabled = !match || busy;
   }
 
+  // הספק כותב עמדה באנגלית. כאן התרגום לעברית.
+  const positions = { Goalkeeper: 'שוער', Defender: 'הגנה', Midfielder: 'קישור', Attacker: 'התקפה' };
+
   // בונה רשימה נפתחת לעמדה אחת. בעמדת השוער מוצגים רק שוערים.
   function playerSelect(title, value, isKeeper) {
     const label = document.createElement('label');
@@ -56,7 +59,7 @@
     const select = document.createElement('select');
     const choices = isKeeper ? squad.filter(isGoalkeeper) : squad;
     select.append(new Option('בחר שחקן', ''), ...choices.map(player =>
-      new Option(`${player.name} · ${player.position ?? ''}`, player.id)));
+      new Option(`${player.name} · ${positions[player.position] ?? player.position ?? ''}`, player.id)));
     select.value = value || '';
     select.addEventListener('change', updateActions);
     label.append(select);

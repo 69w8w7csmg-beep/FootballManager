@@ -116,17 +116,21 @@
   // כפתור „טען שחקנים”: מביאה את השחקנים ובונה כרטיס לכל אחד.
   async function loadSquad(){const selection=selected(),revision=state.revision;if(!selection.team)throw new Error('בחר קבוצה.');const data=await call('seasonSquad',selection);if(revision!==state.revision||selection.team!==Number($('team').value))return;
     state.players=(data.players||[]).map(row=>({...row.player,position:row.statistics?.[0]?.games?.position,number:row.statistics?.[0]?.games?.number}));state.team=selection.team;
-    options('player',state.players,p=>p.id,p=>`${p.number??'—'} · ${p.name} · ${p.position||''}`);
+    options('player',state.players,p=>p.id,p=>`${p.number??'—'} · ${p.name} · ${positions[p.position]||p.position||''}`);
     options('profile-player',state.players,p=>p.id,p=>p.name,'ללא שיוך לכדורגלן');
     if(state.session?.profile?.player)$('profile-player').value=state.session.profile.player;
     $('squad-label').textContent='שחקני עונת '+selection.season+' לפי הספק'+(data.truncated?' · הרשימה מוגבלת':'' );
-    $('squad').replaceChildren(...state.players.map(p=>{const c=node('div',null,'card');c.append(image(p.photo,p.name),node('h3',p.name),node('span',`#${p.number??'—'} · ${p.position||'עמדה לא פורסמה'}`,'badge'),node('p',p.age?`גיל ${p.age}`:'גיל לא פורסם'),button('נתונים וניתוח',async()=>{$('player').value=p.id;show('scout');await stats();}));return c;}));
+    $('squad').replaceChildren(...state.players.map(p=>{const c=node('div',null,'card player');c.append(image(p.photo,p.name),node('h3',p.name),node('span',[p.number!=null&&'#'+p.number,positions[p.position]||p.position||'עמדה לא פורסמה',p.age?`גיל ${p.age}`:'גיל לא פורסם'].filter(Boolean).join(' · '),'muted'),button('נתונים וניתוח',async()=>{$('player').value=p.id;show('scout');await stats();}));return c;}));
     if(!state.players.length)$('squad').append(node('p','לא פורסם סגל.','muted'));
   }
   // בודקת שהקבוצות נטענו לליגה ולעונה שנבחרו.
   function requireLoaded(){if(state.league!==Number($('league').value)||state.season!==Number($('season').value))throw new Error('הליגה או העונה השתנו. טען קבוצות מחדש.');}
   // בודקת שנבחרו קבוצה ושחקן.
   function requirePlayer(){requireLoaded();if(state.team!==Number($('team').value)||!Number($('player').value))throw new Error('בחר קבוצה וטען את השחקנים שלה.');}
+  // הספק כותב עמדות, מצב משחק ואירועים באנגלית. כאן התרגום לעברית.
+  const positions={Goalkeeper:'שוער',Defender:'הגנה',Midfielder:'קישור',Attacker:'התקפה'};
+  const statuses={FT:'הסתיים',AET:'הסתיים בהארכה',PEN:'הסתיים בפנדלים',NS:'טרם התחיל',TBD:'השעה לא נקבעה',PST:'נדחה',CANC:'בוטל',ABD:'הופסק'};
+  const eventNames={'Normal Goal':'⚽ שער','Own Goal':'⚽ שער עצמי',Penalty:'⚽ שער מפנדל','Missed Penalty':'פנדל שהוחמץ','Yellow Card':'🟨 כרטיס צהוב','Red Card':'🟥 כרטיס אדום','Second Yellow card':'🟥 צהוב שני',subst:'🔄 חילוף',Var:'📺 בדיקת וידאו'};
   // ערך חסר מוצג כ„לא פורסם”.
   function val(value){return value==null?'לא פורסם':String(value);}
   // בונה כרטיס קטן לכל נתון.
@@ -137,13 +141,16 @@
   ]:[['נתוני עונה',null]]));}
   // מציגה את המשחקים. אם תיבת הסימון מסומנת, רק של הקבוצה שנבחרה.
   function renderMatches(){const team=Number($('team').value);const rows=state.matches.filter(f=>!$('only-team').checked||!team||f.teams.home.id===team||f.teams.away.id===team);
-    $('matches').replaceChildren(...rows.map(f=>{const c=node('div',null,'card'),h=node('div',null,'team-head');h.append(image(f.teams.home.logo),node('strong',f.teams.home.name));const a=node('div',null,'team-head');a.append(image(f.teams.away.logo),node('strong',f.teams.away.name));c.append(h,node('p',`${val(f.goals.home)} : ${val(f.goals.away)}`,'score'),a,node('p',`${new Date(f.fixture.date).toLocaleString('he-IL')} · ${f.fixture.status.short}`,'muted'),button('הרכבים, דירוגים ואירועים',async()=>{state.match=f;clearDetail();$('match-detail').hidden=false;scoreboard(f);$('match-detail').scrollIntoView({behavior:'smooth',block:'start'});}));return c;}));
+    $('matches').replaceChildren(...rows.map(f=>{const c=node('div',null,'card match'),info=node('div',null,'match-info');info.append(node('span',new Date(f.fixture.date).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'})),node('span',statuses[f.fixture.status.short]||'במשחק'));c.append(info);
+      // שורה לכל קבוצה: סמל, שם ושערים.
+      for(const side of ['home','away']){const t=f.teams[side],line=node('div',null,t.winner?'match-side winner':'match-side');line.append(image(t.logo),node('span',t.name),node('strong',f.goals[side]??'–'));c.append(line);}
+      c.append(button('הרכבים, דירוגים ואירועים',async()=>{state.match=f;clearDetail();$('match-detail').hidden=false;scoreboard(f);$('match-detail').scrollIntoView({behavior:'smooth',block:'start'});}));return c;}));
     if(!rows.length)$('matches').append(node('p','אין משחקים לבחירה הזו. אפשר לבטל את סינון הקבוצה או לבחור עונה אחרת.','muted'));
   }
   // מנקה את פרטי המשחק הקודם.
   function clearDetail(){$('lineups').replaceChildren();$('performance').replaceChildren();$('events').replaceChildren();$('preparation').textContent='';}
   // בונה את לוח התוצאה: קבוצת הבית, התוצאה וקבוצת החוץ.
-  function scoreboard(f){const parts=[];for(const side of ['home','away']){const t=f.teams[side],n=node('div');n.append(image(t.logo,t.name),node('h3',t.name));parts.push(n);}parts.splice(1,0,node('strong',`${val(f.goals.home)} : ${val(f.goals.away)}`,'score'));$('scoreboard').replaceChildren(...parts);}
+  function scoreboard(f){const parts=[];for(const side of ['home','away']){const t=f.teams[side],n=node('div');n.append(image(t.logo,t.name),node('h3',t.name));parts.push(n);}const middle=node('strong',`${f.goals.home??'–'} : ${f.goals.away??'–'}`,'score');middle.append(node('small',statuses[f.fixture.status.short]||'במשחק'));parts.splice(1,0,middle);$('scoreboard').replaceChildren(...parts);}
   // מחזירה את מספר המשחק שנבחר, או שגיאה אם לא נבחר משחק.
   function matchPayload(){if(!state.match)throw new Error('בחר משחק במסך משחקים ותוצאות.');return {match:state.match.fixture.id};}
   // מציירת את השחקנים על המגרש לפי המערך, למשל 4-3-3.
@@ -151,23 +158,23 @@
     const rows=(formation||'4-3-3').split('-').map(Number);rows.unshift(1);let cursor=0;
     for(let row=0;row<rows.length;row++)for(let col=0;col<rows[row];col++){const p=players[cursor++];if(!p)continue;let gr=row+1,gc=col+1,count=rows[row];
       if(/^\d+:\d+$/.test(p.grid||'')){[gr,gc]=p.grid.split(':').map(Number);count=players.filter(x=>x.grid?.startsWith(gr+':')).length||count;}
-      const n=node('div',null,'pitch-player');n.style.width=`${Math.min(28,90/(count+0.3))}%`;n.style.left=`${gc/(count+1)*100}%`;n.style.top=`${90-(gr-1)*(76/(rows.length-1))}%`;n.append(node('span',val(p.number),'shirt'),node('span',p.name));container.append(n);
+      const n=node('div',null,gr===1?'pitch-player keeper':'pitch-player');n.style.width=`${Math.min(30,96/count)}%`;n.style.left=`${(gc-0.5)/count*100}%`;n.style.top=`${86-(gr-1)*(76/(rows.length-1))}%`;n.append(node('span',p.number??'–','shirt'),node('span',p.name,'pitch-name'));container.append(n);
     }
   }
   // כפתור „הרכבי שתי הקבוצות”.
   async function lineups(){const request=matchPayload();const rows=await call('lineups',request);if(state.match?.fixture.id!==request.match)return;$('lineups').replaceChildren();
-    for(const side of ['home','away']){const team=state.match.teams[side],data=rows.find(r=>r.team.id===team.id),section=node('section'),heading=node('div',null,'lineup-heading');heading.append(image(team.logo),node('h3',team.name+(data?.formation?' · '+data.formation:'')));section.append(heading);
+    for(const side of ['home','away']){const team=state.match.teams[side],data=rows.find(r=>r.team.id===team.id),section=node('section',null,side),heading=node('div',null,'lineup-heading');heading.append(image(team.logo),node('h3',team.name+(data?.formation?' · '+data.formation:'')));section.append(heading);
       if(!data){section.append(node('p','הספק טרם פרסם הרכב לקבוצה הזו.','muted'));}else{const field=node('div',null,'pitch');pitch((data.startXI||[]).map(r=>r.player),data.formation,field);section.append(field,node('h3','מחליפים'));const bench=node('div',null,'bench');for(const r of data.substitutes||[])bench.append(node('span',`#${r.player.number??'—'} ${r.player.name}`));section.append(bench);}
       $('lineups').append(section);
     }
   }
   // כפתור „דירוגים וביצועים”.
   async function performance(){const request=matchPayload();const rows=await call('performance',request);if(state.match?.fixture.id!==request.match)return;$('performance').replaceChildren();const own=state.session?.profile?.player;
-    for(const group of rows){for(const row of [...(group.players||[])].sort((a,b)=>(b.player.id===own)-(a.player.id===own))){const s=row.statistics?.[0]||{},c=node('article',null,'card');c.append(image(row.player.photo),node('h3',row.player.name+(row.player.id===own?' · השחקן שלך':'')),node('p',group.team.name),...statsCards([['דירוג ספק',s.games?.rating],['דקות',s.games?.minutes],['שערים',s.goals?.total],['בישולים',s.goals?.assists],['הצלות',s.goals?.saves],['בעיטות למסגרת',s.shots?.on]]));$('performance').append(c);}}
+    for(const group of rows){for(const row of [...(group.players||[])].sort((a,b)=>(b.player.id===own)-(a.player.id===own))){const s=row.statistics?.[0]||{},c=node('article',null,'card player'),facts=node('div',null,'stats');facts.append(...statsCards([['דירוג ספק',s.games?.rating],['דקות',s.games?.minutes],['שערים',s.goals?.total],['בישולים',s.goals?.assists],['הצלות',s.goals?.saves],['בעיטות למסגרת',s.shots?.on]]));c.append(image(row.player.photo),node('h3',row.player.name+(row.player.id===own?' · השחקן שלך':'')),node('span',group.team.name,'muted'),facts);$('performance').append(c);}}
     if(!rows.length)$('performance').append(node('p','לא פורסמו דירוגים ונתוני שחקנים למשחק הזה.','muted'));
   }
   // כפתור „אירועי המשחק”: שערים, כרטיסים וחילופים.
-  async function events(){const request=matchPayload();const rows=await call('events',request);if(state.match?.fixture.id!==request.match)return;$('events').replaceChildren(...rows.map(e=>node('li',`${e.time.elapsed}${e.time.extra?'+'+e.time.extra:''}׳ · ${e.team.name} · ${e.type} · ${e.detail} · ${e.player.name||''}${e.assist?.name?' ← '+e.assist.name:''}`)));if(!rows.length)$('events').append(node('li','לא פורסמו אירועים למשחק הזה.'));}
+  async function events(){const request=matchPayload();const rows=await call('events',request);if(state.match?.fixture.id!==request.match)return;$('events').replaceChildren(...rows.map(e=>node('li',[`${e.time.elapsed}${e.time.extra?'+'+e.time.extra:''}׳ ${eventNames[e.detail]||eventNames[e.type]||e.detail}`,e.player.name,e.assist?.name&&(e.type==='Goal'?'בישול: ':'')+e.assist.name,e.team.name].filter(Boolean).join(' · '))));if(!rows.length)$('events').append(node('li','לא פורסמו אירועים למשחק הזה.'));}
   // אוספת את נתוני הפרופיל לשליחה.
   function profilePayload(name){requireLoaded();const p=selected();if(!p.team)throw new Error('יש לבחור קבוצה.');return {...p,player:Number($('profile-player').value)||0,displayName:name,favoriteLeagues:prefs.leagues.map(x=>x.id),favoriteTeams:prefs.teams.map(x=>x.id)};}
   // בונה את טופס ההרכב: 11 רשימות לפותחים ו־12 לספסל.
@@ -233,7 +240,7 @@
   // הדף. אחרי הצלחה מוחקים את הסיסמה מהשדה ועוברים לבית או לפרופיל.
   $('login-form').addEventListener('submit',e=>{e.preventDefault();run(e.submitter,async()=>{await call('login',{username:$('login-user').value.trim(),password:$('login-password').value});$('login-password').value='';await refreshSession();show(state.session.profile?'home':'profile');});});
   // מאזין לאירוע (event listener): שליחת טופס ההרשמה (submit). בודקת שהסיסמאות זהות, שולחת לשרת ומחברת את המשתמש.
-  $('register-form').addEventListener('submit',e=>{e.preventDefault();run(e.submitter,async()=>{if($('register-password').value!==$('register-confirm').value)throw new Error('הסיסמאות אינן תואמות.');const payload={...profilePayload($('register-name').value),player:0,username:$('register-user').value.trim(),password:$('register-password').value,role:$('register-role').value};await call('register',payload);$('register-password').value=$('register-confirm').value='';await refreshSession();show('home');});});
+  $('register-form').addEventListener('submit',e=>{e.preventDefault();run(e.submitter,async()=>{if($('register-password').value!==$('register-confirm').value)throw new Error('הסיסמאות אינן תואמות.');const payload={...profilePayload($('register-name').value),player:0,username:$('register-user').value.trim(),password:$('register-password').value};await call('register',payload);$('register-password').value=$('register-confirm').value='';await refreshSession();show('home');});});
   // התנתקות וחזרה לבית.
   wire('logout',async()=>{await call('logout');state.session=null;home();show('home');});
   // מה שקורה כשהדף נפתח: טוענים ליגות, בודקים מי מחובר ובונים את התפריט.
